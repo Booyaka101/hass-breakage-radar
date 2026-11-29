@@ -196,14 +196,15 @@ nothing can be checked, the action fails even without `require-complete`.
 
 ### Gate on a specific Home Assistant release
 
-To prepare a checkout for Home Assistant `2027.5`, set these Action inputs
-on a version that supports the target policy:
+To prepare a checkout for Home Assistant `2027.5`, add this Action step
+after checking out your code:
 
 ```yaml
-with:
-  fail-on: target
-  target-version: "2027.5"
-  require-complete: "true"
+- uses: Booyaka101/hass-breakage-radar@v1.22.0
+  with:
+    fail-on: target
+    target-version: "2027.5"
+    require-complete: "true"
 ```
 
 Or run the same check locally:
