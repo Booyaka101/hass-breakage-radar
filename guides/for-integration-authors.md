@@ -220,6 +220,13 @@ so `2027.5.1` targets the same month as `2027.5`. Optionally set `ha-version`
 at or before your current release month. A passing check is not a compatibility
 guarantee.
 
+The terminal and GitHub summary label each finding as blocking, after the
+target, or blocking because the deadline is unknown. In JSON, `target_gate`
+records the requested target and optional current version. Each finding adds
+`target_status` (`due_by_target`, `after_target`, or `unknown_deadline`) and the
+original `deadline_label` from the rule. Use `target_status` for the decision
+instead of inferring it from the scanner's normalized `breaks_in` field.
+
 Pin an exact tag rather than a moving major. `data/rules.json` is rewritten by
 the daily crawl, so a floating ref would quietly change what your CI checks
 against; a tag is a rule set you chose.

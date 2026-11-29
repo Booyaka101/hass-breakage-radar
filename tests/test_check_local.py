@@ -290,6 +290,13 @@ def test_target_gate_keeps_later_findings_and_blocks_unknown_deadlines(
     assert report["complete"] is True
     assert report["blocking_count"] == sum(expected.values())
     assert {f["breaks_in"]: f["blocking"] for f in report["findings"]} == expected
+    assert report["target_gate"] == {"target_version": "2027.1.0", "current_version": current}
+    assert {
+        f["breaks_in"]: f["target_status"] for f in report["findings"]
+    } == {
+        deadline: ("unknown_deadline" if deadline == "next" else "due_by_target" if blocks else "after_target")
+        for deadline, blocks in expected.items()
+    }
 
 
 @pytest.mark.parametrize(
@@ -299,6 +306,7 @@ def test_target_gate_keeps_later_findings_and_blocks_unknown_deadlines(
         (["--target-version", "2027.1"], "requires --fail-on target"),
         (["--fail-on", "target", "--target-version", "2027.1.0b1"], "not a stable"),
         (["--fail-on", "target", "--target-version", "2027.13"], "invalid Home Assistant release month"),
+        (["--fail-on", "target", "--target-version", "0000.1"], "invalid Home Assistant release year"),
         (["--fail-on", "target", "--target-version", "2027.1.1", "--ha-version", "2027.1.0"], "later release month"),
         (["--fail-on", "target", "--target-version", "2027.1", "--ha-version", "dev"], "not a stable"),
     ],
@@ -338,6 +346,34 @@ def test_github_target_gate_marks_only_blocking_findings(
     written = summary.read_text(encoding="utf-8")
     assert f"Target: Home Assistant {target}. {code} blocking finding(s)" in written
     assert "device_tracker.py:12" in written
+    assert ("Blocks: due by target" if code else "Warning: after target") in written
+
+
+@pytest.mark.parametrize("output_format", ["github", "text", "json"])
+def test_target_gate_does_not_present_a_prerelease_deadline_as_stable(
+    fixtures_dir, local_rules, tmp_path, monkeypatch, capsys, output_format
+):
+    payload = json.loads(local_rules.read_text(encoding="utf-8"))
+    payload["rules"][0]["breaks_in"] = "2027.8.0b1"
+    local_rules.write_text(json.dumps(payload), encoding="utf-8")
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert main([
+        str(fixtures_dir / "true_positive"), "--rules", str(local_rules), "--format", output_format,
+        "--fail-on", "target", "--target-version", "2027.5", "--ha-version", "2027.4",
+    ]) == 1
+    out = capsys.readouterr().out
+    if output_format == "json":
+        finding = json.loads(out)["findings"][0]
+        assert finding["target_status"] == "unknown_deadline"
+        assert finding["deadline_label"] == "2027.8.0b1"
+        return
+    assert "unknown home assistant removal deadline" in out.lower()
+    assert "Blocks: unknown deadline" in out
+    assert "breaks in home assistant 2027.8" not in out.lower()
+    if output_format == "github":
+        assert out.startswith("::error ")
+        assert "| Unknown |" in summary.read_text(encoding="utf-8")
 
 
 def test_an_imminent_finding_fails_the_job_end_to_end(fixtures_dir, tmp_path, capsys):
