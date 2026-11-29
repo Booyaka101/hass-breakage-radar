@@ -18,8 +18,8 @@ inputs:
   fail-on:
     description: >-
       Which findings fail the job. never (annotate only, the default),
-      imminent (anything already past its release or within window-days), or
-      any (every finding, a strict release gate).
+      imminent (anything already past its release or within window-days),
+      any (every finding), or target (removals due by target-version).
     required: false
     default: "never"
   window-days:
@@ -41,6 +41,10 @@ inputs:
     description: >-
       Only report removals still ahead of this Home Assistant release. Leave
       empty to report every future removal.
+    required: false
+    default: ""
+  target-version:
+    description: "Stable Home Assistant release for fail-on: target."
     required: false
     default: ""
   python-version:
@@ -65,6 +69,7 @@ runs:
         RADAR_REQUIRE_COMPLETE: ${{ inputs.require-complete }}
         RADAR_RULES: ${{ inputs.rules }}
         RADAR_HA_VERSION: ${{ inputs.ha-version }}
+        RADAR_TARGET_VERSION: ${{ inputs.target-version }}
         RADAR_ACTION_PATH: ${{ github.action_path }}
       run: |
         set -euo pipefail
@@ -81,6 +86,9 @@ runs:
         fi
         if [ -n "$RADAR_HA_VERSION" ]; then
           args+=(--ha-version "$RADAR_HA_VERSION")
+        fi
+        if [ -n "$RADAR_TARGET_VERSION" ]; then
+          args+=(--target-version "$RADAR_TARGET_VERSION")
         fi
         case "$RADAR_REQUIRE_COMPLETE" in
           true) args+=(--require-complete) ;;

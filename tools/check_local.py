@@ -41,6 +41,7 @@ if __package__ in (None, ""):  # pragma: no cover - direct script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tools.common import LOGGER, http_get_json, read_json, setup_logging  # noqa: E402
+from tools.release_version import release_key  # noqa: E402
 from tools.rules_engine import (  # noqa: E402
     JS_SUFFIXES,
     VENDOR_DIRECTORIES,
@@ -184,7 +185,17 @@ def _read_bytes(path: Path, skipped: dict[str, int]) -> bytes | None:
         return None
 
 
-def is_blocking(finding: Finding, policy: str, window_days: int, today: date) -> bool:
+def _deadline_month(value: str) -> tuple[int, int] | None:
+    try:
+        return release_key(value)[:2]
+    except ValueError:
+        return None
+
+
+def is_blocking(
+    breaks_in: str, policy: str, window_days: int, today: date,
+    *, target_release: tuple[int, int] | None = None,
+) -> bool:
     """Whether this finding should fail the job under ``policy``.
 
     ``imminent`` forms no opinion about a release label that does not map to a
@@ -195,7 +206,13 @@ def is_blocking(finding: Finding, policy: str, window_days: int, today: date) ->
         return False
     if policy == "any":
         return True
-    days = days_until(finding.breaks_in, today)
+    if policy == "target":
+        if target_release is None:
+            raise ValueError("the target policy needs a release")
+        deadline = _deadline_month(breaks_in)
+        # An unknown deadline cannot be shown to fall after the target.
+        return deadline is None or deadline <= target_release
+    days = days_until(breaks_in, today)
     return days is not None and days <= window_days
 
 
@@ -289,6 +306,8 @@ def render_github(
     blocking: set[int],
     stats: ScanStats,
     skipped: dict[str, int],
+    *,
+    target_version: str | None = None,
 ) -> None:
     """Workflow annotations, plus the whole list as a job summary.
 
@@ -312,6 +331,12 @@ def render_github(
         "## Home Assistant Breakage Radar",
         "",
     ]
+    if target_version is not None:
+        lines.extend([
+            f"Target: Home Assistant {target_version}. "
+            f"{len(blocking)} blocking finding(s), including any unknown deadlines.",
+            "",
+        ])
     if is_complete(stats, skipped):
         lines.append(f"{len(findings)} finding(s) in this checkout.")
     else:
@@ -464,9 +489,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--fail-on",
-        choices=("never", "imminent", "any"),
+        choices=("never", "imminent", "any", "target"),
         default="any",
-        help="which findings exit 1; imminent means within --window-days",
+        help="which findings exit 1; target gates on --target-version",
+    )
+    parser.add_argument(
+        "--target-version",
+        help="stable Home Assistant release to gate on with --fail-on target, e.g. 2027.5",
     )
     parser.add_argument(
         "--window-days",
@@ -488,6 +517,20 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.window_days < 0:
         parser.error("--window-days must be zero or greater")
+    if args.fail_on == "target" and args.target_version is None:
+        parser.error("--fail-on target requires --target-version")
+    if args.target_version is not None and args.fail_on != "target":
+        parser.error("--target-version requires --fail-on target")
+    args.target_release = args.current_release = None
+    if args.target_version is not None:
+        try:
+            args.target_release = release_key(args.target_version)[:2]
+            if args.ha_version:
+                args.current_release = release_key(args.ha_version)[:2]
+        except ValueError as err:
+            parser.error(str(err))
+        if args.current_release is not None and args.target_release <= args.current_release:
+            parser.error("--target-version must be a later release month than --ha-version")
     setup_logging(args.verbose)
     try:
         return _check(args)
@@ -511,7 +554,13 @@ def _check(args: argparse.Namespace) -> int:
 
     all_rules = load_rules(rules_payload)
     rules = [rule for rule in all_rules if rule.matchable]
-    if args.ha_version:
+    if args.current_release is not None:
+        # Keep unknown deadlines visible rather than guessing that they passed.
+        rules = [
+            r for r in rules
+            if (deadline := _deadline_month(r.breaks_in)) is None or deadline > args.current_release
+        ]
+    elif args.ha_version:
         rules = [r for r in rules if is_future(r.breaks_in, args.ha_version)]
     if not rules:
         LOGGER.error("no matchable rules in %s -- nothing could be checked", source_label)
@@ -564,10 +613,15 @@ def _check(args: argparse.Namespace) -> int:
     findings.sort(key=lambda f: (parse_version(f.breaks_in), f.file, f.line))
     messages = {rule.id: rule for rule in all_rules}
     today = date.today()
+    if args.target_version is not None:
+        LOGGER.info("gating on Home Assistant %s, including unknown deadlines", args.target_version)
     blocking = {
         index
         for index, finding in enumerate(findings)
-        if is_blocking(finding, args.fail_on, args.window_days, today)
+        if is_blocking(
+            messages[finding.rule_id].breaks_in, args.fail_on, args.window_days, today,
+            target_release=args.target_release,
+        )
     }
     incomplete = stats.files_scanned == 0 or (
         args.require_complete and not is_complete(stats, skipped)
@@ -591,7 +645,9 @@ def _check(args: argparse.Namespace) -> int:
             print("::error::Source scan is incomplete (--require-complete). See the scan logs.")
 
     if args.format == "github":
-        render_github(findings, messages, today, blocking, stats, skipped)
+        render_github(
+            findings, messages, today, blocking, stats, skipped, target_version=args.target_version,
+        )
     elif not stats.files_scanned:
         return exit_code
     elif not findings:

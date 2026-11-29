@@ -6,6 +6,11 @@ and `pyproject.toml` versions always agree (enforced by a test).
 
 ## Unreleased
 
+Integration and card authors can gate CI on a specific Home Assistant release
+with `fail-on: target` and `target-version`. Later removals remain visible as
+warnings. The same policy is available in the local checker and works with
+`require-complete` to reject incomplete source scans.
+
 ## 1.21.0 - 2026-11-27
 
 Repairs now distinguishes an upstream issue closure from evidence that a fix

@@ -1064,7 +1064,9 @@ person who can actually fix a finding:
 It annotates the exact line and writes a job summary, and by default it does **not**
 fail the job — a removal scheduled for 2027.8 turning an unrelated pull request red is
 how a check gets deleted from a workflow file. `fail-on: imminent` gates on what is
-close; `fail-on: any` is the strict gate. Inputs are documented in
+close; `fail-on: any` blocks on every finding. To prepare for a specific Home
+Assistant release, use `fail-on: target` with `target-version`; later removals
+still appear as warnings. Inputs are documented in
 [the authors' guide](guides/for-integration-authors.md#in-your-ci-as-a-github-action).
 
 ### Withdrawing a repository from the crawl
