@@ -9,22 +9,16 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+if __package__ in (None, ""):  # pragma: no cover - direct script execution
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-def release_key(value: str) -> tuple[int, int, int]:
-    """Accept stable HA releases only; never guess at beta/dev ordering."""
-    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}\.[0-9]{1,2}(?:\.[0-9]+)?", value):
-        raise ValueError(f"not a stable Home Assistant release: {value!r}")
-    parts = [int(part) for part in value.split(".")]
-    if not 1 <= parts[1] <= 12:
-        raise ValueError(f"invalid Home Assistant release month: {value!r}")
-    return parts[0], parts[1], parts[2] if len(parts) == 3 else 0
+from tools.release_version import release_key  # noqa: E402
 
 
 def _diagnostics(payload: Any) -> dict[str, Any]:

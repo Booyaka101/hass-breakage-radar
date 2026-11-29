@@ -63,6 +63,28 @@ jobs:
           echo "::error::fail-on: any did not fail the job"
           exit 1
 
+      - name: A finding beyond the target warns without failing
+        uses: ./
+        with:
+          path: tests/fixtures/true_positive
+          fail-on: target
+          target-version: "2027.4"
+
+      - name: A finding due on the target release fails
+        id: target
+        continue-on-error: true
+        uses: ./
+        with:
+          path: tests/fixtures/true_positive
+          fail-on: target
+          target-version: "2027.5"
+
+      - name: The target release gate must have failed
+        if: steps.target.outcome != 'failure'
+        run: |
+          echo "::error::fail-on: target did not fail on a finding due in the target release"
+          exit 1
+
       - name: A repository with nothing scannable is not reported as clean
         id: unscannable
         continue-on-error: true

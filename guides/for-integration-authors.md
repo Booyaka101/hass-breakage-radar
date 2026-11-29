@@ -180,11 +180,12 @@ month either. When you want a gate, ask for one:
 | Input | Default | What it does |
 |---|---|---|
 | `path` | `.` | checkout root, or a `custom_components` directory |
-| `fail-on` | `never` | `never`, `imminent`, or `any` |
+| `fail-on` | `never` | `never`, `imminent`, `any`, or `target` |
 | `window-days` | `90` | how far ahead `imminent` reaches |
 | `require-complete` | `false` | set to `"true"` to fail on a partial source scan, independently of `fail-on` (available since v1.20.0) |
 | `rules` | `pinned` | `pinned` uses the rules committed at the tag you pinned, with no network call. `index` fetches the published index instead |
 | `ha-version` | *(empty)* | only report removals still ahead of this release |
+| `target-version` | *(empty)* | stable Home Assistant release for `fail-on: target`; required with that policy |
 | `python-version` | `3.13` | the interpreter that parses your source |
 
 Findings come out as annotations on the exact line, **and** as a job summary
@@ -192,6 +193,40 @@ table. Both, because GitHub only displays 10 annotations per level per step and
 50 per job — with the summary, thirty findings read as thirty rather than as
 ten. The summary also marks incomplete scans and lists the coverage gaps. If
 nothing can be checked, the action fails even without `require-complete`.
+
+### Gate on a specific Home Assistant release
+
+To prepare a checkout for Home Assistant `2027.5`, add this Action step
+after checking out your code:
+
+```yaml
+- uses: Booyaka101/hass-breakage-radar@v1.22.0
+  with:
+    fail-on: target
+    target-version: "2027.5"
+    require-complete: "true"
+```
+
+Or run the same check locally:
+
+```console
+python tools/check_local.py . --fail-on target --target-version 2027.5 --require-complete
+```
+
+Findings due in `2027.5` or earlier block. Later removals still appear as
+warnings, and findings with unknown deadlines block rather than being treated
+as safe. This compares release months, not estimated dates or patch numbers,
+so `2027.5.1` targets the same month as `2027.5`. Optionally set `ha-version`
+(`--ha-version` in the CLI) to an earlier stable release to exclude deadlines
+at or before your current release month. A passing check is not a compatibility
+guarantee.
+
+The terminal and GitHub summary label each finding as blocking, after the
+target, or blocking because the deadline is unknown. In JSON, `target_gate`
+records the requested target and optional current version. Each finding adds
+`target_status` (`due_by_target`, `after_target`, or `unknown_deadline`) and the
+original `deadline_label` from the rule. Use `target_status` for the decision
+instead of inferring it from the scanner's normalized `breaks_in` field.
 
 Pin an exact tag rather than a moving major. `data/rules.json` is rewritten by
 the daily crawl, so a floating ref would quietly change what your CI checks

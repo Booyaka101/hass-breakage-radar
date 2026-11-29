@@ -16,7 +16,6 @@ from datetime import date, timedelta
 import pytest
 
 from tools.check_local import is_blocking, iter_python_files, main
-from tools.rules_engine import Finding
 
 
 @pytest.fixture
@@ -236,12 +235,6 @@ def test_a_repository_of_nothing_but_a_bundle_is_not_clean(
 # --------------------------------------------------------------------------- #
 
 
-def _finding(breaks_in: str) -> Finding:
-    return Finding(
-        rule_id="r", breaks_in=breaks_in, file="f.py", line=1, confidence="high"
-    )
-
-
 def test_fail_on_never_reports_without_failing(fixtures_dir, local_rules, capsys):
     code = main(
         [str(fixtures_dir / "true_positive"), "--rules", str(local_rules), "--fail-on", "never"]
@@ -251,24 +244,136 @@ def test_fail_on_never_reports_without_failing(fixtures_dir, local_rules, capsys
 
 
 def test_fail_on_any_is_the_default_release_gate():
-    assert is_blocking(_finding("2099.1"), "any", 90, date(2026, 8, 24))
+    assert is_blocking("2099.1", "any", 90, date(2026, 8, 24))
 
 
 def test_fail_on_imminent_uses_the_window():
     today = date(2026, 8, 24)
     # 2026.10 lands 7 October 2026, 44 days out; 2027.8 is years away.
-    assert is_blocking(_finding("2026.10"), "imminent", 90, today)
-    assert not is_blocking(_finding("2027.8"), "imminent", 90, today)
-    assert not is_blocking(_finding("2026.10"), "imminent", 30, today)
+    assert is_blocking("2026.10", "imminent", 90, today)
+    assert not is_blocking("2027.8", "imminent", 90, today)
+    assert not is_blocking("2026.10", "imminent", 30, today)
 
 
 def test_fail_on_imminent_covers_a_release_that_already_landed():
-    assert is_blocking(_finding("2026.1"), "imminent", 90, date(2026, 8, 24))
+    assert is_blocking("2026.1", "imminent", 90, date(2026, 8, 24))
 
 
 def test_fail_on_imminent_forms_no_opinion_about_an_undated_label():
     """Same refusal to guess as the integration: reported, never fatal."""
-    assert not is_blocking(_finding("next"), "imminent", 3650, date(2026, 8, 24))
+    assert not is_blocking("next", "imminent", 3650, date(2026, 8, 24))
+
+
+@pytest.mark.parametrize("current", [None, "2026.12.0"])
+def test_target_gate_keeps_later_findings_and_blocks_unknown_deadlines(
+    fixtures_dir, local_rules, capsys, current
+):
+    payload = json.loads(local_rules.read_text(encoding="utf-8"))
+    template = payload["rules"][0]
+    deadlines = ("2026.12", "2027.1.1", "2027.2", "next")
+    payload["rules"] = [
+        {**template, "id": f"removal-{index}", "breaks_in": deadline}
+        for index, deadline in enumerate(deadlines)
+    ]
+    local_rules.write_text(json.dumps(payload), encoding="utf-8")
+    args = [
+        str(fixtures_dir / "true_positive"), "--rules", str(local_rules), "--format", "json",
+        "--fail-on", "target", "--target-version", "2027.1.0", "--window-days", "0",
+    ]
+    if current is not None:
+        args.extend(["--ha-version", current])
+    assert main(args) == 1
+    report = json.loads(capsys.readouterr().out)
+    expected = {"2027.1": True, "2027.2": False, "next": True}
+    if current is None:
+        expected["2026.12"] = True
+    assert report["complete"] is True
+    assert report["blocking_count"] == sum(expected.values())
+    assert {f["breaks_in"]: f["blocking"] for f in report["findings"]} == expected
+    assert report["target_gate"] == {"target_version": "2027.1.0", "current_version": current}
+    assert {
+        f["breaks_in"]: f["target_status"] for f in report["findings"]
+    } == {
+        deadline: ("unknown_deadline" if deadline == "next" else "due_by_target" if blocks else "after_target")
+        for deadline, blocks in expected.items()
+    }
+
+
+@pytest.mark.parametrize(
+    ("flags", "message"),
+    [
+        (["--fail-on", "target"], "requires --target-version"),
+        (["--target-version", "2027.1"], "requires --fail-on target"),
+        (["--fail-on", "target", "--target-version", "2027.1.0b1"], "not a stable"),
+        (["--fail-on", "target", "--target-version", "2027.13"], "invalid Home Assistant release month"),
+        (["--fail-on", "target", "--target-version", "0000.1"], "invalid Home Assistant release year"),
+        (["--fail-on", "target", "--target-version", "2027.1.1", "--ha-version", "2027.1.0"], "later release month"),
+        (["--fail-on", "target", "--target-version", "2027.1", "--ha-version", "dev"], "not a stable"),
+    ],
+)
+def test_invalid_target_gate_configuration_fails_before_loading_rules(flags, message, capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(flags)
+    assert exc.value.code == 2
+    assert message in capsys.readouterr().err
+
+
+def test_target_gate_does_not_override_strict_coverage(tmp_path, local_rules, capsys):
+    source = tmp_path / "custom_components" / "fixture"
+    source.mkdir(parents=True)
+    (source / "device_tracker.py").write_text("def setup_scanner(): pass\n", encoding="utf-8")
+    (source / "broken.py").write_text("def broken(:\n", encoding="utf-8")
+    assert main([
+        str(tmp_path), "--rules", str(local_rules), "--require-complete", "--format", "json",
+        "--fail-on", "target", "--target-version", "2027.5",
+    ]) == 2
+    report = json.loads(capsys.readouterr().out)
+    assert report["complete"] is False
+    assert report["blocking_count"] == 1
+
+
+@pytest.mark.parametrize(("target", "code"), [("2027.4", 0), ("2027.5", 1)])
+def test_github_target_gate_marks_only_blocking_findings(
+    fixtures_dir, local_rules, tmp_path, monkeypatch, capsys, target, code
+):
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert main([
+        str(fixtures_dir / "true_positive"), "--rules", str(local_rules), "--format", "github",
+        "--fail-on", "target", "--target-version", target,
+    ]) == code
+    assert capsys.readouterr().out.startswith("::error " if code else "::warning ")
+    written = summary.read_text(encoding="utf-8")
+    assert f"Target: Home Assistant {target}. {code} blocking finding(s)" in written
+    assert "device_tracker.py:12" in written
+    assert ("Blocks: due by target" if code else "Warning: after target") in written
+
+
+@pytest.mark.parametrize("output_format", ["github", "text", "json"])
+def test_target_gate_does_not_present_a_prerelease_deadline_as_stable(
+    fixtures_dir, local_rules, tmp_path, monkeypatch, capsys, output_format
+):
+    payload = json.loads(local_rules.read_text(encoding="utf-8"))
+    payload["rules"][0]["breaks_in"] = "2027.8.0b1"
+    local_rules.write_text(json.dumps(payload), encoding="utf-8")
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert main([
+        str(fixtures_dir / "true_positive"), "--rules", str(local_rules), "--format", output_format,
+        "--fail-on", "target", "--target-version", "2027.5", "--ha-version", "2027.4",
+    ]) == 1
+    out = capsys.readouterr().out
+    if output_format == "json":
+        finding = json.loads(out)["findings"][0]
+        assert finding["target_status"] == "unknown_deadline"
+        assert finding["deadline_label"] == "2027.8.0b1"
+        return
+    assert "unknown home assistant removal deadline" in out.lower()
+    assert "Blocks: unknown deadline" in out
+    assert "breaks in home assistant 2027.8" not in out.lower()
+    if output_format == "github":
+        assert out.startswith("::error ")
+        assert "| Unknown |" in summary.read_text(encoding="utf-8")
 
 
 def test_an_imminent_finding_fails_the_job_end_to_end(fixtures_dir, tmp_path, capsys):

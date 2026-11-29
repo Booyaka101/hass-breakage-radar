@@ -34,6 +34,7 @@ import json
 import os
 import sys
 from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
@@ -41,6 +42,7 @@ if __package__ in (None, ""):  # pragma: no cover - direct script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tools.common import LOGGER, http_get_json, read_json, setup_logging  # noqa: E402
+from tools.release_version import release_key  # noqa: E402
 from tools.rules_engine import (  # noqa: E402
     JS_SUFFIXES,
     VENDOR_DIRECTORIES,
@@ -184,7 +186,42 @@ def _read_bytes(path: Path, skipped: dict[str, int]) -> bytes | None:
         return None
 
 
-def is_blocking(finding: Finding, policy: str, window_days: int, today: date) -> bool:
+def _deadline_month(value: str) -> tuple[int, int] | None:
+    try:
+        return release_key(value)[:2]
+    except ValueError:
+        return None
+
+
+def _target_status(breaks_in: str, target: tuple[int, int]) -> str:
+    deadline = _deadline_month(breaks_in)
+    if deadline is None:
+        # An unknown deadline cannot be shown to fall after the target.
+        return "unknown_deadline"
+    return "due_by_target" if deadline <= target else "after_target"
+
+
+@dataclass(frozen=True)
+class TargetGateReport:
+    target_version: str
+    current_version: str | None
+    statuses: list[str]
+
+    def label(self, index: int) -> str:
+        return {
+            "unknown_deadline": "Blocks: unknown deadline",
+            "due_by_target": "Blocks: due by target",
+            "after_target": "Warning: after target",
+        }[self.statuses[index]]
+
+    def summary(self, count: int) -> str:
+        summary = f"Target: Home Assistant {self.target_version}. {count} blocking finding(s)."
+        if self.current_version:
+            summary += f" Deadlines through {self.current_version} are excluded."
+        return summary
+
+
+def is_blocking(breaks_in: str, policy: str, window_days: int, today: date) -> bool:
     """Whether this finding should fail the job under ``policy``.
 
     ``imminent`` forms no opinion about a release label that does not map to a
@@ -195,7 +232,7 @@ def is_blocking(finding: Finding, policy: str, window_days: int, today: date) ->
         return False
     if policy == "any":
         return True
-    days = days_until(finding.breaks_in, today)
+    days = days_until(breaks_in, today)
     return days is not None and days <= window_days
 
 
@@ -214,10 +251,15 @@ def _reports_from(rule: Rule | None, today: date) -> str:
     return describe_report(rule.reports_in, days_until(rule.reports_in, today))
 
 
-def _describe(finding: Finding, rule: Rule | None, today: date) -> tuple[str, str]:
-    """``(title, one-line message)`` shared by both output formats."""
-    when = describe_when(finding.breaks_in, days_until(finding.breaks_in, today))
-    title = f"Breaks in Home Assistant {finding.breaks_in} ({when})"
+def _describe(
+    finding: Finding, rule: Rule | None, today: date, *, unknown_deadline: bool = False,
+) -> tuple[str, str]:
+    """``(title, one-line message)`` for a workflow annotation."""
+    if unknown_deadline:
+        title = "Unknown Home Assistant removal deadline"
+    else:
+        when = describe_when(finding.breaks_in, days_until(finding.breaks_in, today))
+        title = f"Breaks in Home Assistant {finding.breaks_in} ({when})"
     parts = [clip((rule.message if rule else "").strip(), 400) or finding.symbol]
     if reports := _reports_from(rule, today):
         parts.append(f"{reports}.")
@@ -227,15 +269,22 @@ def _describe(finding: Finding, rule: Rule | None, today: date) -> tuple[str, st
     return title, " ".join(part for part in parts if part)
 
 
-def render_text(findings: list[Finding], rules: dict[str, Rule], today: date) -> None:
+def render_text(
+    findings: list[Finding], rules: dict[str, Rule], today: date,
+    *, gate: TargetGateReport | None = None,
+) -> None:
     print()
-    for finding in findings:
+    for index, finding in enumerate(findings):
         rule = rules.get(finding.rule_id)
         print(f"{finding.file}:{finding.line}")
+        deadline = f"breaks in Home Assistant {finding.breaks_in}"
+        if gate and gate.statuses[index] == "unknown_deadline":
+            deadline = "unknown Home Assistant removal deadline"
         print(
-            f"    breaks in Home Assistant {finding.breaks_in} "
-            f"({finding.confidence} confidence, rule {finding.rule_id})"
+            f"    {deadline} ({finding.confidence} confidence, rule {finding.rule_id})"
         )
+        if gate:
+            print(f"    {gate.label(index)}")
         if reports := _reports_from(rule, today):
             print(f"    {reports[0].lower()}{reports[1:]}")
         if rule and rule.message:
@@ -253,6 +302,8 @@ def render_json(
     skipped: dict[str, int],
     blocking: set[int],
     exit_code: int,
+    *,
+    gate: TargetGateReport | None = None,
 ) -> None:
     """One machine-readable result; logs stay on stderr, not in the JSON."""
     payload = {
@@ -274,6 +325,14 @@ def render_json(
             for index, finding in enumerate(findings)
         ],
     }
+    if gate:
+        payload["target_gate"] = {
+            "target_version": gate.target_version,
+            "current_version": gate.current_version,
+        }
+        for row, finding, status in zip(payload["findings"], findings, gate.statuses, strict=True):
+            row["deadline_label"] = rules[finding.rule_id].breaks_in
+            row["target_status"] = status
     print(json.dumps(payload, indent=2))
 
 
@@ -289,6 +348,8 @@ def render_github(
     blocking: set[int],
     stats: ScanStats,
     skipped: dict[str, int],
+    *,
+    gate: TargetGateReport | None = None,
 ) -> None:
     """Workflow annotations, plus the whole list as a job summary.
 
@@ -297,7 +358,12 @@ def render_github(
     read as though that was all of them.
     """
     for index, finding in enumerate(findings):
-        title, message = _describe(finding, rules.get(finding.rule_id), today)
+        title, message = _describe(
+            finding, rules.get(finding.rule_id), today,
+            unknown_deadline=gate is not None and gate.statuses[index] == "unknown_deadline",
+        )
+        if gate:
+            message = f"{gate.label(index)}. {message}"
         level = "error" if index in blocking else "warning"
         print(
             f"::{level} file={_escape(finding.file, property_value=True)},"
@@ -312,6 +378,8 @@ def render_github(
         "## Home Assistant Breakage Radar",
         "",
     ]
+    if gate:
+        lines.extend([gate.summary(len(blocking)), ""])
     if is_complete(stats, skipped):
         lines.append(f"{len(findings)} finding(s) in this checkout.")
     else:
@@ -336,22 +404,30 @@ def render_github(
         if reasons:
             lines.extend(["", "Coverage gaps: " + "; ".join(reasons) + "."])
     if findings:
+        heading = "| Breaks in | When | File | Rule | Confidence |"
+        divider = "| --- | --- | --- | --- | --- |"
+        if gate:
+            heading += " Target gate |"
+            divider += " --- |"
         lines.extend([
             "",
-            "| Breaks in | When | File | Rule | Confidence |",
-            "| --- | --- | --- | --- | --- |",
+            heading,
+            divider,
         ])
-    for finding in findings:
+    for index, finding in enumerate(findings):
         rule = rules.get(finding.rule_id)
-        when = describe_when(finding.breaks_in, days_until(finding.breaks_in, today))
         # An earlier report release goes in the same cell rather than a column
         # of its own, which most rows would leave empty.
         breaks = finding.breaks_in
-        if rule and reports_before_removal(rule.reports_in, rule.breaks_in):
+        when = describe_when(breaks, days_until(breaks, today))
+        if gate and gate.statuses[index] == "unknown_deadline":
+            breaks, when = "Unknown", "No stable date"
+        elif rule and reports_before_removal(rule.reports_in, rule.breaks_in):
             breaks += f" (warns from {rule.reports_in})"
+        status = f" {gate.label(index)} |" if gate else ""
         lines.append(
             f"| {breaks} | {when} | `{finding.file}:{finding.line}` "
-            f"| {finding.rule_id} | {finding.confidence} |"
+            f"| {finding.rule_id} | {finding.confidence} |{status}"
         )
     lines.extend(
         [
@@ -464,9 +540,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--fail-on",
-        choices=("never", "imminent", "any"),
+        choices=("never", "imminent", "any", "target"),
         default="any",
-        help="which findings exit 1; imminent means within --window-days",
+        help="which findings exit 1; target gates on --target-version",
+    )
+    parser.add_argument(
+        "--target-version",
+        help="stable Home Assistant release to gate on with --fail-on target, e.g. 2027.5",
     )
     parser.add_argument(
         "--window-days",
@@ -488,6 +568,20 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.window_days < 0:
         parser.error("--window-days must be zero or greater")
+    if args.fail_on == "target" and args.target_version is None:
+        parser.error("--fail-on target requires --target-version")
+    if args.target_version is not None and args.fail_on != "target":
+        parser.error("--target-version requires --fail-on target")
+    args.target_release = args.current_release = None
+    if args.target_version is not None:
+        try:
+            args.target_release = release_key(args.target_version)[:2]
+            if args.ha_version:
+                args.current_release = release_key(args.ha_version)[:2]
+        except ValueError as err:
+            parser.error(str(err))
+        if args.current_release is not None and args.target_release <= args.current_release:
+            parser.error("--target-version must be a later release month than --ha-version")
     setup_logging(args.verbose)
     try:
         return _check(args)
@@ -511,7 +605,13 @@ def _check(args: argparse.Namespace) -> int:
 
     all_rules = load_rules(rules_payload)
     rules = [rule for rule in all_rules if rule.matchable]
-    if args.ha_version:
+    if args.current_release is not None:
+        # Keep unknown deadlines visible rather than guessing that they passed.
+        rules = [
+            r for r in rules
+            if (deadline := _deadline_month(r.breaks_in)) is None or deadline > args.current_release
+        ]
+    elif args.ha_version:
         rules = [r for r in rules if is_future(r.breaks_in, args.ha_version)]
     if not rules:
         LOGGER.error("no matchable rules in %s -- nothing could be checked", source_label)
@@ -564,17 +664,25 @@ def _check(args: argparse.Namespace) -> int:
     findings.sort(key=lambda f: (parse_version(f.breaks_in), f.file, f.line))
     messages = {rule.id: rule for rule in all_rules}
     today = date.today()
-    blocking = {
-        index
-        for index, finding in enumerate(findings)
-        if is_blocking(finding, args.fail_on, args.window_days, today)
-    }
+    gate = None
+    if args.target_release is not None:
+        statuses = [
+            _target_status(messages[finding.rule_id].breaks_in, args.target_release)
+            for finding in findings
+        ]
+        gate = TargetGateReport(args.target_version, args.ha_version or None, statuses)
+        blocking = {index for index, status in enumerate(statuses) if status != "after_target"}
+    else:
+        blocking = {
+            index for index, finding in enumerate(findings)
+            if is_blocking(finding.breaks_in, args.fail_on, args.window_days, today)
+        }
     incomplete = stats.files_scanned == 0 or (
         args.require_complete and not is_complete(stats, skipped)
     )
     exit_code = 2 if incomplete else (1 if blocking else 0)
     if args.format == "json":
-        render_json(findings, messages, stats, skipped, blocking, exit_code)
+        render_json(findings, messages, stats, skipped, blocking, exit_code, gate=gate)
         return exit_code
 
     if stats.files_scanned == 0:
@@ -590,8 +698,10 @@ def _check(args: argparse.Namespace) -> int:
         if args.format == "github":
             print("::error::Source scan is incomplete (--require-complete). See the scan logs.")
 
+    if args.format == "text" and gate:
+        print(gate.summary(len(blocking)))
     if args.format == "github":
-        render_github(findings, messages, today, blocking, stats, skipped)
+        render_github(findings, messages, today, blocking, stats, skipped, gate=gate)
     elif not stats.files_scanned:
         return exit_code
     elif not findings:
@@ -602,7 +712,7 @@ def _check(args: argparse.Namespace) -> int:
         else:
             print("No scheduled removals found in the scanned source; scan incomplete.")
     else:
-        render_text(findings, messages, today)
+        render_text(findings, messages, today, gate=gate)
 
     if not blocking and findings:
         LOGGER.info(
