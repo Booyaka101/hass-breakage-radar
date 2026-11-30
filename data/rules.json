@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-11-29T03:23:16Z",
+  "generated_utc": "2026-11-30T03:26:00Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.11",
   "rc_release": "2026.12",
   "pending_floor": "2026.12",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "2c5289acf186c621b5f5c3011999d59c87a69990d6f9b5c059cc52efc094425a",
+  "core_tarball_sha256": "89fc9979e6e960aff8438b64111b7c4406715dc93845b71fe20278e3444e912d",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 170,
-    "future": 155,
+    "total": 173,
+    "future": 158,
     "matchable_future": 75,
-    "core_files_scanned": 11243,
+    "core_files_scanned": 11249,
     "core_files_unparsed": 0,
     "markers_discarded": 2,
     "markers_discarded_pending": 2,
     "retained": 2,
-    "from_core_ast": 143,
+    "from_core_ast": 146,
     "from_manual": 27,
     "from_blog": 0
   },
@@ -1152,13 +1152,13 @@
       "symbol": "deprecated_yaml",
       "message": "`prowl` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.5.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/components/prowl/__init__.py:81",
+      "source": "homeassistant/components/prowl/__init__.py:82",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/prowl/__init__.py#L81"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/prowl/__init__.py#L82"
     },
     {
       "id": "core-issue-remember-the-milk-deprecated-action-2027.5",
@@ -1765,6 +1765,48 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ephember/climate.py#L120"
+    },
+    {
+      "id": "core-issue-izone-deprecated-yaml-2027.7",
+      "kind": "issue",
+      "symbol": "deprecated_yaml",
+      "message": "`izone` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/izone/__init__.py:68",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/izone/__init__.py#L68"
+    },
+    {
+      "id": "core-issue-lifx-async-deprecate-infrared-select-async-warn-or-remove-2027.7",
+      "kind": "issue",
+      "symbol": "async_deprecate_infrared_select._async_warn_or_remove",
+      "message": "`lifx` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/lifx/repairs.py:67",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/lifx/repairs.py#L67"
+    },
+    {
+      "id": "core-issue-zwave-js-async-check-deprecated-mains-disconnected-repair-async-do-check-2027.7",
+      "kind": "issue",
+      "symbol": "_async_check_deprecated_mains_disconnected_repair._async_do_check",
+      "message": "`zwave_js` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/zwave_js/binary_sensor.py:474",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L474"
     },
     {
       "id": "device-tracker-battery-level",
@@ -3234,5 +3276,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L160"
     }
   ],
-  "blog_merged_utc": "2026-11-29T03:23:17Z"
+  "blog_merged_utc": "2026-11-30T03:26:00Z"
 }
