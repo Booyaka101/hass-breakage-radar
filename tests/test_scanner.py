@@ -101,6 +101,54 @@ def test_setup_scanner_in_the_wrong_file_is_not_a_platform(rules):
     assert [f.rule_id for f in hits] == ["legacy-device-tracker-platform"]
 
 
+_ICLOUD3_YAML_NOTICE = (
+    "from homeassistant.components.device_tracker import TrackerEntity\n"
+    "from .global_variables import GlobalVariables as Gb\n"
+    "async def async_setup_scanner(hass, config, see, discovery_info=None):\n"
+    '    """Warn about the obsolete YAML statement."""\n'
+    "    Gb.ha_config_platform_stmt = True if config.get('platform') == 'icloud3' else False\n"
+    "    return True\n"
+    "async def async_setup_entry(hass, entry, async_add_entities):\n"
+    "    Gb.async_add_entities_device_tracker = async_add_entities\n"
+    "class iCloud3_DeviceTracker(TrackerEntity):\n"
+    "    pass\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("domain", "source", "expected_lines"),
+    [
+        ("icloud3", _ICLOUD3_YAML_NOTICE, []),
+        ("other", _ICLOUD3_YAML_NOTICE, [3]),
+        (
+            "icloud3",
+            _ICLOUD3_YAML_NOTICE.replace("    return True", "    await see()\n    return True"),
+            [3],
+        ),
+        (
+            "icloud3",
+            _ICLOUD3_YAML_NOTICE.replace(
+                "    Gb.async_add_entities_device_tracker = async_add_entities", "    pass"
+            ),
+            [3],
+        ),
+        (
+            "icloud3",
+            _ICLOUD3_YAML_NOTICE + "def get_scanner(hass, config):\n    return LegacyScanner()\n",
+            [11],
+        ),
+    ],
+    ids=["notice", "other-domain", "legacy-work", "missing-modern-setup", "second-hook"],
+)
+def test_icloud3_notice_exception_is_limited_to_the_audited_hook(
+    rules, domain, source, expected_lines
+):
+    hits = match_source(f"custom_components/{domain}/device_tracker.py", source, rules)
+    assert [hit.line for hit in hits if hit.rule_id == "legacy-device-tracker-platform"] == (
+        expected_lines
+    )
+
+
 def test_device_scanner_subclass_is_flagged(rules):
     source = (
         "from homeassistant.components.device_tracker import DeviceScanner\n"
