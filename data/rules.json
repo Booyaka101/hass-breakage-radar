@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-11-30T03:26:00Z",
+  "generated_utc": "2026-12-01T03:32:23Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.11",
   "rc_release": "2026.12",
   "pending_floor": "2026.12",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "89fc9979e6e960aff8438b64111b7c4406715dc93845b71fe20278e3444e912d",
+  "core_tarball_sha256": "107374d7a009a72a58667b80513ce253673e49a962d363ae48faf252e88e2455",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 173,
-    "future": 158,
+    "total": 172,
+    "future": 157,
     "matchable_future": 75,
-    "core_files_scanned": 11249,
+    "core_files_scanned": 11256,
     "core_files_unparsed": 0,
     "markers_discarded": 2,
     "markers_discarded_pending": 2,
     "retained": 2,
-    "from_core_ast": 146,
+    "from_core_ast": 145,
     "from_manual": 27,
     "from_blog": 0
   },
@@ -395,20 +395,6 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/trigger/entity_trigger.py#L70"
-    },
-    {
-      "id": "core-issue-mqtt-protocol-5-migration-2027.1",
-      "kind": "issue",
-      "symbol": "protocol_5_migration",
-      "message": "`mqtt` raises the `protocol_5_migration` repair issue, and the configuration it reports stops working in Home Assistant 2027.1.",
-      "breaks_in": "2027.1",
-      "source": "homeassistant/components/mqtt/__init__.py:350",
-      "origin": "core-ast",
-      "confidence": "medium",
-      "matchable": false,
-      "expired": false,
-      "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/mqtt/__init__.py#L350"
     },
     {
       "id": "core-issue-saj-deprecated-yaml-2027.1",
@@ -1124,13 +1110,13 @@
       "symbol": "_async_check_deprecated_low_speed_cover",
       "message": "`overkiz` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.5.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/components/overkiz/cover.py:681",
+      "source": "homeassistant/components/overkiz/cover.py:675",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/overkiz/cover.py#L681"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/overkiz/cover.py#L675"
     },
     {
       "id": "core-issue-prowl-deprecated-notify-action-2027.5",
@@ -1698,13 +1684,13 @@
       "symbol": "that calls the MQTT publish API with `None` for qos or retain. The `qos` argumen...",
       "message": "that calls the MQTT publish API with `None` for qos or retain. The `qos` argument must be an `int`, and the `retain` argument must be a `bool`",
       "breaks_in": "2027.6",
-      "source": "homeassistant/components/mqtt/client.py:213",
+      "source": "homeassistant/components/mqtt/client.py:208",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/mqtt/client.py#L213"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/mqtt/client.py#L208"
     },
     {
       "id": "core-call-get-astral-location",
@@ -1800,13 +1786,13 @@
       "symbol": "_async_check_deprecated_mains_disconnected_repair._async_do_check",
       "message": "`zwave_js` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
       "breaks_in": "2027.7",
-      "source": "homeassistant/components/zwave_js/binary_sensor.py:474",
+      "source": "homeassistant/components/zwave_js/binary_sensor.py:439",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L474"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L439"
     },
     {
       "id": "device-tracker-battery-level",
@@ -3276,5 +3262,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L160"
     }
   ],
-  "blog_merged_utc": "2026-11-30T03:26:00Z"
+  "blog_merged_utc": "2026-12-01T03:32:24Z"
 }
