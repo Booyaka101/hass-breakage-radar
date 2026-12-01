@@ -132,6 +132,28 @@ def test_without_a_local_scan_the_index_verdict_still_stands(sample_index):
     assert report["local_scan_enabled"] is False
 
 
+def test_icloud3_installed_scan_clears_only_the_old_notice(tmp_path, fixtures_dir, sample_index):
+    components = _install(tmp_path, fixtures_dir, "icloud3_yaml_notice", "icloud3", "3.8.0")
+    entry = sample_index["integrations"][0]
+    entry.update(domain="icloud3", domains=["icloud3"], version="3.8.0")
+    entry["findings"][0].update(file="custom_components/icloud3/device_tracker.py", line=55)
+    installed = {"icloud3": "3.8.0"}
+    cached = build_report(sample_index, installed)
+    assert [item["rule_id"] for item in cached["details"]] == ["legacy-device-tracker-platform"]
+
+    report = build_report(sample_index, installed, _scan(components, sample_index))
+    assert report["details"] == []
+    assert report["clean_domains"] == ["icloud3"]
+
+    tracker = components / "icloud3/device_tracker.py"
+    with tracker.open("a", encoding="utf-8") as source:
+        source.write("\n\ndef setup_scanner(hass, config, see):\n    return register_tracker(see)\n")
+    report = build_report(sample_index, installed, _scan(components, sample_index))
+    assert [(item["rule_id"], item["source"]) for item in report["details"]] == [
+        ("legacy-device-tracker-platform", "local")
+    ]
+
+
 # --------------------------------------------------------------------------- #
 # v1.1.1 regressions: a fork keeps its verdict whatever the directory is named
 # --------------------------------------------------------------------------- #

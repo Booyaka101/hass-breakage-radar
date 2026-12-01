@@ -337,8 +337,12 @@ def build_import_map(tree: ast.Module) -> dict[str, str]:
     (deprecated in 2027.2) from ``entity.async_generate_entity_id`` (not
     deprecated) -- two different functions that share a name.
     """
+    return _import_bindings(ast.walk(tree))
+
+
+def _import_bindings(nodes: Iterable[ast.AST]) -> dict[str, str]:
     bindings: dict[str, str] = {}
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.asname:
@@ -452,19 +456,22 @@ _ICLOUD3_ENTITY_CALLBACK = ast.dump(
 )
 
 
-def _icloud3_yaml_notice_line(tree: ast.Module, imports: dict[str, str]) -> int | None:
+def _icloud3_yaml_notice_line(tree: ast.Module) -> int | None:
     """Recognize the audited v3.8.0 YAML notice, not arbitrary dual-mode trackers."""
+    imports = _import_bindings(tree.body)
     if (
         imports.get("Gb") != ".global_variables.GlobalVariables"
         or imports.get("TrackerEntity") != "homeassistant.components.device_tracker.TrackerEntity"
         or not any(
             isinstance(node, ast.AsyncFunctionDef)
             and node.name == "async_setup_entry"
+            and [arg.arg for arg in node.args.args] == ["hass", "entry", "async_add_entities"]
             and any(ast.dump(stmt) == _ICLOUD3_ENTITY_CALLBACK for stmt in node.body)
             for node in tree.body
         )
         or not any(
-            isinstance(node, ast.ClassDef) and "TrackerEntity" in base_names(node)
+            isinstance(node, ast.ClassDef)
+            and any(isinstance(base, ast.Name) and base.id == "TrackerEntity" for base in node.bases)
             for node in tree.body
         )
     ):
@@ -473,7 +480,11 @@ def _icloud3_yaml_notice_line(tree: ast.Module, imports: dict[str, str]) -> int 
         if not isinstance(node, ast.AsyncFunctionDef) or node.name != "async_setup_scanner":
             continue
         body = node.body[1:] if ast.get_docstring(node) is not None else node.body
-        if not node.decorator_list and tuple(map(ast.dump, body)) == _ICLOUD3_YAML_NOTICE:
+        if (
+            not node.decorator_list
+            and [arg.arg for arg in node.args.args] == ["hass", "config", "see", "discovery_info"]
+            and tuple(map(ast.dump, body)) == _ICLOUD3_YAML_NOTICE
+        ):
             return node.lineno
     return None
 
@@ -1602,7 +1613,7 @@ def match_source(
         if needles and not any(needle in source for needle in needles):
             continue
         notice_line = (
-            _icloud3_yaml_notice_line(tree, imports)
+            _icloud3_yaml_notice_line(tree)
             if rule.id == "legacy-device-tracker-platform"
             and PurePosixPath(path).parts[-3:]
             == ("custom_components", "icloud3", "device_tracker.py")
