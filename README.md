@@ -239,6 +239,9 @@ The preview distinguishes an outdated index, a failed download, and an
 incomplete scan. **Last checked** can advance after a partial scan. **Last
 complete** only advances when none of the known coverage gaps affect the
 preview. Both refer to the current setup and reset when the integration reloads.
+If an installation changes during a check, run **Scan now** again before
+relying on the result. Findings without a removal date stay in Repairs but
+are not counted as target blockers or treated as already broken.
 
 Select **Upgrade preview**, then open its **⋮ menu → Details** to see which
 components could not be checked and why. In **Target blockers → ⋮ → Details**,

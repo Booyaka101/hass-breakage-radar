@@ -76,7 +76,8 @@
           "update_radar": "Unsupported rule. Check for a Radar update",
           "review_unchecked_files": "Open Upgrade preview for unchecked code",
           "review_unknown_deadlines": "Removal date unknown. Check Repairs",
-          "rescan": "No current local check. Press Scan now"
+          "rescan": "No current local check. Press Scan now",
+          "inventory_changed": "Installed inventory changed. Press Scan now"
         }
       },
       "affected": {
@@ -122,7 +123,7 @@
     },
     "integrations_affected_incomplete": {
       "title": "{count} custom {noun}: upgrade warnings to review",
-      "description": "{schedule}{resolution_summary}\n\nReview the currently reported deadlines and recheck the previous warnings before upgrading.\n\n[Look up any integration on the public board]({board_url})"
+      "description": "{schedule}{resolution_summary}\n\nReview these findings before upgrading. If the last check was incomplete, resolve the gaps in Upgrade preview and scan again.\n\n[Look up any integration on the public board]({board_url})"
     },
     "integration_imminent": {
       "title": "{domain}: API removal in Home Assistant {release}",

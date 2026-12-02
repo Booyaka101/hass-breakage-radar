@@ -211,7 +211,7 @@ def build_report(
 
     def _unchecked(
         index_findings: list[dict[str, Any]], scan: dict[str, Any] | None,
-        local: dict[str, Any],
+        local: dict[str, Any], *, version_changed: bool = False,
     ) -> list[dict[str, Any]]:
         """Index findings the local scan was never able to look for.
 
@@ -225,9 +225,9 @@ def build_report(
         predates the field; there is nothing to compare against, so it keeps
         the old behaviour rather than resurrecting every index finding.
         """
-        if has_coverage_gaps(local):
-            # A hit proves presence of its rule, not absence of other rules
-            # in files we failed to check.
+        if version_changed or has_coverage_gaps(local):
+            # A hit does not disprove other rules when source was skipped or
+            # the scanned version does not match the discovered installation.
             found = {f.get("rule_id") for f in local.get("findings", [])}
             return [f for f in index_findings if f.get("rule_id") not in found]
         ran = (scan or {}).get("rule_ids")
@@ -272,8 +272,8 @@ def build_report(
         return _schedule_days_until(release, today)
 
     def _when(release: str) -> str:
-        if not release:
-            return "upcoming"
+        if release_estimated_date(release) is None:
+            return "unscheduled"
         if current_version and not is_future(release, current_version):
             return "broken_now"
         days = _days_until(release)
@@ -385,7 +385,7 @@ def build_report(
                 "source": source,
                 "when": when,
                 "days_until": days,
-                "due": describe_when(release, days),
+                "due": describe_when(release, days) if when != "unscheduled" else "Removal date unknown",
                 "repository": (entry or {}).get("full_name") or release_hint.get("repository", ""),
                 "scanned_version": scanned_version,
                 "installed_version": installed_version,
@@ -416,7 +416,11 @@ def build_report(
         ]
         local = scanned_locally.get(domain)
 
-        unchecked = _unchecked(index_findings, local_scan, local) if local else []
+        version_changed = domain in local_versions and local_versions[domain] != installed[domain]
+        unchecked = (
+            _unchecked(index_findings, local_scan, local, version_changed=version_changed)
+            if local else []
+        )
 
         if local and local.get("status") == "affected":
             _add_details(domain, local.get("findings", []), "local", entry)
@@ -483,15 +487,16 @@ def build_report(
 
     schedule = []
     for release, domains in sorted(
-        by_release.items(), key=lambda item: parse_version(item[0])
+        by_release.items(), key=lambda item: (_when(item[0]) == "unscheduled", parse_version(item[0]))
     ):
         days = _days_until(release)
+        when = _when(release)
         schedule.append(
             {
                 "release": release,
-                "due": describe_when(release, days),
+                "due": describe_when(release, days) if when != "unscheduled" else "Removal date unknown",
                 "days_until": days,
-                "when": _when(release),
+                "when": when,
                 "domains": sorted(domains),
                 "count": len(domains),
             }
@@ -558,8 +563,8 @@ def build_report(
         "index_generated_utc": index.get("generated_utc", ""),
         "index_core_version": index.get("core_version", ""),
         "index_schema": index.get("schema"),
-        "earliest_release": (
-            min(by_release, key=parse_version) if by_release else None
+        "earliest_release": next(
+            (group["release"] for group in schedule if group["when"] != "unscheduled"), None,
         ),
     }
 

@@ -57,7 +57,8 @@ def format_schedule(schedule: list[dict], only: set[str] | None = None) -> str:
         names = ", ".join(f"`{name}`" for name in shown)
         if len(domains) > len(shown):
             names += f" and {len(domains) - len(shown)} more"
-        lines.append(f"- **{group['due']}** ({group['release']}): {names}")
+        date_label = f" ({group['release']})" if group.get("when") != "unscheduled" else ""
+        lines.append(f"- **{group['due']}**{date_label}: {names}")
     if hidden:
         lines.append(f"- ...and {hidden} more further out.")
     return "\n".join(lines)
@@ -198,7 +199,7 @@ def describe_links(link: dict | None) -> str:
 def _unverified(report: dict, kind: str, name: str) -> bool:
     """An ignore is intentional; missing results from an incomplete check are not."""
     part = report.get("repair_verification", {}).get(kind, {})
-    if name in report.get("ignored_domains", ()):
+    if name in report.get("repair_ignored_domains", report.get("ignored_domains", ())):
         return False
     return name in part.get("unchecked", ()) or part.get("discovery_incomplete", False)
 
@@ -384,7 +385,8 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
         noun = plural(integration_count, "integration")
 
     resolutions = _summary_resolutions(report, set(summarised), set(summarised_cards))
-    if any(_unverified(report, *member.split(":", 1)) for member in members):
+    unverified = any(_unverified(report, *member.split(":", 1)) for member in members)
+    if unverified:
         resolutions = _with_scan_note(resolutions)
     if retained:
         names = ", ".join(
@@ -400,7 +402,9 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
         is_persistent=False,
         severity=ir.IssueSeverity.WARNING,
         data=members,
-        translation_key="integrations_affected_incomplete" if retained else "integrations_affected",
+        translation_key="integrations_affected_incomplete" if unverified or any(
+            group.get("when") == "unscheduled" for group in remaining
+        ) else "integrations_affected",
         translation_placeholders={
             "count": str(len(members)),
             "noun": noun,

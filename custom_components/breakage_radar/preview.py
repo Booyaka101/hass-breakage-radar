@@ -21,7 +21,7 @@ PREVIEW_STATES = (
 NEXT_STEPS = (
     "wait_for_scan", "review_blockers", "recheck_after_updates", "choose_target",
     "retry_download", "wait_for_index", "check_logs", "update_radar",
-    "review_unchecked_files", "review_unknown_deadlines", "rescan",
+    "review_unchecked_files", "review_unknown_deadlines", "rescan", "inventory_changed",
 )
 DETAIL_ROWS = 4
 
@@ -146,6 +146,7 @@ def blocker_details(
                 "name": component[1],
                 "deadline": f"{month[0]}.{month[1]}",
                 "installed_version": finding.get("installed_version") or "",
+                "scanned_version": finding.get("scanned_version") or "",
                 "source": finding["source"],
                 "evidence": evidence,
                 "url": link,
@@ -227,6 +228,7 @@ def build_preview(
     pending: bool,
     last_scan: datetime | None,
     scan_failed: bool,
+    inventory_changed: bool = False,
 ) -> dict[str, Any]:
     """A known blocker stays visible even when other coverage is incomplete."""
     index_stale = not _current_index(index_generated, now)
@@ -235,6 +237,7 @@ def build_preview(
         (not target_report["target_release"], "choose_target"),
         (index_stale, "wait_for_index"),
         (scan_failed, "check_logs"),
+        (inventory_changed, "inventory_changed"),
         (target_report.get("unchecked_rules"), "update_radar"),
         (last_scan is None or now - last_scan > timedelta(days=1)
          or any(part["components"] and part["index_generated_utc"] != index_generated

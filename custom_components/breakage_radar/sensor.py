@@ -213,7 +213,12 @@ class PreviewDetailSensor(PreviewEntity):
         for number, row in enumerate(rows[:DETAIL_ROWS], 1):
             kind = " (card)" if row["kind"] == "card" else ""
             version = row["installed_version"][:40] or "not detected"
-            source = " Index finding, not confirmed locally." if row["source"] == "index" else ""
+            source = ""
+            if row["source"] == "index":
+                source = " Index finding, not confirmed locally."
+            elif row["kind"] == "integration" and row["scanned_version"] != row["installed_version"]:
+                scanned = row["scanned_version"][:40] or "unknown version"
+                source = f" Scanned: {scanned}."
             attributes[f"blocker_{number}"] = (
                 f"{row['name'][:72]}{kind} · Installed: {version} · HA {row['deadline']}.{source} "
                 f"{row['evidence']}"

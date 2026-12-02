@@ -353,6 +353,64 @@ def test_partial_scan_advances_last_checked_but_not_last_complete(coordinator, s
     asyncio.run(run())
 
 
+def test_version_change_after_discovery_cannot_hide_index_warning(coordinator, sample_index):
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    coordinator.preview_target = "2027.5"
+    path = Path(coordinator.hass.config.path("custom_components")) / "fixture_tracker"
+
+    async def run():
+        await coordinator._async_update_data()
+        (path / "manifest.json").write_text(
+            '{"domain":"fixture_tracker","version":"0.2.0"}', encoding="utf-8",
+        )
+        (path / "device_tracker.py").write_text("VALUE = 1\n", encoding="utf-8")
+        await coordinator.hass.background_tasks.pop()
+        preview = coordinator.data["upgrade_preview"]
+        assert preview["status"] == "action_needed_incomplete"
+        assert preview["next_step"] == "inventory_changed"
+        assert preview["blocker_details"][0]["source"] == "index"
+        assert preview["last_complete_check"] is None
+        assert coordinator.data["scan_coverage"]["integrations"]["discovered_versions"] == {
+            "fixture_tracker": "0.2.0",
+        }
+
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+        preview = coordinator.data["upgrade_preview"]
+        assert preview["status"] == "no_known_blockers"
+        assert preview["last_complete_check"] is not None
+
+    asyncio.run(run())
+
+
+def test_unknown_removal_date_does_not_create_already_broken_repair(
+    coordinator, sample_index, monkeypatch,
+):
+    from homeassistant import const
+    from homeassistant.helpers import issue_registry as ir
+
+    if not hasattr(ir, "created"):
+        pytest.skip("requires the lightweight issue registry")
+    ir.created.clear()
+    monkeypatch.setattr(const, "__version__", "2026.11", raising=False)
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    sample_index["rules"][0]["breaks_in"] = "TBD"
+
+    async def run():
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+        report = coordinator.data
+        assert report["upgrade_preview"]["next_step"] == "review_unknown_deadlines"
+        assert report["broken_now"] == {}
+        assert report["earliest_release"] is None
+        async_sync_issue(None, report)
+        issue = ir.created[DOMAIN, ISSUE_ID]
+        assert issue["translation_key"] == "integrations_affected_incomplete"
+        assert "**Removal date unknown**" in issue["translation_placeholders"]["schedule"]
+
+    asyncio.run(run())
+
+
 def test_summary_drops_verified_fix_while_retaining_an_unchecked_warning(
     coordinator, sample_index,
 ):
@@ -506,5 +564,30 @@ def test_background_scan_cannot_clear_a_failed_index_refresh(coordinator, monkey
         assert coordinator.last_error is None
         await coordinator.hass.background_tasks[-1]
         assert coordinator.last_update_success is True
+
+    asyncio.run(run())
+
+
+def test_old_scan_cannot_publish_during_recovery_inventory(coordinator, monkeypatch):
+    async def run():
+        initial = await coordinator._async_update_data()
+        coordinator.data = initial
+        coordinator.last_error = "index unavailable"
+        coordinator.last_update_success = False
+        original_executor = coordinator.hass.async_add_executor_job
+        old_scan = coordinator.hass.background_tasks.pop()
+
+        async def run_old_during_discovery(func, *args):
+            if func.__name__ == "discover_installed":
+                await old_scan
+                assert coordinator.data is initial
+                assert not coordinator.last_update_success
+                assert coordinator._last_scan is None
+            return await original_executor(func, *args)
+
+        monkeypatch.setattr(coordinator.hass, "async_add_executor_job", run_old_during_discovery)
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+        assert coordinator.last_update_success
 
     asyncio.run(run())

@@ -130,7 +130,6 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
             raise
 
-        self.last_error = None
         # Discovery is one scandir plus a manifest.json per component, cheap
         # enough to do inline. The scan is not, so it goes to the background
         # and this update returns with whatever the last scan produced.
@@ -140,6 +139,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         cards = await self.hass.async_add_executor_job(
             discover_cards, self.hass.config.path("www/community")
         )
+        self.last_error = None
         self._index = index
         self._installed = installed
         self._cards = cards
@@ -176,7 +176,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             now=now,
             pending=self._completed_generation != self._scan_generation,
             last_scan=self._last_scan,
-            scan_failed=self._scan_failed,
+            scan_failed=bool(self._incomplete_discovery),
+            inventory_changed=any(self._discovery_disagreements.values()),
         )
         if preview["status"] in {"no_known_blockers", "action_needed"}:
             self._last_complete_check = self._last_scan
@@ -201,6 +202,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             }
             for kind, part in report["scan_coverage"].items()
         }
+        report["repair_ignored_domains"] = self.ignored_domains
         _LOGGER.debug(
             "Breakage Radar: %d of %d custom integrations affected "
             "(%d broken now, %d imminent, %d summarised; "
@@ -261,22 +263,31 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "completed_utc": datetime.now(UTC).isoformat(),
                     "index_generated_utc": index.get("generated_utc"),
                 }
+            scanned_versions = (scan or {}).get("manifest_versions", discovered_versions)
             if scan is not None:
                 self._local_scan = {
                     **scan,
                     "completed_utc": scan_completed,
                     "index_generated_utc": index.get("generated_utc"),
-                    "discovered_versions": discovered_versions,
+                    "discovered_versions": scanned_versions,
                 }
             self._incomplete_discovery = {
                 kind
                 for kind, result in (("integrations", scan), ("cards", card_scan))
                 if result is None or result.get("discovery_incomplete")
             }
+            ignored = set(self.ignored_domains)
             self._discovery_disagreements = {
-                "integrations": (scan or {}).get("domains", {}).keys() ^ discovered_versions.keys(),
+                "integrations": (
+                    (scan or {}).get("domains", {}).keys() ^ discovered_versions.keys()
+                ) | {
+                    name for name in scanned_versions.keys() & discovered_versions.keys()
+                    if scanned_versions[name] != discovered_versions[name]
+                },
                 "cards": (card_scan or {}).get("cards", {}).keys() ^ discovered_cards,
             }
+            for names in self._discovery_disagreements.values():
+                names.difference_update(ignored)
             self._scan_failed = bool(
                 self._incomplete_discovery or any(self._discovery_disagreements.values())
             )
