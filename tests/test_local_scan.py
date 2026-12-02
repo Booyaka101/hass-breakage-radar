@@ -86,6 +86,7 @@ def test_truncated_scan_is_unknown_not_clean(
     result = local["domains"]["big_thing"]
     assert result["status"] == "unknown"
     assert result["skipped_files"] == 2
+    assert (result["source_files"], result["file_count_skips"], result["file_size_skips"]) == (3, 2, 0)
     assert result["files_scanned"] == 1
     assert "truncated" in result["reason"]
 
@@ -107,6 +108,7 @@ def test_oversized_file_is_skipped_and_counted(
     )
     result = local["domains"]["fat_thing"]
     assert result["skipped_files"] == 1
+    assert (result["source_files"], result["file_count_skips"], result["file_size_skips"]) == (2, 0, 1)
     assert result["files_scanned"] == 1
     assert result["status"] == "unknown"
 

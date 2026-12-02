@@ -665,3 +665,27 @@ def test_a_lovelace_card_counts_as_clean_and_as_unreachable():
     assert coverage["by_category"]["plugin"]["unreachable"] == 1
     assert coverage["repos_clean"] == 2
     assert coverage["repos_unreachable"] == 2
+
+
+def test_card_name_collision_is_exported_even_if_one_repository_is_unreachable():
+    findings = {"repos": {
+        "one/example": {"category": "plugin", "status": "scanned", "findings": []},
+        "two/Example": {"category": "plugin", "status": "unreachable", "findings": []},
+    }}
+    payload = build_payload(RULES_DOC, findings, CATALOG_DOC)
+    assert payload["clean_cards"] == ["example"]
+    assert payload["ambiguous_card_names"] == ["example"]
+
+
+def test_card_index_distinguishes_zero_files_from_positive_or_legacy_counts():
+    findings = {"repos": {
+        f"example/{name}": {"category": "plugin", "status": "scanned", "findings": [], **stats}
+        for name, stats in (
+            ("bundled", {"files_scanned": 0, "skipped_minified": 1}),
+            ("sources", {"files_scanned": 2}),
+            ("legacy", {}),
+        )
+    }}
+    payload = build_payload(RULES_DOC, findings, CATALOG_DOC)
+    assert payload["clean_cards"] == ["bundled", "legacy", "sources"]
+    assert payload["zero_file_card_scans"] == ["bundled"]

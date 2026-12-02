@@ -55,21 +55,25 @@ def test_target_is_inclusive_and_kinds_are_distinct():
     ("old_scan", "incomplete", "rescan"),
     ("no_scan", "incomplete", "rescan"),
     ("failed", "incomplete", "check_logs"),
-    ("partial", "incomplete", "review_unchecked_files"),
+    ("partial", "no_blockers_limited", "review_unchecked_files"),
     ("unknown_deadline", "incomplete", "review_unknown_deadlines"),
     ("unsupported", "incomplete", "update_radar"),
     ("known", "action_needed", "review_blockers"),
-    ("known_and_partial", "action_needed_incomplete", "review_unchecked_files"),
+    ("known_and_partial", "action_needed_incomplete", "review_blockers"),
+    ("known_and_failed", "action_needed_incomplete", "check_logs"),
+    ("known_and_stale", "action_needed_incomplete", "wait_for_index"),
     ("invalid_target", "incomplete", "choose_target"),
 ])
 def test_coverage_and_freshness(change, expected, next_step):
     now = datetime(2026, 12, 2, tzinfo=UTC)
-    generated = (now - timedelta(days=4 if change == "old_index" else 0)).isoformat()
+    generated = (now - timedelta(days=4 if change in {"old_index", "known_and_stale"} else 0)).isoformat()
     last_scan = None if change == "no_scan" else now - timedelta(days=2 if change == "old_scan" else 0)
     deadlines = {
         "unknown_deadline": [("integration", "example", "TBD")],
         "known": [("integration", "example", "2026.12")],
         "known_and_partial": [("integration", "example", "2026.12")],
+        "known_and_failed": [("integration", "example", "2026.12")],
+        "known_and_stale": [("integration", "example", "2026.12")],
     }.get(change, [])
     preview = build_preview(
         {
@@ -81,7 +85,8 @@ def test_coverage_and_freshness(change, expected, next_step):
             "completed_utc": now.isoformat(),
             "index_generated_utc": "" if change == "different_index" else generated,
             "components": {"example": {
-                "status": "affected" if deadlines else "clean",
+                 "status": "affected" if deadlines else "clean",
+                "files_scanned": 1,
                 "unparsed_files": int(change in {"partial", "known_and_partial"}),
                 "skipped_files": 0,
                 "skipped_minified": 0,
@@ -92,11 +97,17 @@ def test_coverage_and_freshness(change, expected, next_step):
         now=now,
         pending=change == "pending",
         last_scan=last_scan,
-        scan_failed=change == "failed",
+        scan_failed=change in {"failed", "known_and_failed"},
     )
     assert preview["status"] == expected
     assert preview["next_step"] == next_step
     assert preview["coverage_incomplete"] == (change not in {"normal", "known", "pending"})
+    assert preview["coverage_state"] == {
+        "normal": "complete", "known": "complete", "invalid_target": "complete",
+        "unknown_deadline": "complete", "pending": "checking", "failed": "failed",
+        "known_and_failed": "failed", "known_and_stale": "stale",
+        "old_index": "stale", "old_scan": "stale", "no_scan": "stale", "different_index": "stale",
+    }.get(change, "limited")
 
 
 def test_next_steps_are_all_translated(repo_root):
@@ -154,3 +165,57 @@ def test_unchecked_details_distinguish_partial_matches_minified_and_discovery():
         "partial": "Unreadable or unparseable files",
         "example": "Only minified bundles were available to scan",
     }
+
+
+def test_public_index_coverage_never_counts_as_a_full_local_scan():
+    now = datetime(2026, 12, 2, tzinfo=UTC)
+    stamp = now.isoformat()
+    coverage = {"cards": {
+        "rules_matchable": 1, "completed_utc": stamp, "index_generated_utc": stamp,
+        "components": {
+            "checked": {"status": "clean", "index_match": "name_only"},
+            "partial": {
+                "status": "affected", "files_scanned": 3, "source_files": 6,
+                "skipped_files": 3, "file_count_skips": 2, "file_size_skips": 1,
+            },
+            "indexed": {"status": "unknown", "skipped_minified": 1, "index_match": "name_only"},
+            "ambiguous": {"status": "unknown", "index_match": "ambiguous"},
+            "missing": {"status": "unknown"},
+        },
+    }}
+    preview = build_preview(
+        target_findings([], "2026.12"), coverage, index_generated=stamp,
+        now=now, pending=False, last_scan=now, scan_failed=False,
+    )
+    assert preview["status"] == "no_blockers_limited"
+    assert not preview["full_local_scan"]
+    assert preview["coverage_counts"] == {
+        "locally_checked": 1, "partial_local": 1, "public_index_only": 1, "not_checked": 2,
+    }
+    assert [row["name"] for row in preview["unchecked_details"]] == [
+        "ambiguous", "missing", "partial", "indexed",
+    ]
+    rows = {row["name"]: row for row in preview["unchecked_details"]}
+    assert rows["partial"]["reason"] == (
+        "3/6 files checked. File-count limit reached, individual files over the byte limit"
+    )
+    assert rows["ambiguous"]["index_match"] == "ambiguous"
+    assert rows["missing"]["index_match"] == "none"
+    stale_rows = unchecked_details(coverage, stamp, {}, set(), index_stale=True)
+    indexed = next(row for row in stale_rows if row["name"] == "indexed")
+    assert (indexed["state"], indexed["index_match"]) == ("not_checked", "stale")
+
+
+def test_no_usable_checks_is_not_a_no_blockers_verdict():
+    now = datetime(2026, 12, 2, tzinfo=UTC)
+    stamp = now.isoformat()
+    preview = build_preview(
+        target_findings([], "2026.12"),
+        {"cards": {
+            "rules_matchable": 1, "completed_utc": stamp, "index_generated_utc": stamp,
+            "components": {"card": {"status": "unknown", "skipped_minified": 1}},
+        }},
+        index_generated=stamp, now=now, pending=False, last_scan=now, scan_failed=False,
+    )
+    assert preview["status"] == "incomplete"
+    assert preview["coverage_counts"]["not_checked"] == 1

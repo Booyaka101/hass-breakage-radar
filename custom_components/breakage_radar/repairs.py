@@ -207,7 +207,7 @@ def _unverified(report: dict, kind: str, name: str) -> bool:
 def _with_scan_note(previous: str) -> str:
     note = (
         "\n\n**Not yet rechecked:** The latest scan could not verify this warning. "
-        "Check Upgrade preview on the Breakage Radar service page, then try **Scan now** again."
+        "Open Upgrade preview on the Breakage Radar service page to see what could be checked."
     )
     return previous if previous.endswith(note) else previous + note
 

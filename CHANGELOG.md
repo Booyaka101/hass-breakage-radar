@@ -6,6 +6,18 @@ and `pyproject.toml` versions always agree (enforced by a test).
 
 ## Unreleased
 
+## 1.23.2 - 2026-12-02
+
+- Show what Upgrade Preview could check when some integrations or cards cannot
+  be verified locally. Public index matches are labeled separately and do not
+  clear installed-copy Repairs. (#85)
+- Count compressed card bundles as unchecked, even when an uncompressed script
+  is present alongside them.
+- Keep cards unchecked when their public index entry reports zero files scanned,
+  and list the biggest coverage gaps first.
+- Check up to 600 Python files per integration and distinguish the file-count
+  limit from the per-file byte limit.
+
 ## 1.23.1 - 2026-12-02
 
 - Detect deprecated climate and water heater entity members, including the five

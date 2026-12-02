@@ -1,6 +1,7 @@
 """Render the shipped dashboard with representative Radar sensor states."""
 
 import json
+from datetime import datetime
 
 import pytest
 
@@ -56,6 +57,8 @@ def render(repo_root, dashboard):
             state_attr=lambda entity_id, attr: (states[entity_id] or ("unknown", {}))[1].get(attr),
             has_value=lambda entity_id: states(entity_id) not in ("unknown", "unavailable"),
             state_translated=translated,
+            as_datetime=lambda state, default: datetime.fromisoformat(state) if "T" in state else default,
+            as_local=lambda stamp: stamp,
         )
         return tuple(
             env.from_string(view["cards"][0]["content"]).render() for view in dashboard["views"]
@@ -67,8 +70,9 @@ def render(repo_root, dashboard):
 @pytest.mark.parametrize(("status", "step", "label", "link"), [
     ("scanning", "wait_for_scan", "Checking installed code", "Scan history and scope"),
     ("action_needed", "review_blockers", "Blockers found", "See findings"),
-    ("action_needed_incomplete", "review_unchecked_files", "scan incomplete", "See findings"),
-    ("incomplete", "update_radar", "Scan incomplete", "See findings"),
+    ("action_needed_incomplete", "review_blockers", "coverage incomplete", "See findings"),
+    ("incomplete", "update_radar", "Check incomplete", "See findings"),
+    ("no_blockers_limited", "review_unchecked_files", "No blockers found in available checks", "See coverage details"),
     ("index_stale", "wait_for_index", "Index is out of date", "See findings"),
     ("index_unavailable", "retry_download", "Could not download index", "Scan history and scope"),
     ("no_known_blockers", "recheck_after_updates", "No known blockers", "Scan history and scope"),
@@ -82,6 +86,8 @@ def test_verdicts(render, status, step, label, link):
     assert ("Installed: 0.2.0" in findings) == status.startswith("action_needed")
     assert ("No known blockers" in findings) == (status == "no_known_blockers")
     assert ("earlier warnings in Repairs" in headline) == (status == "index_unavailable")
+    assert ("Unchecked code could still contain blockers" in findings) == (status == "no_blockers_limited")
+    assert "**Last full local scan:** Not yet" in findings
 
 
 @pytest.mark.parametrize("legacy", [False, True])
@@ -116,6 +122,20 @@ def test_existing_blocker_sensor_does_not_fall_back_to_old_count(render, count):
     )
     assert "9 target blockers" not in headline
     assert "old row" not in findings
+
+
+@pytest.mark.parametrize(("state", "step", "summary", "message"), [
+    ("stale", "rescan", "Out of date", "Local coverage is out of date"),
+    ("failed", "check_logs", "Check failed", "The local check failed"),
+])
+def test_unusable_coverage_is_distinct_from_known_blockers(render, state, step, summary, message):
+    headline, findings = render(
+        "action_needed_incomplete", step, "1",
+        attrs={"coverage_state": state, "coverage_summary": summary},
+    )
+    assert f"**Coverage:** {summary}" in headline
+    assert message in findings
+    assert "Installed: 0.2.0" in findings
 
 
 def test_dashboard_navigation_and_scan(dashboard):

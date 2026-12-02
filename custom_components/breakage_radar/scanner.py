@@ -95,7 +95,8 @@ def _is_python(name: str) -> bool:
 def _is_card_source(name: str) -> bool:
     # A .d.ts declares the API rather than calling it, so it can only produce
     # a finding nobody can act on.
-    return name.endswith(JS_SUFFIXES) and not name.endswith(".d.ts")
+    source = name.removesuffix(".gz")
+    return source.endswith(JS_SUFFIXES) and not source.endswith(".d.ts")
 
 
 def _signature(
@@ -159,23 +160,25 @@ def _read_files(
 ) -> Iterator[tuple[str, bytes]]:
     """Yield ``(relative, raw bytes)`` for every file inside the caps.
 
-    Whatever it refuses is counted in ``counts``: anything past the caps under
-    ``skipped_files``, anything the OS would not hand over under ``unreadable``.
+    Count the two limits separately so a user can tell which one was reached.
     A truncated scan is never allowed to read as a clean one, so the caller
     turns those counts into a verdict.
     """
     for position, (absolute, relative) in enumerate(files):
         if position >= max_files:
-            counts["skipped_files"] += len(files) - position
+            counts["file_count_skips"] += len(files) - position
             return
         try:
-            if os.path.getsize(absolute) > max_bytes:
-                counts["skipped_files"] += 1
-                continue
             with open(absolute, "rb") as handle:
-                raw = handle.read()
+                if os.fstat(handle.fileno()).st_size > max_bytes:
+                    counts["file_size_skips"] += 1
+                    continue
+                raw = handle.read(max_bytes + 1)
         except OSError:
             counts["unreadable"] += 1
+            continue
+        if len(raw) > max_bytes:
+            counts["file_size_skips"] += 1
             continue
         # Outside the try: an OSError raised downstream is not a read failure.
         yield relative, raw
@@ -196,7 +199,7 @@ def _scan_domain(
     keys the result by the manifest domain, which can differ in a fork.
     """
     stats = ScanStats()
-    counts = {"skipped_files": 0, "unreadable": 0}
+    counts = {"file_count_skips": 0, "file_size_skips": 0, "unreadable": 0}
 
     sources = (
         (f"custom_components/{directory_name}/{relative}", source)
@@ -206,7 +209,7 @@ def _scan_domain(
     )
     findings = [finding.to_dict() for finding in scan_sources(sources, (), rules, stats)]
 
-    skipped_files = counts["skipped_files"]
+    skipped_files = counts["file_count_skips"] + counts["file_size_skips"]
     unparsed = len(stats.syntax_errors) + counts["unreadable"]
     reason = ""
     if findings:
@@ -228,7 +231,7 @@ def _scan_domain(
         status = "unknown"
         reason = (
             f"scan truncated: {skipped_files} of {len(files)} Python file(s) "
-            "skipped by the size caps"
+            "skipped by the scan limits"
         )
     elif stats.files_scanned == 0:
         status = "unknown"
@@ -244,6 +247,9 @@ def _scan_domain(
         "unparsed_files": unparsed,
         "unreadable_directories": unreadable_dirs,
         "skipped_files": skipped_files,
+        "file_count_skips": counts["file_count_skips"],
+        "file_size_skips": counts["file_size_skips"],
+        "source_files": len(files),
         "cached": False,
     }
 
@@ -253,7 +259,7 @@ def scan_installed(
     rules_payload: list[dict[str, Any]],
     *,
     current_version: str,
-    max_files: int = 400,
+    max_files: int = 600,
     max_bytes: int = 1_000_000,
     cache: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
@@ -270,7 +276,10 @@ def scan_installed(
     fingerprint, so a refresh re-parses only what changed.
     """
     fingerprint = rules_fingerprint(rules_payload, current_version)
-    rules = [rule for rule in load_rules(rules_payload) if rule.matchable]
+    rules = [
+        rule for rule in load_rules(rules_payload)
+        if rule.matchable and rule.match.get("type") != "js"
+    ]
 
     domains: dict[str, dict[str, Any]] = {}
     versions: dict[str, str] = {}
@@ -359,11 +368,13 @@ def _scan_card(
     """
     stats = ScanStats()
     findings: list[Any] = []
-    counts = {"skipped_files": 0, "unreadable": 0}
+    counts = {"file_count_skips": 0, "file_size_skips": 0, "unreadable": 0}
     skipped_minified = 0
+    readable_files = [entry for entry in files if not entry[1].endswith(".gz")]
+    skipped_compressed = len(files) - len(readable_files)
 
     for relative, raw in _read_files(
-        files, max_files=max_files, max_bytes=max_bytes, counts=counts
+        readable_files, max_files=max_files, max_bytes=max_bytes, counts=counts
     ):
         scan_path = f"www/community/{card_name}/{relative}"
         text = raw.decode("utf-8", "replace")
@@ -373,7 +384,7 @@ def _scan_card(
         findings.extend(match_js_source(scan_path, text, rules, stats))
 
     findings = [finding.to_dict() for finding in dedupe_js_findings(findings)]
-    skipped_files = counts["skipped_files"]
+    skipped_files = counts["file_count_skips"] + counts["file_size_skips"]
     unparsed = len(stats.syntax_errors) + counts["unreadable"]
     reason = ""
     if findings:
@@ -381,11 +392,13 @@ def _scan_card(
     elif not rules:
         status = "unknown"
         reason = "the index shipped no card rules"
-    elif skipped_minified and stats.files_scanned == 0:
+    elif skipped_minified and not (
+        stats.files_scanned or skipped_files or unparsed or unreadable_dirs or skipped_compressed
+    ):
         status = "unknown"
         reason = (
             f"only minified bundles installed ({skipped_minified} skipped); "
-            "the source repository's verdict applies"
+            "installed files were not verified"
         )
     elif unreadable_dirs:
         status = "unknown"
@@ -393,13 +406,15 @@ def _scan_card(
     elif unparsed:
         status = "unknown"
         reason = f"{unparsed} of {len(files)} card file(s) could not be read"
-    elif skipped_minified or skipped_files:
+    elif skipped_minified or skipped_compressed or skipped_files:
         status = "unknown"
         skipped = []
         if skipped_minified:
             skipped.append(f"{skipped_minified} minified")
+        if skipped_compressed:
+            skipped.append(f"{skipped_compressed} compressed")
         if skipped_files:
-            skipped.append(f"{skipped_files} over the size caps")
+            skipped.append(f"{skipped_files} over the scan limits")
         reason = (
             f"scan truncated: {' and '.join(skipped)} of {len(files)} "
             "card file(s) skipped"
@@ -418,7 +433,11 @@ def _scan_card(
         "unparsed_files": unparsed,
         "unreadable_directories": unreadable_dirs,
         "skipped_files": skipped_files,
+        "file_count_skips": counts["file_count_skips"],
+        "file_size_skips": counts["file_size_skips"],
+        "source_files": len(files),
         "skipped_minified": skipped_minified,
+        "skipped_compressed": skipped_compressed,
         "cached": False,
     }
 
@@ -451,6 +470,7 @@ def scan_cards(
         "unparsed_files": 0,
         "skipped_files": 0,
         "skipped_minified": 0,
+        "skipped_compressed": 0,
     }
     cached_cards = 0
 

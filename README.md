@@ -255,17 +255,24 @@ doesn't change the Repairs alert window. Later deadlines still appear in
 
 After updating a custom integration or card, press **Scan now** on the same
 service page. **No known blockers** means Radar found none for that target in
-the code and rules it checked. It does not guarantee that an upgrade will work.
-The preview distinguishes an outdated index, a failed download, and an
-incomplete scan. **Last checked** can advance after a partial scan. **Last
-complete** only advances when none of the known coverage gaps affect the
-preview. Both refer to the current setup and reset when the integration reloads.
+the code and rules it checked. If some installed code couldn't be checked,
+**No blockers found in available checks** means just that. Neither result
+guarantees that an upgrade will work. The preview distinguishes limited
+coverage from an outdated index or a failed check. **Last checked** advances
+after a completed partial scan. **Last full local scan** only advances after a
+current local check without coverage gaps. Both reset when Radar reloads.
 If an installation changes during a check, run **Scan now** again before
 relying on the result. Findings without a removal date stay in Repairs but
 are not counted as target blockers or treated as already broken.
 
-Select **Upgrade preview**, then open its **⋮ menu → Details** to see which
-components could not be checked and why. In **Target blockers → ⋮ → Details**,
+Select **Upgrade preview**, then open its **⋮ menu → Details** to see coverage:
+checked locally, partially checked, public index only, or not checked. A
+minified or compressed card bundle may have a public index match by repository
+name. This does not verify the installed version or bundle, and repeating the
+scan on the same files will not change that limitation. If the public index
+reports that it checked zero files, the card stays unchecked. Card coverage describes
+files discovered under `www/community`, not the resources loaded by a dashboard.
+In **Target blockers → ⋮ → Details**,
 you can see the installed version when known, the removal deadline, and links
 to the best available evidence. A checked tag or closed report is not proof
 that a fix shipped. Each list shows up to four entries. For the full lists, use
@@ -295,7 +302,8 @@ could not check all installed code.
    use a different dashboard URL, replace `/radar-preview/` in the links
    and the back path, too.
 3. Open **Upgrade preview** from the sidebar. **See findings** opens the
-   blockers and coverage gaps; **Scan history and scope** is available when
+   blockers and coverage gaps; **See coverage details** is available for a
+   limited check with no known blockers. **Scan history and scope** is available when
    there are no findings to show. A failed download links back to earlier
    warnings in **Repairs** rather than showing them as current results.
 
@@ -1063,7 +1071,7 @@ real package is used instead.
   4 009-repo catalogue has been visited so far. Since 1.1.0 this matters less on your
   own box: whatever the crawl has not reached, the integration scans locally with the
   same rules.
-* **The local scan is bounded.** Per integration it reads at most 400 Python files of
+* **The local scan is bounded.** Per integration it reads at most 600 Python files of
   up to 1 MB each; anything beyond that is counted in `skipped_files` and the domain is
   reported unknown rather than clean.
 * **The local scan parses with your box's own Python.** An installed file using syntax

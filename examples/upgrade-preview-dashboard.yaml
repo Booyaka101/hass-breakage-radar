@@ -24,7 +24,7 @@ views:
           {% if states(step) == 'review_blockers' %}
           Review the deadlines and evidence before upgrading.
           {% elif states(step) == 'review_unchecked_files' %}
-          Review what Radar couldn't check before upgrading.
+           Local coverage is limited. A public index match does not verify the installed copy.
           {% elif status == 'index_unavailable' %}
           Check connectivity and scan again. [Review earlier warnings in Repairs](/config/repairs).
           {% elif states(step) == 'choose_target' %}
@@ -33,9 +33,15 @@ views:
           {{ state_translated(step) }}
           {% else %}
           Check that Breakage Radar is installed and its entities are enabled.
-          {% endif %}
+           {% endif %}
 
-          {% if status in ['action_needed', 'action_needed_incomplete', 'incomplete', 'index_stale'] %}
+           {% if state_attr(preview, 'coverage_summary') %}
+           **Coverage:** {{ state_attr(preview, 'coverage_summary') }}
+           {% endif %}
+
+           {% if status == 'no_blockers_limited' %}
+           [See coverage details](/radar-preview/findings)
+           {% elif status in ['action_needed', 'action_needed_incomplete', 'incomplete', 'index_stale'] %}
           {% if status in ['action_needed', 'action_needed_incomplete'] and blockers > 0 %}{{ blockers }} target {{ 'blocker' if blockers == 1 else 'blockers' }} · {% endif %}[See findings](/radar-preview/findings)
           {% else %}
           [Scan history and scope](/radar-preview/findings)
@@ -83,6 +89,10 @@ views:
 
           {% if status == 'index_stale' or states(step) == 'wait_for_index' %}
           The index is out of date. These findings are not a complete check.
+          {% elif state_attr(preview, 'coverage_state') == 'stale' %}
+          Local coverage is out of date. These findings are not a current check.
+          {% elif state_attr(preview, 'coverage_state') == 'failed' %}
+          The local check failed. Earlier findings may still be shown.
           {% endif %}
 
           {% if blocker_count > 0 %}
@@ -100,7 +110,7 @@ views:
           {% endif %}
           {% endif %}
           {% if state_attr(preview, 'unchecked_1') %}
-          ### Not fully checked
+           ### Coverage gaps
           {% for n in range(1, 5) %}
             {% set item = state_attr(preview, 'unchecked_' ~ n) %}
             {% if item %}
@@ -118,8 +128,10 @@ views:
           {% if state_attr(preview, 'unknown_deadlines') %}
           **Unknown removal dates:** {{ state_attr(preview, 'unknown_deadlines') }}. [Review Repairs](/config/repairs).
           {% endif %}
-          {% if status == 'no_known_blockers' %}
-          **No known blockers** for the selected release. This is not a guarantee that an upgrade will work.
+           {% if status == 'no_known_blockers' %}
+           **No known blockers** for the selected release. This is not a guarantee that an upgrade will work.
+           {% elif status == 'no_blockers_limited' %}
+           **No blockers found in available checks.** Unchecked code could still contain blockers.
           {% elif blocker_count == 0 and not state_attr(preview, 'unchecked_1') and not state_attr(preview, 'unchecked_rules') and not state_attr(preview, 'unknown_deadlines') %}
           No component details are available for this check. [Return to Upgrade preview](/radar-preview/preview) for the next step.
           {% endif %}
@@ -128,13 +140,14 @@ views:
           **Later removal dates:** {{ state_attr(preview, 'later_deadlines') }} affected components. These findings do not count as target blockers.
           {% endif %}
           {% endif %}
+
+           {% set stamp = as_datetime(states('sensor.breakage_radar_last_complete'), none) %}
+           **Last full local scan:** {{ as_local(stamp).strftime('%Y-%m-%d %H:%M') if stamp else 'Not yet' }}
       - type: entities
         title: Scan history and scope
         show_header_toggle: false
         entities:
           - entity: sensor.breakage_radar_last_checked
             name: Last checked
-          - entity: sensor.breakage_radar_last_complete
-            name: Last complete
           - entity: sensor.breakage_radar_affected
             name: Integrations (all deadlines)

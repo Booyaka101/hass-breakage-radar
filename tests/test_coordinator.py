@@ -8,6 +8,7 @@ that records what was scheduled where.
 from __future__ import annotations
 
 import asyncio
+import gzip
 import json
 import shutil
 from datetime import UTC, datetime, timedelta
@@ -281,10 +282,105 @@ def test_partial_recheck_keeps_repair_until_that_component_is_verified(
         unrelated.mkdir()
         (unrelated / "__init__.py").write_text("def incomplete(\n", encoding="utf-8")
         await refresh()
-        assert coordinator.data["upgrade_preview"]["status"] == "incomplete"
+        assert coordinator.data["upgrade_preview"]["status"] == "no_blockers_limited"
         assert key not in ir.created
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(("bundle_name", "files_checked"), [
+    ("card.min.js", 0),
+    ("card.js.gz", 0),
+    ("card.js.gz", 1),
+])
+def test_unverified_card_bundle_does_not_clear_repair(
+    coordinator, sample_index, repo_root, fixtures_dir, monkeypatch, bundle_name, files_checked,
+):
+    from homeassistant import const
+    from homeassistant.helpers import issue_registry as ir
+
+    if not hasattr(ir, "created"):
+        pytest.skip("requires the lightweight issue registry")
+    ir.created.clear()
+    monkeypatch.setattr(const, "__version__", "2027.8", raising=False)
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    manual = json.loads((repo_root / "data/manual_rules.json").read_text(encoding="utf-8"))
+    sample_index["rules"] += [
+        {**rule, "matchable": True} for rule in manual["rules"]
+        if (rule.get("match") or {}).get("type") == "js"
+    ]
+    sample_index["clean_cards"] = ["power-card"]
+    card = Path(coordinator.hass.config.path("www/community")) / "power-card"
+    shutil.copytree(fixtures_dir / "plugins/config_entries_card", card)
+    repair_key = (DOMAIN, "card_broken_power-card")
+
+    async def refresh():
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+        async_sync_issue(None, coordinator.data)
+        return coordinator.data["upgrade_preview"]
+
+    async def run():
+        full = await refresh()
+        assert repair_key in ir.created
+        assert full["last_complete_check"] == full["last_scan"]
+        shutil.rmtree(card)
+        card.mkdir()
+        bundle = card / bundle_name
+        source = b"const x = 1;\n"
+        bundle.write_bytes(gzip.compress(source) if bundle_name.endswith(".gz") else source)
+        script = card / "card.js"
+        if files_checked:
+            script.write_bytes(source)
+        partial = await refresh()
+        assert partial["status"] == "action_needed_incomplete"  # fixture_tracker is still affected
+        assert partial["coverage_counts"]["partial_local" if files_checked else "public_index_only"] == 1
+        row, = partial["unchecked_details"]
+        assert row["reason"].startswith(f"{files_checked}/{files_checked + 1} files checked.")
+        assert ("compressed bundles skipped" in row["reason"].lower()) == bundle_name.endswith(".gz")
+        assert partial["last_scan"] > full["last_scan"]
+        assert partial["last_complete_check"] == full["last_complete_check"]
+        assert "Not yet rechecked" in ir.created[repair_key]["translation_placeholders"]["where"]
+        bundle.unlink()
+        script.write_bytes(source)
+        recovered = await refresh()
+        assert repair_key not in ir.created
+        assert recovered["last_complete_check"] == recovered["last_scan"] > partial["last_scan"]
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("zero_files", [False, True])
+def test_minified_card_requires_usable_public_index_evidence(
+    coordinator, sample_index, repo_root, zero_files,
+):
+    coordinator.ignored_domains = ("fixture_tracker",)
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    manual = json.loads((repo_root / "data/manual_rules.json").read_text(encoding="utf-8"))
+    rule = next(rule for rule in manual["rules"] if (rule.get("match") or {}).get("type") == "js")
+    sample_index["rules"].append({**rule, "matchable": True})
+    sample_index["clean_cards"] = ["bundle-card"]
+    if zero_files:
+        sample_index["zero_file_card_scans"] = ["bundle-card"]
+    card = Path(coordinator.hass.config.path("www/community")) / "bundle-card"
+    card.mkdir(parents=True)
+    (card / "card.min.js").write_text("const x = 1;\n", encoding="utf-8")
+
+    async def run():
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+        return coordinator.data
+
+    report = asyncio.run(run())
+    preview = report["upgrade_preview"]
+    row, = preview["unchecked_details"]
+    assert (row["state"], row["index_match"], preview["status"]) == (
+        ("not_checked", "zero_files", "incomplete") if zero_files
+        else ("public_index_only", "name_only", "no_blockers_limited")
+    )
+    assert preview["last_scan"] is not None
+    assert preview["last_complete_check"] is None
+    assert report["repair_verification"]["cards"]["unchecked"] == ["bundle-card"]
 
 
 def test_a_failed_scan_keeps_the_index_results(coordinator, monkeypatch):
@@ -343,7 +439,8 @@ def test_partial_scan_advances_last_checked_but_not_last_complete(coordinator, s
         assert partial["last_complete_check"] == first["last_complete_check"]
         assert partial["unchecked_details"] == [{
             "kind": "integrations", "name": "fixture_tracker",
-            "reason": "Unreadable or unparseable files",
+            "reason": "0/1 files checked. Unreadable or unparseable files",
+            "state": "public_index_only", "index_match": "name_only",
         }]
         source.write_text("VALUE = 1\n", encoding="utf-8")
         done = await refresh()
