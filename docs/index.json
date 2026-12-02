@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_utc": "2026-12-02T00:55:02Z",
+ "generated_utc": "2026-12-02T03:34:13Z",
  "index_url": "https://booyaka101.github.io/hass-breakage-radar/index.json",
  "core_version": "2027.1",
  "latest_release": "2026.11",
  "rc_release": "2026.12",
  "pending_floor": "2026.12",
  "pending_floor_source": "pypi",
- "core_tarball_sha256": "107374d7a009a72a58667b80513ce253673e49a962d363ae48faf252e88e2455",
+ "core_tarball_sha256": "46b1780da0a7d9f022e6ede010bc8595795e09f21fcb27b4b63af055666e9e09",
  "catalog_source": "https://data-v2.hacs.xyz/integration/data.json",
  "coverage": {
   "catalog_total": 7528,
@@ -2474,7 +2474,7 @@
    "symbol": "CONN_CLASS_ASSUMED",
    "message": "CONN_CLASS_ASSUMED imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5. Import it from assumed instead.",
    "breaks_in": "2027.5",
-   "source": "homeassistant/config_entries.py:251",
+   "source": "homeassistant/config_entries.py:255",
    "origin": "core-ast",
    "confidence": "high",
    "matchable": true,
@@ -2490,7 +2490,7 @@
    },
    "expired": false,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L251",
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L255",
    "hits": 0,
    "repos_hit": 0
   },
@@ -2500,7 +2500,7 @@
    "symbol": "CONN_CLASS_CLOUD_POLL",
    "message": "CONN_CLASS_CLOUD_POLL imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5. Import it from cloud_poll instead.",
    "breaks_in": "2027.5",
-   "source": "homeassistant/config_entries.py:248",
+   "source": "homeassistant/config_entries.py:252",
    "origin": "core-ast",
    "confidence": "high",
    "matchable": true,
@@ -2516,7 +2516,7 @@
    },
    "expired": false,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L248",
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L252",
    "hits": 17,
    "repos_hit": 17
   },
@@ -2526,7 +2526,7 @@
    "symbol": "CONN_CLASS_CLOUD_PUSH",
    "message": "CONN_CLASS_CLOUD_PUSH imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5. Import it from cloud_push instead.",
    "breaks_in": "2027.5",
-   "source": "homeassistant/config_entries.py:247",
+   "source": "homeassistant/config_entries.py:251",
    "origin": "core-ast",
    "confidence": "high",
    "matchable": true,
@@ -2542,7 +2542,7 @@
    },
    "expired": false,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L247",
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L251",
    "hits": 2,
    "repos_hit": 2
   },
@@ -2552,7 +2552,7 @@
    "symbol": "CONN_CLASS_LOCAL_POLL",
    "message": "CONN_CLASS_LOCAL_POLL imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5. Import it from local_poll instead.",
    "breaks_in": "2027.5",
-   "source": "homeassistant/config_entries.py:250",
+   "source": "homeassistant/config_entries.py:254",
    "origin": "core-ast",
    "confidence": "high",
    "matchable": true,
@@ -2568,7 +2568,7 @@
    },
    "expired": false,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L250",
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L254",
    "hits": 7,
    "repos_hit": 7
   },
@@ -2578,7 +2578,7 @@
    "symbol": "CONN_CLASS_LOCAL_PUSH",
    "message": "CONN_CLASS_LOCAL_PUSH imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5. Import it from local_push instead.",
    "breaks_in": "2027.5",
-   "source": "homeassistant/config_entries.py:249",
+   "source": "homeassistant/config_entries.py:253",
    "origin": "core-ast",
    "confidence": "high",
    "matchable": true,
@@ -2594,7 +2594,7 @@
    },
    "expired": false,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L249",
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L253",
    "hits": 6,
    "repos_hit": 6
   },
@@ -2604,7 +2604,7 @@
    "symbol": "CONN_CLASS_UNKNOWN",
    "message": "CONN_CLASS_UNKNOWN imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5. Import it from unknown instead.",
    "breaks_in": "2027.5",
-   "source": "homeassistant/config_entries.py:252",
+   "source": "homeassistant/config_entries.py:256",
    "origin": "core-ast",
    "confidence": "high",
    "matchable": true,
@@ -2620,7 +2620,7 @@
    },
    "expired": false,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L252",
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L256",
    "hits": 0,
    "repos_hit": 0
   },
@@ -4663,13 +4663,13 @@
    "symbol": "does not provide device info for its ScannerEntity device tracker, it should pro...",
    "message": "does not provide device info for its ScannerEntity device tracker, it should provide device info with the MAC address of the tracked device in its connections, or an empty DeviceInfo() if the tracker should not have a device",
    "breaks_in": "2027.11",
-   "source": "homeassistant/components/device_tracker/entity.py:637",
+   "source": "homeassistant/components/device_tracker/entity.py:645",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": false,
    "expired": false,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/entity.py#L637",
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/entity.py#L645",
    "hits": 0,
    "repos_hit": 0
   },
@@ -4997,7 +4997,7 @@
    "symbol": "UNDEFINED",
    "message": "UNDEFINED imported from homeassistant.helpers.typing is deprecated and is removed in Home Assistant 2027.12. Import it from homeassistant.helpers.typing instead.",
    "breaks_in": "2027.12",
-   "source": "homeassistant/helpers/typing.py:34",
+   "source": "homeassistant/helpers/typing.py:49",
    "origin": "core-ast",
    "confidence": "high",
    "matchable": true,
@@ -5013,7 +5013,7 @@
    },
    "expired": false,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/typing.py#L34",
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/typing.py#L49",
    "hits": 80,
    "repos_hit": 72
   },
@@ -5023,7 +5023,7 @@
    "symbol": "UndefinedType",
    "message": "UndefinedType imported from homeassistant.helpers.typing is deprecated and is removed in Home Assistant 2027.12. Import it from homeassistant.helpers.typing instead.",
    "breaks_in": "2027.12",
-   "source": "homeassistant/helpers/typing.py:37",
+   "source": "homeassistant/helpers/typing.py:52",
    "origin": "core-ast",
    "confidence": "high",
    "matchable": true,
@@ -5039,7 +5039,7 @@
    },
    "expired": false,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/typing.py#L37",
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/typing.py#L52",
    "hits": 60,
    "repos_hit": 43
   },
@@ -5144,7 +5144,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "convert_interval",
-    "checked_utc": "2026-11-25T03:25:50Z"
+    "checked_utc": "2026-12-02T03:31:40Z"
    }
   },
   {
@@ -6018,7 +6018,7 @@
    "ref": "refs/tags/1.0.2",
    "stargazers_count": 49,
    "repo_url": "https://github.com/PaulAnnekov/home-assistant-padavan-tracker",
-   "scanned_utc": "2026-11-12T03:22:29Z",
+   "scanned_utc": "2026-12-02T03:30:27Z",
    "earliest_breaks_in": "2027.5",
    "release_date": "2027-05-05",
    "days_until": 154,
@@ -6092,7 +6092,7 @@
    ],
    "version": "v1.16.4",
    "ref": "refs/tags/v1.16.4",
-   "stargazers_count": 47,
+   "stargazers_count": 48,
    "repo_url": "https://github.com/conahmorgan2304/sentient",
    "scanned_utc": "2026-11-23T03:25:03Z",
    "earliest_breaks_in": "2027.5",
@@ -6194,7 +6194,7 @@
    "ref": "refs/tags/2.2.3",
    "stargazers_count": 41,
    "repo_url": "https://github.com/Limych/ha-narodmon",
-   "scanned_utc": "2026-11-12T03:22:23Z",
+   "scanned_utc": "2026-12-02T03:30:22Z",
    "earliest_breaks_in": "2027.5",
    "release_date": "2027-05-05",
    "days_until": 154,
@@ -6642,7 +6642,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_chat_session",
-    "checked_utc": "2026-11-25T03:27:56Z"
+    "checked_utc": "2026-12-02T03:33:33Z"
    }
   },
   {
@@ -7006,37 +7006,6 @@
    }
   },
   {
-   "full_name": "youngaileaderslinz/HA-RAGent",
-   "category": "integration",
-   "domain": "ha_ragent",
-   "domains": [
-    "ha_ragent"
-   ],
-   "version": "v0.1.1",
-   "ref": "refs/tags/v0.1.1",
-   "stargazers_count": 3,
-   "repo_url": "https://github.com/youngaileaderslinz/HA-RAGent",
-   "scanned_utc": "2026-11-16T03:26:14Z",
-   "earliest_breaks_in": "2027.5",
-   "release_date": "2027-05-05",
-   "days_until": 154,
-   "findings": [
-    {
-     "rule_id": "core-call-async-get-chat-session",
-     "breaks_in": "2027.5",
-     "file": "custom_components/ha_ragent/src/homeassistant/ragent.py",
-     "line": 601,
-     "confidence": "medium"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_chat_session",
-    "checked_utc": "2026-12-01T03:38:30Z"
-   }
-  },
-  {
    "full_name": "KevinHaendel/ha-ubee",
    "category": "integration",
    "domain": "ubee",
@@ -7047,7 +7016,7 @@
    "ref": "refs/heads/main",
    "stargazers_count": 2,
    "repo_url": "https://github.com/KevinHaendel/ha-ubee",
-   "scanned_utc": "2026-11-12T03:22:20Z",
+   "scanned_utc": "2026-12-02T03:30:19Z",
    "earliest_breaks_in": "2027.5",
    "release_date": "2027-05-05",
    "days_until": 154,
@@ -7180,6 +7149,37 @@
     },
     "symbol": "CONN_CLASS_LOCAL_PUSH",
     "checked_utc": "2026-12-01T03:41:47Z"
+   }
+  },
+  {
+   "full_name": "youngaileaderslinz/HA-RAGent",
+   "category": "integration",
+   "domain": "ha_ragent",
+   "domains": [
+    "ha_ragent"
+   ],
+   "version": "v0.1.1",
+   "ref": "refs/tags/v0.1.1",
+   "stargazers_count": 2,
+   "repo_url": "https://github.com/youngaileaderslinz/HA-RAGent",
+   "scanned_utc": "2026-11-16T03:26:14Z",
+   "earliest_breaks_in": "2027.5",
+   "release_date": "2027-05-05",
+   "days_until": 154,
+   "findings": [
+    {
+     "rule_id": "core-call-async-get-chat-session",
+     "breaks_in": "2027.5",
+     "file": "custom_components/ha_ragent/src/homeassistant/ragent.py",
+     "line": 601,
+     "confidence": "medium"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_chat_session",
+    "checked_utc": "2026-12-01T03:38:30Z"
    }
   },
   {
@@ -8061,7 +8061,7 @@
    "ref": "refs/tags/1.0.55",
    "stargazers_count": 59,
    "repo_url": "https://github.com/Kajkac/ZTE-MC-Home-assistant-repo",
-   "scanned_utc": "2026-11-12T03:22:19Z",
+   "scanned_utc": "2026-12-02T03:30:19Z",
    "earliest_breaks_in": "2027.6",
    "release_date": "2027-06-02",
    "days_until": 182,
@@ -8415,7 +8415,7 @@
    "ref": "refs/tags/v0.1.7",
    "stargazers_count": 11,
    "repo_url": "https://github.com/PimDoos/kia_connect",
-   "scanned_utc": "2026-11-12T03:22:31Z",
+   "scanned_utc": "2026-12-02T03:30:28Z",
    "earliest_breaks_in": "2027.6",
    "release_date": "2027-06-02",
    "days_until": 182,
@@ -9130,7 +9130,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "TrackerEntity",
-    "checked_utc": "2026-11-25T03:26:26Z"
+    "checked_utc": "2026-12-02T03:32:11Z"
    }
   },
   {
@@ -9227,7 +9227,7 @@
    "ref": "refs/tags/v1.0.2",
    "stargazers_count": 0,
    "repo_url": "https://github.com/Raznor09/moving_intelligence",
-   "scanned_utc": "2026-11-12T03:22:36Z",
+   "scanned_utc": "2026-12-02T03:30:33Z",
    "earliest_breaks_in": "2027.6",
    "release_date": "2027-06-02",
    "days_until": 182,
@@ -9303,7 +9303,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "TrackerEntity",
-    "checked_utc": "2026-11-25T03:28:13Z"
+    "checked_utc": "2026-12-02T03:33:49Z"
    }
   },
   {
@@ -10337,7 +10337,7 @@
    ],
    "version": "v3.13.3",
    "ref": "refs/tags/v3.13.3",
-   "stargazers_count": 3358,
+   "stargazers_count": 3360,
    "repo_url": "https://github.com/AlexxIT/SonoffLAN",
    "scanned_utc": "2026-11-17T03:22:58Z",
    "earliest_breaks_in": "2027.8",
@@ -10739,7 +10739,7 @@
    ],
    "version": "v5.15.7",
    "ref": "refs/tags/v5.15.7",
-   "stargazers_count": 1318,
+   "stargazers_count": 1319,
    "repo_url": "https://github.com/blakeblackshear/frigate-hass-integration",
    "scanned_utc": "2026-11-26T03:23:13Z",
    "earliest_breaks_in": "2027.8",
@@ -11229,7 +11229,7 @@
    ],
    "version": "v2026.11.1",
    "ref": "refs/tags/v2026.11.1",
-   "stargazers_count": 574,
+   "stargazers_count": 575,
    "repo_url": "https://github.com/altmenorg/HAsmartirrigation",
    "scanned_utc": "2026-11-25T03:24:35Z",
    "earliest_breaks_in": "2027.8",
@@ -11340,7 +11340,7 @@
    ],
    "version": "4.0.16",
    "ref": "refs/tags/4.0.16",
-   "stargazers_count": 535,
+   "stargazers_count": 537,
    "repo_url": "https://github.com/RobHofmann/HomeAssistant-GreeClimateComponent",
    "scanned_utc": "2026-11-21T03:23:14Z",
    "earliest_breaks_in": "2027.8",
@@ -11770,7 +11770,7 @@
    ],
    "version": "v4.0.15",
    "ref": "refs/tags/v4.0.15",
-   "stargazers_count": 344,
+   "stargazers_count": 343,
    "repo_url": "https://github.com/WillCodeForCats/solaredge-modbus-multi",
    "scanned_utc": "2026-11-26T03:23:48Z",
    "earliest_breaks_in": "2027.8",
@@ -11911,7 +11911,7 @@
    "ref": "refs/tags/3.0.0",
    "stargazers_count": 333,
    "repo_url": "https://github.com/OpenEPaperLink/Home_Assistant_Integration",
-   "scanned_utc": "2026-11-12T03:22:29Z",
+   "scanned_utc": "2026-12-02T03:30:26Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -12029,7 +12029,7 @@
    "ref": "refs/tags/1.29.0",
    "stargazers_count": 324,
    "repo_url": "https://github.com/Jezza34000/homeassistant_petkit",
-   "scanned_utc": "2026-11-12T03:22:17Z",
+   "scanned_utc": "2026-12-02T03:30:17Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -12096,6 +12096,51 @@
    }
   },
   {
+   "full_name": "blues-sechseck/Mitsubishi-WF-RAC-Integration",
+   "category": "integration",
+   "domain": "mitsubishi_wf_rac",
+   "domains": [
+    "mitsubishi_wf_rac"
+   ],
+   "version": "2026.11",
+   "ref": "refs/tags/2026.11",
+   "stargazers_count": 317,
+   "repo_url": "https://github.com/blues-sechseck/Mitsubishi-WF-RAC-Integration",
+   "scanned_utc": "2026-11-21T03:23:02Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/mitsubishi_wf_rac/__init__.py",
+     "line": 250,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/mitsubishi_wf_rac/__init__.py",
+     "line": 252,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/mitsubishi_wf_rac/__init__.py",
+     "line": 251,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-12-01T03:36:18Z"
+   }
+  },
+  {
    "full_name": "rstrouse/ESPSomfy-RTS-HA",
    "category": "integration",
    "domain": "espsomfy_rts",
@@ -12138,51 +12183,6 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-11-29T03:37:08Z"
-   }
-  },
-  {
-   "full_name": "blues-sechseck/Mitsubishi-WF-RAC-Integration",
-   "category": "integration",
-   "domain": "mitsubishi_wf_rac",
-   "domains": [
-    "mitsubishi_wf_rac"
-   ],
-   "version": "2026.11",
-   "ref": "refs/tags/2026.11",
-   "stargazers_count": 316,
-   "repo_url": "https://github.com/blues-sechseck/Mitsubishi-WF-RAC-Integration",
-   "scanned_utc": "2026-11-21T03:23:02Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/mitsubishi_wf_rac/__init__.py",
-     "line": 250,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/mitsubishi_wf_rac/__init__.py",
-     "line": 252,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/mitsubishi_wf_rac/__init__.py",
-     "line": 251,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-12-01T03:36:18Z"
    }
   },
   {
@@ -12332,7 +12332,7 @@
    ],
    "version": "v2026.11.1",
    "ref": "refs/tags/v2026.11.1",
-   "stargazers_count": 282,
+   "stargazers_count": 283,
    "repo_url": "https://github.com/Tom-Bom-badil/home-assistant_ugreen-nas",
    "scanned_utc": "2026-11-21T03:23:34Z",
    "earliest_breaks_in": "2027.8",
@@ -12983,7 +12983,7 @@
    "ref": "refs/tags/v3.0.2",
    "stargazers_count": 192,
    "repo_url": "https://github.com/IATkachenko/HA-SleepAsAndroid",
-   "scanned_utc": "2026-11-12T03:22:15Z",
+   "scanned_utc": "2026-12-02T03:30:15Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -13328,7 +13328,7 @@
    ],
    "version": "v1.33.0",
    "ref": "refs/tags/v1.33.0",
-   "stargazers_count": 155,
+   "stargazers_count": 156,
    "repo_url": "https://github.com/bvis/aegis-hass",
    "scanned_utc": "2026-11-21T03:23:16Z",
    "earliest_breaks_in": "2027.8",
@@ -13419,7 +13419,7 @@
    ],
    "version": "v5.5.0",
    "ref": "refs/tags/v5.5.0",
-   "stargazers_count": 150,
+   "stargazers_count": 153,
    "repo_url": "https://github.com/its-me-prash/vwgroup-connect-ha",
    "scanned_utc": "2026-11-24T03:24:28Z",
    "earliest_breaks_in": "2027.8",
@@ -13969,7 +13969,7 @@
    ],
    "version": "0.61.4",
    "ref": "refs/tags/0.61.4",
-   "stargazers_count": 127,
+   "stargazers_count": 128,
    "repo_url": "https://github.com/ramses-rf/ramses_cc",
    "scanned_utc": "2026-11-24T03:25:06Z",
    "earliest_breaks_in": "2027.8",
@@ -14360,6 +14360,37 @@
    }
   },
   {
+   "full_name": "alpacalabs-de/hauspanel",
+   "category": "integration",
+   "domain": "hauspanel",
+   "domains": [
+    "hauspanel"
+   ],
+   "version": "v1.15.0",
+   "ref": "refs/tags/v1.15.0",
+   "stargazers_count": 108,
+   "repo_url": "https://github.com/alpacalabs-de/hauspanel",
+   "scanned_utc": "2026-11-20T03:22:53Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-config-entries-field",
+     "breaks_in": "2027.8",
+     "file": "custom_components/hauspanel/frontend/lib/appliance.js",
+     "line": 206,
+     "confidence": "medium"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "config_entries",
+    "checked_utc": "2026-11-28T03:24:21Z"
+   }
+  },
+  {
    "full_name": "serbanb11/bosch-homecom-hass",
    "category": "integration",
    "domain": "bosch_homecom",
@@ -14478,37 +14509,6 @@
     "issues_enabled": true,
     "symbol": "via_device",
     "checked_utc": "2026-11-29T03:30:48Z"
-   }
-  },
-  {
-   "full_name": "alpacalabs-de/hauspanel",
-   "category": "integration",
-   "domain": "hauspanel",
-   "domains": [
-    "hauspanel"
-   ],
-   "version": "v1.15.0",
-   "ref": "refs/tags/v1.15.0",
-   "stargazers_count": 91,
-   "repo_url": "https://github.com/alpacalabs-de/hauspanel",
-   "scanned_utc": "2026-11-20T03:22:53Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-config-entries-field",
-     "breaks_in": "2027.8",
-     "file": "custom_components/hauspanel/frontend/lib/appliance.js",
-     "line": 206,
-     "confidence": "medium"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "config_entries",
-    "checked_utc": "2026-11-28T03:24:21Z"
    }
   },
   {
@@ -14904,7 +14904,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:27:07Z"
+    "checked_utc": "2026-12-02T03:32:45Z"
    }
   },
   {
@@ -15542,6 +15542,65 @@
    }
   },
   {
+   "full_name": "eigger/hass-omron",
+   "category": "integration",
+   "domain": "omron",
+   "domains": [
+    "omron"
+   ],
+   "version": "4.7.0",
+   "ref": "refs/tags/4.7.0",
+   "stargazers_count": 68,
+   "repo_url": "https://github.com/eigger/hass-omron",
+   "scanned_utc": "2026-11-21T03:22:16Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/omron/history.py",
+     "line": 117,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-import-const-attr-hw-version",
+     "breaks_in": "2027.12",
+     "file": "custom_components/omron/entity_helpers.py",
+     "line": 10,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-import-const-attr-manufacturer",
+     "breaks_in": "2027.12",
+     "file": "custom_components/omron/entity_helpers.py",
+     "line": 10,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-import-const-attr-model",
+     "breaks_in": "2027.12",
+     "file": "custom_components/omron/entity_helpers.py",
+     "line": 10,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-import-const-attr-sw-version",
+     "breaks_in": "2027.12",
+     "file": "custom_components/omron/entity_helpers.py",
+     "line": 10,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-12-01T03:37:03Z"
+   }
+  },
+  {
    "full_name": "Imou-OpenPlatform/Imou-Home-Assistant",
    "category": "integration",
    "domain": "imou_life",
@@ -15774,65 +15833,6 @@
    }
   },
   {
-   "full_name": "eigger/hass-omron",
-   "category": "integration",
-   "domain": "omron",
-   "domains": [
-    "omron"
-   ],
-   "version": "4.7.0",
-   "ref": "refs/tags/4.7.0",
-   "stargazers_count": 65,
-   "repo_url": "https://github.com/eigger/hass-omron",
-   "scanned_utc": "2026-11-21T03:22:16Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/omron/history.py",
-     "line": 117,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "core-import-const-attr-hw-version",
-     "breaks_in": "2027.12",
-     "file": "custom_components/omron/entity_helpers.py",
-     "line": 10,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "core-import-const-attr-manufacturer",
-     "breaks_in": "2027.12",
-     "file": "custom_components/omron/entity_helpers.py",
-     "line": 10,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "core-import-const-attr-model",
-     "breaks_in": "2027.12",
-     "file": "custom_components/omron/entity_helpers.py",
-     "line": 10,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "core-import-const-attr-sw-version",
-     "breaks_in": "2027.12",
-     "file": "custom_components/omron/entity_helpers.py",
-     "line": 10,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-12-01T03:37:03Z"
-   }
-  },
-  {
    "full_name": "mendebur-lemur/lemur-home-dashboard",
    "category": "integration",
    "domain": "lemur_home_dashboard",
@@ -15936,7 +15936,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:24:53Z"
+    "checked_utc": "2026-12-02T03:30:44Z"
    }
   },
   {
@@ -16208,7 +16208,7 @@
      "reactions": 0
     },
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:24:47Z"
+    "checked_utc": "2026-12-02T03:30:39Z"
    }
   },
   {
@@ -16312,10 +16312,11 @@
      "url": "https://github.com/kingsleyadam/local-abbfreeathome-hass/issues/257",
      "state": "closed",
      "title": "Deprecated constant CONCENTRATION_PARTS_PER_MILLION",
-     "reactions": 0
+     "reactions": 0,
+     "state_reason": "completed"
     },
     "symbol": "CONCENTRATION_PARTS_PER_MILLION",
-    "checked_utc": "2026-11-25T03:27:37Z"
+    "checked_utc": "2026-12-02T03:33:15Z"
    }
   },
   {
@@ -16831,7 +16832,7 @@
    "ref": "refs/tags/0.10.6",
    "stargazers_count": 49,
    "repo_url": "https://github.com/Limych/ha-jq300",
-   "scanned_utc": "2026-11-12T03:22:23Z",
+   "scanned_utc": "2026-12-02T03:30:22Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -17144,6 +17145,37 @@
    }
   },
   {
+   "full_name": "MarcusTaz/ha_kia_hyundai_USA",
+   "category": "integration",
+   "domain": "ha_kia_hyundai",
+   "domains": [
+    "ha_kia_hyundai"
+   ],
+   "version": "v3.3.7",
+   "ref": "refs/tags/v3.3.7",
+   "stargazers_count": 47,
+   "repo_url": "https://github.com/MarcusTaz/ha_kia_hyundai_USA",
+   "scanned_utc": "2026-11-25T03:24:29Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/ha_kia_hyundai/diagnostics.py",
+     "line": 59,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-28T03:31:57Z"
+   }
+  },
+  {
    "full_name": "snell-evan-itt/hassio-ecoflow-cloud-US",
    "category": "integration",
    "domain": "ecoflow_cloud",
@@ -17255,37 +17287,6 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-11-28T03:30:59Z"
-   }
-  },
-  {
-   "full_name": "MarcusTaz/ha_kia_hyundai_USA",
-   "category": "integration",
-   "domain": "ha_kia_hyundai",
-   "domains": [
-    "ha_kia_hyundai"
-   ],
-   "version": "v3.3.7",
-   "ref": "refs/tags/v3.3.7",
-   "stargazers_count": 45,
-   "repo_url": "https://github.com/MarcusTaz/ha_kia_hyundai_USA",
-   "scanned_utc": "2026-11-25T03:24:29Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/ha_kia_hyundai/diagnostics.py",
-     "line": 59,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-28T03:31:57Z"
    }
   },
   {
@@ -17966,7 +17967,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:28:07Z"
+    "checked_utc": "2026-12-02T03:33:44Z"
    }
   },
   {
@@ -18087,7 +18088,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:25:26Z"
+    "checked_utc": "2026-12-02T03:31:16Z"
    }
   },
   {
@@ -18334,6 +18335,51 @@
    }
   },
   {
+   "full_name": "armellarcier/ha-chauffage",
+   "category": "integration",
+   "domain": "chauffage",
+   "domains": [
+    "chauffage"
+   ],
+   "version": "v0.9.0",
+   "ref": "refs/tags/v0.9.0",
+   "stargazers_count": 36,
+   "repo_url": "https://github.com/armellarcier/ha-chauffage",
+   "scanned_utc": "2026-11-24T03:24:58Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-config-entry-mutation-params",
+     "breaks_in": "2027.8",
+     "file": "custom_components/chauffage/entity.py",
+     "line": 194,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/chauffage/runtime.py",
+     "line": 127,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/chauffage/entity.py",
+     "line": 193,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_update_device",
+    "checked_utc": "2026-12-01T03:40:58Z"
+   }
+  },
+  {
    "full_name": "stevene1919/vidaa",
    "category": "integration",
    "domain": "vidaa",
@@ -18390,51 +18436,6 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-11-30T03:31:40Z"
-   }
-  },
-  {
-   "full_name": "armellarcier/ha-chauffage",
-   "category": "integration",
-   "domain": "chauffage",
-   "domains": [
-    "chauffage"
-   ],
-   "version": "v0.9.0",
-   "ref": "refs/tags/v0.9.0",
-   "stargazers_count": 35,
-   "repo_url": "https://github.com/armellarcier/ha-chauffage",
-   "scanned_utc": "2026-11-24T03:24:58Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-config-entry-mutation-params",
-     "breaks_in": "2027.8",
-     "file": "custom_components/chauffage/entity.py",
-     "line": 194,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/chauffage/runtime.py",
-     "line": 127,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/chauffage/entity.py",
-     "line": 193,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_update_device",
-    "checked_utc": "2026-12-01T03:40:58Z"
    }
   },
   {
@@ -19178,7 +19179,7 @@
    "ref": "refs/tags/v0.0.13",
    "stargazers_count": 30,
    "repo_url": "https://github.com/Mat931/digitalstrom-homeassistant",
-   "scanned_utc": "2026-11-12T03:22:25Z",
+   "scanned_utc": "2026-12-02T03:30:23Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -19889,7 +19890,7 @@
    "ref": "refs/tags/v2.1.3",
    "stargazers_count": 26,
    "repo_url": "https://github.com/LarsK1/hass_solvis_control",
-   "scanned_utc": "2026-11-12T03:22:22Z",
+   "scanned_utc": "2026-12-02T03:30:21Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -20024,7 +20025,7 @@
    "ref": "refs/tags/v0.11.5",
    "stargazers_count": 26,
    "repo_url": "https://github.com/Michsior14/ha-venta",
-   "scanned_utc": "2026-11-12T03:22:26Z",
+   "scanned_utc": "2026-12-02T03:30:23Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -21328,7 +21329,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:28:18Z"
+    "checked_utc": "2026-12-02T03:33:54Z"
    }
   },
   {
@@ -21443,6 +21444,45 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-11-29T03:33:08Z"
+   }
+  },
+  {
+   "full_name": "kingchddg901/Vacuum_Agent",
+   "category": "integration",
+   "domain": "eufy_vacuum",
+   "domains": [
+    "eufy_vacuum"
+   ],
+   "version": "v2.7.1",
+   "ref": "refs/tags/v2.7.1",
+   "stargazers_count": 20,
+   "repo_url": "https://github.com/kingchddg901/Vacuum_Agent",
+   "scanned_utc": "2026-11-24T03:24:37Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/eufy_vacuum/adapters/roborock/dock.py",
+     "line": 150,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "report": {
+     "number": 69,
+     "url": "https://github.com/kingchddg901/Vacuum_Agent/issues/69",
+     "state": "closed",
+     "title": "HA 2026.10 deprecation warning: DeviceEntry.config_entries in roborock/dock.py",
+     "reactions": 0,
+     "state_reason": "completed"
+    },
+    "symbol": "async_get_device",
+    "checked_utc": "2026-12-01T03:38:39Z"
    }
   },
   {
@@ -21629,42 +21669,48 @@
    }
   },
   {
-   "full_name": "kingchddg901/Vacuum_Agent",
+   "full_name": "dkong5ssss/panasonic_smart_china_erv",
    "category": "integration",
-   "domain": "eufy_vacuum",
+   "domain": "panasonic_smart_china",
    "domains": [
-    "eufy_vacuum"
+    "panasonic_smart_china"
    ],
-   "version": "v2.7.1",
-   "ref": "refs/tags/v2.7.1",
+   "version": "v1.10.0",
+   "ref": "refs/tags/v1.10.0",
    "stargazers_count": 19,
-   "repo_url": "https://github.com/kingchddg901/Vacuum_Agent",
-   "scanned_utc": "2026-11-24T03:24:37Z",
+   "repo_url": "https://github.com/dkong5ssss/panasonic_smart_china_erv",
+   "scanned_utc": "2026-11-25T03:24:40Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
    "findings": [
     {
-     "rule_id": "device-registry-async-get-device",
+     "rule_id": "device-registry-config-entry-mutation-params",
      "breaks_in": "2027.8",
-     "file": "custom_components/eufy_vacuum/adapters/roborock/dock.py",
-     "line": 150,
+     "file": "custom_components/panasonic_smart_china/account.py",
+     "line": 251,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-import-const-concentration-micrograms-per-cubic-meter",
+     "breaks_in": "2027.8",
+     "file": "custom_components/panasonic_smart_china/sensor.py",
+     "line": 20,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-import-const-concentration-parts-per-million",
+     "breaks_in": "2027.8",
+     "file": "custom_components/panasonic_smart_china/sensor.py",
+     "line": 20,
      "confidence": "high"
     }
    ],
    "upstream": {
     "archived": false,
     "issues_enabled": true,
-    "report": {
-     "number": 69,
-     "url": "https://github.com/kingchddg901/Vacuum_Agent/issues/69",
-     "state": "closed",
-     "title": "HA 2026.10 deprecation warning: DeviceEntry.config_entries in roborock/dock.py",
-     "reactions": 0,
-     "state_reason": "completed"
-    },
-    "symbol": "async_get_device",
-    "checked_utc": "2026-12-01T03:38:39Z"
+    "symbol": "async_update_device",
+    "checked_utc": "2026-11-28T03:26:22Z"
    }
   },
   {
@@ -21678,7 +21724,7 @@
    "ref": "refs/tags/v2.6.6",
    "stargazers_count": 19,
    "repo_url": "https://github.com/Korkuttum/tuya_heat_pump",
-   "scanned_utc": "2026-11-12T03:22:21Z",
+   "scanned_utc": "2026-12-02T03:30:20Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -21900,48 +21946,34 @@
    }
   },
   {
-   "full_name": "dkong5ssss/panasonic_smart_china_erv",
+   "full_name": "dasimon135/daikin_madoka",
    "category": "integration",
-   "domain": "panasonic_smart_china",
+   "domain": "daikin_madoka",
    "domains": [
-    "panasonic_smart_china"
+    "daikin_madoka"
    ],
-   "version": "v1.10.0",
-   "ref": "refs/tags/v1.10.0",
+   "version": "v3.15.1",
+   "ref": "refs/tags/v3.15.1",
    "stargazers_count": 18,
-   "repo_url": "https://github.com/dkong5ssss/panasonic_smart_china_erv",
-   "scanned_utc": "2026-11-25T03:24:40Z",
+   "repo_url": "https://github.com/dasimon135/daikin_madoka",
+   "scanned_utc": "2026-11-26T03:23:58Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
    "findings": [
     {
-     "rule_id": "device-registry-config-entry-mutation-params",
+     "rule_id": "device-registry-async-get-device",
      "breaks_in": "2027.8",
-     "file": "custom_components/panasonic_smart_china/account.py",
-     "line": 251,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "core-import-const-concentration-micrograms-per-cubic-meter",
-     "breaks_in": "2027.8",
-     "file": "custom_components/panasonic_smart_china/sensor.py",
-     "line": 20,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "core-import-const-concentration-parts-per-million",
-     "breaks_in": "2027.8",
-     "file": "custom_components/panasonic_smart_china/sensor.py",
-     "line": 20,
+     "file": "custom_components/daikin_madoka/util.py",
+     "line": 75,
      "confidence": "high"
     }
    ],
    "upstream": {
     "archived": false,
     "issues_enabled": true,
-    "symbol": "async_update_device",
-    "checked_utc": "2026-11-28T03:26:22Z"
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-28T03:37:30Z"
    }
   },
   {
@@ -22253,37 +22285,6 @@
    }
   },
   {
-   "full_name": "dasimon135/daikin_madoka",
-   "category": "integration",
-   "domain": "daikin_madoka",
-   "domains": [
-    "daikin_madoka"
-   ],
-   "version": "v3.15.1",
-   "ref": "refs/tags/v3.15.1",
-   "stargazers_count": 17,
-   "repo_url": "https://github.com/dasimon135/daikin_madoka",
-   "scanned_utc": "2026-11-26T03:23:58Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/daikin_madoka/util.py",
-     "line": 75,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-28T03:37:30Z"
-   }
-  },
-  {
    "full_name": "duhow/hass-cover-time-based",
    "category": "integration",
    "domain": "cover_time_based",
@@ -22473,7 +22474,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
-    "checked_utc": "2026-11-25T03:26:04Z"
+    "checked_utc": "2026-12-02T03:31:53Z"
    }
   },
   {
@@ -22658,6 +22659,44 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-11-28T03:31:51Z"
+   }
+  },
+  {
+   "full_name": "Przemko92/chery-ha-integration",
+   "category": "integration",
+   "domain": "chery_europe",
+   "domains": [
+    "chery_europe"
+   ],
+   "version": "0.5.2",
+   "ref": "refs/tags/0.5.2",
+   "stargazers_count": 16,
+   "repo_url": "https://github.com/Przemko92/chery-ha-integration",
+   "scanned_utc": "2026-11-19T03:23:07Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/chery_europe/coordinator.py",
+     "line": 228,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/chery_europe/entity.py",
+     "line": 105,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-30T03:30:17Z"
    }
   },
   {
@@ -22859,6 +22898,44 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-11-29T03:25:53Z"
+   }
+  },
+  {
+   "full_name": "FireSon/ZenMaster",
+   "category": "integration",
+   "domain": "zenmaster",
+   "domains": [
+    "zenmaster"
+   ],
+   "version": "v0.1.14",
+   "ref": "refs/tags/v0.1.14",
+   "stargazers_count": 15,
+   "repo_url": "https://github.com/FireSon/ZenMaster",
+   "scanned_utc": "2026-11-20T03:22:50Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/zenmaster/entity.py",
+     "line": 36,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-registry-devices-mapping",
+     "breaks_in": "2027.9",
+     "file": "custom_components/zenmaster/coordinator.py",
+     "line": 516,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-27T03:27:46Z"
    }
   },
   {
@@ -23073,44 +23150,6 @@
    }
   },
   {
-   "full_name": "Przemko92/chery-ha-integration",
-   "category": "integration",
-   "domain": "chery_europe",
-   "domains": [
-    "chery_europe"
-   ],
-   "version": "0.5.2",
-   "ref": "refs/tags/0.5.2",
-   "stargazers_count": 15,
-   "repo_url": "https://github.com/Przemko92/chery-ha-integration",
-   "scanned_utc": "2026-11-19T03:23:07Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/chery_europe/coordinator.py",
-     "line": 228,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/chery_europe/entity.py",
-     "line": 105,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-30T03:30:17Z"
-   }
-  },
-  {
    "full_name": "rosenrot00/ha-zte-ng-router",
    "category": "integration",
    "domain": "zte_ng_router",
@@ -23268,44 +23307,6 @@
     },
     "symbol": "via_device",
     "checked_utc": "2026-11-28T03:35:19Z"
-   }
-  },
-  {
-   "full_name": "FireSon/ZenMaster",
-   "category": "integration",
-   "domain": "zenmaster",
-   "domains": [
-    "zenmaster"
-   ],
-   "version": "v0.1.14",
-   "ref": "refs/tags/v0.1.14",
-   "stargazers_count": 14,
-   "repo_url": "https://github.com/FireSon/ZenMaster",
-   "scanned_utc": "2026-11-20T03:22:50Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/zenmaster/entity.py",
-     "line": 36,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-registry-devices-mapping",
-     "breaks_in": "2027.9",
-     "file": "custom_components/zenmaster/coordinator.py",
-     "line": 516,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-27T03:27:46Z"
    }
   },
   {
@@ -23475,7 +23476,7 @@
    "ref": "refs/tags/v2.0.0",
    "stargazers_count": 14,
    "repo_url": "https://github.com/JohNan/homeassistant-homevolt-local",
-   "scanned_utc": "2026-11-12T03:22:18Z",
+   "scanned_utc": "2026-12-02T03:30:18Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -23807,7 +23808,7 @@
    "ref": "refs/tags/v1.2.5",
    "stargazers_count": 13,
    "repo_url": "https://github.com/J-shw/ha-mycloud",
-   "scanned_utc": "2026-11-12T03:22:16Z",
+   "scanned_utc": "2026-12-02T03:30:16Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -24061,7 +24062,7 @@
    "ref": "refs/tags/4.0.7.2P",
    "stargazers_count": 13,
    "repo_url": "https://github.com/Monitor-My-Solar/monitormysolar",
-   "scanned_utc": "2026-11-12T03:22:26Z",
+   "scanned_utc": "2026-12-02T03:30:24Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -24390,7 +24391,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:25:56Z"
+    "checked_utc": "2026-12-02T03:31:45Z"
    }
   },
   {
@@ -24866,6 +24867,51 @@
    }
   },
   {
+   "full_name": "XAV59213/freebox_homexa",
+   "category": "integration",
+   "domain": "freebox_homexa",
+   "domains": [
+    "freebox_homexa"
+   ],
+   "version": "28.8.95",
+   "ref": "refs/tags/28.8.95",
+   "stargazers_count": 12,
+   "repo_url": "https://github.com/XAV59213/freebox_homexa",
+   "scanned_utc": "2026-11-22T03:23:18Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/freebox_homexa/registry_compat.py",
+     "line": 73,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/freebox_homexa/registry_compat.py",
+     "line": 87,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/freebox_homexa/registry_compat.py",
+     "line": 95,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-29T03:27:04Z"
+   }
+  },
+  {
    "full_name": "dabo53ck/virtual-presence-tracker-ha",
    "category": "integration",
    "domain": "virtual_presence_tracker",
@@ -25327,51 +25373,6 @@
    }
   },
   {
-   "full_name": "XAV59213/freebox_homexa",
-   "category": "integration",
-   "domain": "freebox_homexa",
-   "domains": [
-    "freebox_homexa"
-   ],
-   "version": "28.8.95",
-   "ref": "refs/tags/28.8.95",
-   "stargazers_count": 11,
-   "repo_url": "https://github.com/XAV59213/freebox_homexa",
-   "scanned_utc": "2026-11-22T03:23:18Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/freebox_homexa/registry_compat.py",
-     "line": 73,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/freebox_homexa/registry_compat.py",
-     "line": 87,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/freebox_homexa/registry_compat.py",
-     "line": 95,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-29T03:27:04Z"
-   }
-  },
-  {
    "full_name": "xIceTea/HeatNexus",
    "category": "integration",
    "domain": "heatnexus",
@@ -25719,7 +25720,7 @@
    "ref": "refs/tags/1.3.0",
    "stargazers_count": 10,
    "repo_url": "https://github.com/Jarauvi/beny_wifi",
-   "scanned_utc": "2026-11-12T03:22:17Z",
+   "scanned_utc": "2026-12-02T03:30:16Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -26683,7 +26684,7 @@
    "ref": "refs/tags/v2.0.1",
    "stargazers_count": 9,
    "repo_url": "https://github.com/PineappleEmperor/ocado-ha",
-   "scanned_utc": "2026-11-12T03:22:31Z",
+   "scanned_utc": "2026-12-02T03:30:28Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -26814,7 +26815,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:24:50Z"
+    "checked_utc": "2026-12-02T03:30:42Z"
    }
   },
   {
@@ -27014,7 +27015,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:24:44Z"
+    "checked_utc": "2026-12-02T03:30:36Z"
    }
   },
   {
@@ -27135,7 +27136,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:25:59Z"
+    "checked_utc": "2026-12-02T03:31:48Z"
    }
   },
   {
@@ -27649,6 +27650,44 @@
    }
   },
   {
+   "full_name": "hoymiles-ha/ha",
+   "category": "integration",
+   "domain": "hoymiles",
+   "domains": [
+    "hoymiles"
+   ],
+   "version": "v0.6.0",
+   "ref": "refs/tags/v0.6.0",
+   "stargazers_count": 8,
+   "repo_url": "https://github.com/hoymiles-ha/ha",
+   "scanned_utc": "2026-11-23T03:25:17Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/hoymiles/discovery_override.py",
+     "line": 325,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/hoymiles/services.py",
+     "line": 205,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-12-01T03:33:43Z"
+   }
+  },
+  {
    "full_name": "JH-Soft-Technology/InelsForHass",
    "category": "integration",
    "domain": "inels_rpc",
@@ -27773,7 +27812,7 @@
    "ref": "refs/tags/1.0.5",
    "stargazers_count": 8,
    "repo_url": "https://github.com/Mr-Groch/HA-ESA-NASK-Air-Quality",
-   "scanned_utc": "2026-11-12T03:22:26Z",
+   "scanned_utc": "2026-12-02T03:30:24Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -27804,7 +27843,7 @@
    "ref": "refs/tags/v2.0.0",
    "stargazers_count": 8,
    "repo_url": "https://github.com/PiotrMachowski/Home-Assistant-custom-components-Looko2",
-   "scanned_utc": "2026-11-12T03:22:31Z",
+   "scanned_utc": "2026-12-02T03:30:29Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -27898,6 +27937,44 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-11-29T03:38:42Z"
+   }
+  },
+  {
+   "full_name": "Wheemer/lepro-cloud",
+   "category": "integration",
+   "domain": "lepro_cloud",
+   "domains": [
+    "lepro_cloud"
+   ],
+   "version": "v0.2.3",
+   "ref": "refs/tags/v0.2.3",
+   "stargazers_count": 8,
+   "repo_url": "https://github.com/Wheemer/lepro-cloud",
+   "scanned_utc": "2026-11-24T03:24:58Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-config-entry-mutation-params",
+     "breaks_in": "2027.8",
+     "file": "custom_components/lepro_cloud/__init__.py",
+     "line": 138,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/lepro_cloud/__init__.py",
+     "line": 135,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_update_device",
+    "checked_utc": "2026-12-01T03:40:55Z"
    }
   },
   {
@@ -28046,7 +28123,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:27:15Z"
+    "checked_utc": "2026-12-02T03:32:54Z"
    }
   },
   {
@@ -28240,44 +28317,6 @@
    }
   },
   {
-   "full_name": "hoymiles-ha/ha",
-   "category": "integration",
-   "domain": "hoymiles",
-   "domains": [
-    "hoymiles"
-   ],
-   "version": "v0.6.0",
-   "ref": "refs/tags/v0.6.0",
-   "stargazers_count": 7,
-   "repo_url": "https://github.com/hoymiles-ha/ha",
-   "scanned_utc": "2026-11-23T03:25:17Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/hoymiles/discovery_override.py",
-     "line": 325,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/hoymiles/services.py",
-     "line": 205,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-12-01T03:33:43Z"
-   }
-  },
-  {
    "full_name": "hzjchina/hass-welock",
    "category": "integration",
    "domain": "welock",
@@ -28388,7 +28427,7 @@
    "ref": "refs/tags/v1.1.0",
    "stargazers_count": 7,
    "repo_url": "https://github.com/Koky05/ha-budgetbakers-wallet",
-   "scanned_utc": "2026-11-12T03:22:21Z",
+   "scanned_utc": "2026-12-02T03:30:19Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -28495,7 +28534,7 @@
    "ref": "refs/tags/v0.4.8",
    "stargazers_count": 7,
    "repo_url": "https://github.com/PimDoos/onesmartcontrolha",
-   "scanned_utc": "2026-11-12T03:22:31Z",
+   "scanned_utc": "2026-12-02T03:30:28Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -28596,7 +28635,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:27:53Z"
+    "checked_utc": "2026-12-02T03:33:30Z"
    }
   },
   {
@@ -28784,44 +28823,6 @@
    }
   },
   {
-   "full_name": "Wheemer/lepro-cloud",
-   "category": "integration",
-   "domain": "lepro_cloud",
-   "domains": [
-    "lepro_cloud"
-   ],
-   "version": "v0.2.3",
-   "ref": "refs/tags/v0.2.3",
-   "stargazers_count": 7,
-   "repo_url": "https://github.com/Wheemer/lepro-cloud",
-   "scanned_utc": "2026-11-24T03:24:58Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-config-entry-mutation-params",
-     "breaks_in": "2027.8",
-     "file": "custom_components/lepro_cloud/__init__.py",
-     "line": 138,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/lepro_cloud/__init__.py",
-     "line": 135,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_update_device",
-    "checked_utc": "2026-12-01T03:40:55Z"
-   }
-  },
-  {
    "full_name": "ange007/ha-sun-allocator",
    "category": "integration",
    "domain": "sun_allocator",
@@ -28963,7 +28964,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:28:29Z"
+    "checked_utc": "2026-12-02T03:34:05Z"
    }
   },
   {
@@ -29146,7 +29147,7 @@
    "ref": "refs/tags/2026.07.26",
    "stargazers_count": 6,
    "repo_url": "https://github.com/JimKoene/gumax-rf",
-   "scanned_utc": "2026-11-12T03:22:18Z",
+   "scanned_utc": "2026-12-02T03:30:18Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -29638,6 +29639,37 @@
     "issues_enabled": true,
     "symbol": "via_device",
     "checked_utc": "2026-11-28T03:33:28Z"
+   }
+  },
+  {
+   "full_name": "Skacco/inim-prime",
+   "category": "integration",
+   "domain": "inim_prime",
+   "domains": [
+    "inim_prime"
+   ],
+   "version": "1.3.0",
+   "ref": "refs/tags/1.3.0",
+   "stargazers_count": 6,
+   "repo_url": "https://github.com/Skacco/inim-prime",
+   "scanned_utc": "2026-11-28T03:22:14Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/inim_prime/__init__.py",
+     "line": 812,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-28T03:23:11Z"
    }
   },
   {
@@ -30232,7 +30264,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
-    "checked_utc": "2026-11-25T03:25:01Z"
+    "checked_utc": "2026-12-02T03:30:52Z"
    }
   },
   {
@@ -30361,37 +30393,6 @@
     "issues_enabled": true,
     "symbol": "via_device",
     "checked_utc": "2026-12-01T03:38:55Z"
-   }
-  },
-  {
-   "full_name": "Skacco/inim-prime",
-   "category": "integration",
-   "domain": "inim_prime",
-   "domains": [
-    "inim_prime"
-   ],
-   "version": "1.3.0",
-   "ref": "refs/tags/1.3.0",
-   "stargazers_count": 5,
-   "repo_url": "https://github.com/Skacco/inim-prime",
-   "scanned_utc": "2026-11-28T03:22:14Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/inim_prime/__init__.py",
-     "line": 812,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-28T03:23:11Z"
    }
   },
   {
@@ -31065,7 +31066,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
-    "checked_utc": "2026-11-25T03:28:34Z"
+    "checked_utc": "2026-12-02T03:34:10Z"
    }
   },
   {
@@ -31509,7 +31510,7 @@
    "ref": "refs/tags/v1.2.5",
    "stargazers_count": 4,
    "repo_url": "https://github.com/MedVedZot/mopeka-ha",
-   "scanned_utc": "2026-11-12T03:22:26Z",
+   "scanned_utc": "2026-12-02T03:30:23Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -32033,7 +32034,38 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:28:26Z"
+    "checked_utc": "2026-12-02T03:34:02Z"
+   }
+  },
+  {
+   "full_name": "chriscomputerfreak/unifi-wake-on-lan",
+   "category": "integration",
+   "domain": "unifi_wol",
+   "domains": [
+    "unifi_wol"
+   ],
+   "version": "v0.3.0",
+   "ref": "refs/tags/v0.3.0",
+   "stargazers_count": 3,
+   "repo_url": "https://github.com/chriscomputerfreak/unifi-wake-on-lan",
+   "scanned_utc": "2026-11-18T03:22:31Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-config-entry-mutation-params",
+     "breaks_in": "2027.8",
+     "file": "custom_components/unifi_wol/entity.py",
+     "line": 40,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_update_device",
+    "checked_utc": "2026-12-02T03:33:04Z"
    }
   },
   {
@@ -32634,7 +32666,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:25:47Z"
+    "checked_utc": "2026-12-02T03:31:37Z"
    }
   },
   {
@@ -32697,6 +32729,37 @@
     "issues_enabled": true,
     "symbol": "async_update_device",
     "checked_utc": "2026-12-01T03:37:57Z"
+   }
+  },
+  {
+   "full_name": "GONilsen/TriGON",
+   "category": "integration",
+   "domain": "trigon",
+   "domains": [
+    "trigon"
+   ],
+   "version": "v0.9.4",
+   "ref": "refs/tags/v0.9.4",
+   "stargazers_count": 3,
+   "repo_url": "https://github.com/GONilsen/TriGON",
+   "scanned_utc": "2026-11-25T03:23:44Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-config-entries-field",
+     "breaks_in": "2027.8",
+     "file": "custom_components/trigon/frontend/panel-main.js",
+     "line": 1509,
+     "confidence": "medium"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "config_entries",
+    "checked_utc": "2026-12-02T03:30:58Z"
    }
   },
   {
@@ -32810,7 +32873,7 @@
    "ref": "refs/tags/v1.0.12",
    "stargazers_count": 3,
    "repo_url": "https://github.com/Homes-That-Behave-Well-LLC/asset_intelligence",
-   "scanned_utc": "2026-11-12T03:22:29Z",
+   "scanned_utc": "2026-12-02T03:30:26Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -33235,7 +33298,7 @@
    "ref": "refs/tags/0.3.1",
    "stargazers_count": 3,
    "repo_url": "https://github.com/KipK/vtherm_hysteresis",
-   "scanned_utc": "2026-11-12T03:22:20Z",
+   "scanned_utc": "2026-12-02T03:30:19Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -33297,7 +33360,7 @@
    "ref": "refs/tags/v0.2.0",
    "stargazers_count": 3,
    "repo_url": "https://github.com/MarkAtwood/ha-mqtt-device-sync",
-   "scanned_utc": "2026-11-12T03:22:25Z",
+   "scanned_utc": "2026-12-02T03:30:23Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -34116,6 +34179,82 @@
    }
   },
   {
+   "full_name": "42bios/ha-msn-weather",
+   "category": "integration",
+   "domain": "msn_weather",
+   "domains": [
+    "msn_weather"
+   ],
+   "version": "v1.22.0",
+   "ref": "refs/tags/v1.22.0",
+   "stargazers_count": 2,
+   "repo_url": "https://github.com/42bios/ha-msn-weather",
+   "scanned_utc": "2026-11-21T03:23:37Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "core-import-const-concentration-micrograms-per-cubic-meter",
+     "breaks_in": "2027.8",
+     "file": "custom_components/msn_weather/sensor.py",
+     "line": 37,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-import-const-concentration-parts-per-billion",
+     "breaks_in": "2027.8",
+     "file": "custom_components/msn_weather/sensor.py",
+     "line": 37,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
+    "checked_utc": "2026-11-28T03:40:12Z"
+   }
+  },
+  {
+   "full_name": "42bios/unifi-network-plus",
+   "category": "integration",
+   "domain": "unifi_network_plus",
+   "domains": [
+    "unifi_network_plus"
+   ],
+   "version": "v0.3.3",
+   "ref": "refs/tags/v0.3.3",
+   "stargazers_count": 2,
+   "repo_url": "https://github.com/42bios/unifi-network-plus",
+   "scanned_utc": "2026-11-21T03:21:55Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-config-entry-mutation-params",
+     "breaks_in": "2027.8",
+     "file": "custom_components/unifi_network_plus/coordinator.py",
+     "line": 130,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-registry-config-entry-mutation-params",
+     "breaks_in": "2027.8",
+     "file": "custom_components/unifi_network_plus/device.py",
+     "line": 40,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_update_device",
+    "checked_utc": "2026-12-01T03:36:31Z"
+   }
+  },
+  {
    "full_name": "AboveColin/HA-Traefik",
    "category": "integration",
    "domain": "traefik",
@@ -34319,7 +34458,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:27:21Z"
+    "checked_utc": "2026-12-02T03:32:59Z"
    }
   },
   {
@@ -34357,38 +34496,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:27:23Z"
-   }
-  },
-  {
-   "full_name": "chriscomputerfreak/unifi-wake-on-lan",
-   "category": "integration",
-   "domain": "unifi_wol",
-   "domains": [
-    "unifi_wol"
-   ],
-   "version": "v0.3.0",
-   "ref": "refs/tags/v0.3.0",
-   "stargazers_count": 2,
-   "repo_url": "https://github.com/chriscomputerfreak/unifi-wake-on-lan",
-   "scanned_utc": "2026-11-18T03:22:31Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-config-entry-mutation-params",
-     "breaks_in": "2027.8",
-     "file": "custom_components/unifi_wol/entity.py",
-     "line": 40,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:27:26Z"
+    "checked_utc": "2026-12-02T03:33:01Z"
    }
   },
   {
@@ -34450,7 +34558,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:28:32Z"
+    "checked_utc": "2026-12-02T03:34:07Z"
    }
   },
   {
@@ -35255,7 +35363,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:27:04Z"
+    "checked_utc": "2026-12-02T03:32:43Z"
    }
   },
   {
@@ -35526,7 +35634,7 @@
    "ref": "refs/tags/0.5.3",
    "stargazers_count": 2,
    "repo_url": "https://github.com/NemoN/ha-chuango-ov300",
-   "scanned_utc": "2026-11-12T03:22:27Z",
+   "scanned_utc": "2026-12-02T03:30:25Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -35858,7 +35966,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:25:39Z"
+    "checked_utc": "2026-12-02T03:31:29Z"
    }
   },
   {
@@ -36658,44 +36766,6 @@
    }
   },
   {
-   "full_name": "42bios/unifi-network-plus",
-   "category": "integration",
-   "domain": "unifi_network_plus",
-   "domains": [
-    "unifi_network_plus"
-   ],
-   "version": "v0.3.3",
-   "ref": "refs/tags/v0.3.3",
-   "stargazers_count": 1,
-   "repo_url": "https://github.com/42bios/unifi-network-plus",
-   "scanned_utc": "2026-11-21T03:21:55Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-config-entry-mutation-params",
-     "breaks_in": "2027.8",
-     "file": "custom_components/unifi_network_plus/coordinator.py",
-     "line": 130,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-registry-config-entry-mutation-params",
-     "breaks_in": "2027.8",
-     "file": "custom_components/unifi_network_plus/device.py",
-     "line": 40,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_update_device",
-    "checked_utc": "2026-12-01T03:36:31Z"
-   }
-  },
-  {
    "full_name": "abroeders/7day-ahead-price-forecast",
    "category": "integration",
    "domain": "day_ahead_price_forecast",
@@ -36917,7 +36987,7 @@
    "ref": "refs/tags/v1.5.4",
    "stargazers_count": 1,
    "repo_url": "https://github.com/anonymouse-labs/ha-brandweerrooster",
-   "scanned_utc": "2026-11-12T03:22:05Z",
+   "scanned_utc": "2026-12-02T03:30:06Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -37283,7 +37353,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:28:23Z"
+    "checked_utc": "2026-12-02T03:33:59Z"
    }
   },
   {
@@ -37314,7 +37384,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:27:18Z"
+    "checked_utc": "2026-12-02T03:32:56Z"
    }
   },
   {
@@ -37830,7 +37900,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:26:59Z"
+    "checked_utc": "2026-12-02T03:32:38Z"
    }
   },
   {
@@ -37861,7 +37931,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:26:07Z"
+    "checked_utc": "2026-12-02T03:31:56Z"
    }
   },
   {
@@ -38062,6 +38132,37 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-11-29T03:31:11Z"
+   }
+  },
+  {
+   "full_name": "getaivi/home-assistant",
+   "category": "integration",
+   "domain": "aivi",
+   "domains": [
+    "aivi"
+   ],
+   "version": "v1.0.0",
+   "ref": "refs/tags/v1.0.0",
+   "stargazers_count": 1,
+   "repo_url": "https://github.com/getaivi/home-assistant",
+   "scanned_utc": "2026-11-25T03:23:54Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/aivi/runtime/binding.py",
+     "line": 37,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-12-02T03:31:13Z"
    }
   },
   {
@@ -38648,7 +38749,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:26:15Z"
+    "checked_utc": "2026-12-02T03:32:01Z"
    }
   },
   {
@@ -39083,7 +39184,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:27:42Z"
+    "checked_utc": "2026-12-02T03:33:20Z"
    }
   },
   {
@@ -39624,6 +39725,37 @@
    }
   },
   {
+   "full_name": "PhilGG/hydraXoo",
+   "category": "integration",
+   "domain": "hydraxoo",
+   "domains": [
+    "hydraxoo"
+   ],
+   "version": "v0.2.1",
+   "ref": "refs/tags/v0.2.1",
+   "stargazers_count": 1,
+   "repo_url": "https://github.com/PhilGG/hydraXoo",
+   "scanned_utc": "2026-11-25T03:23:47Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/hydraxoo/engine.py",
+     "line": 1313,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-12-02T03:31:03Z"
+   }
+  },
+  {
    "full_name": "phodgers/roosterwake-homeassistant",
    "category": "integration",
    "domain": "roosterwake",
@@ -39696,7 +39828,7 @@
    "ref": "refs/tags/v0.6.1",
    "stargazers_count": 1,
    "repo_url": "https://github.com/Pocke01/homeassistant-solamagic",
-   "scanned_utc": "2026-11-12T03:22:32Z",
+   "scanned_utc": "2026-12-02T03:30:29Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -40159,6 +40291,44 @@
    }
   },
   {
+   "full_name": "siwekpio/req-rekuperator",
+   "category": "integration",
+   "domain": "req_rekuperator",
+   "domains": [
+    "req_rekuperator"
+   ],
+   "version": "v0.1.14",
+   "ref": "refs/tags/v0.1.14",
+   "stargazers_count": 1,
+   "repo_url": "https://github.com/siwekpio/req-rekuperator",
+   "scanned_utc": "2026-11-29T03:23:30Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/req_rekuperator/__init__.py",
+     "line": 100,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/req_rekuperator/__init__.py",
+     "line": 101,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-29T03:25:01Z"
+   }
+  },
+  {
    "full_name": "sk7n4k3d/delonghi-daedalus-ha",
    "category": "integration",
    "domain": "delonghi_daedalus",
@@ -40346,6 +40516,44 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-12-01T03:37:14Z"
+   }
+  },
+  {
+   "full_name": "StrausbergAutomationWorks/LiveTrackInternet",
+   "category": "integration",
+   "domain": "live_track_internet",
+   "domains": [
+    "live_track_internet"
+   ],
+   "version": "v0.3.4",
+   "ref": "refs/tags/v0.3.4",
+   "stargazers_count": 1,
+   "repo_url": "https://github.com/StrausbergAutomationWorks/LiveTrackInternet",
+   "scanned_utc": "2026-11-28T03:22:14Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/live_track_internet/__init__.py",
+     "line": 87,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-registry-config-entry-mutation-params",
+     "breaks_in": "2027.8",
+     "file": "custom_components/live_track_internet/__init__.py",
+     "line": 88,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-28T03:23:13Z"
    }
   },
   {
@@ -40999,44 +41207,6 @@
    }
   },
   {
-   "full_name": "42bios/ha-msn-weather",
-   "category": "integration",
-   "domain": "msn_weather",
-   "domains": [
-    "msn_weather"
-   ],
-   "version": "v1.22.0",
-   "ref": "refs/tags/v1.22.0",
-   "stargazers_count": 0,
-   "repo_url": "https://github.com/42bios/ha-msn-weather",
-   "scanned_utc": "2026-11-21T03:23:37Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "core-import-const-concentration-micrograms-per-cubic-meter",
-     "breaks_in": "2027.8",
-     "file": "custom_components/msn_weather/sensor.py",
-     "line": 37,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "core-import-const-concentration-parts-per-billion",
-     "breaks_in": "2027.8",
-     "file": "custom_components/msn_weather/sensor.py",
-     "line": 37,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
-    "checked_utc": "2026-11-28T03:40:12Z"
-   }
-  },
-  {
    "full_name": "79thales/mnd-tariff-accounting",
    "category": "integration",
    "domain": "mnd_tariff_accounting",
@@ -41540,7 +41710,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:26:48Z"
+    "checked_utc": "2026-12-02T03:32:30Z"
    }
   },
   {
@@ -41716,7 +41886,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:27:10Z"
+    "checked_utc": "2026-12-02T03:32:48Z"
    }
   },
   {
@@ -41799,7 +41969,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:27:12Z"
+    "checked_utc": "2026-12-02T03:32:51Z"
    }
   },
   {
@@ -42117,7 +42287,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:25:53Z"
+    "checked_utc": "2026-12-02T03:31:42Z"
    }
   },
   {
@@ -42269,7 +42439,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:25:17Z"
+    "checked_utc": "2026-12-02T03:31:08Z"
    }
   },
   {
@@ -42345,7 +42515,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:25:04Z"
+    "checked_utc": "2026-12-02T03:30:55Z"
    }
   },
   {
@@ -42359,7 +42529,7 @@
    "ref": "refs/tags/QingingHACS1.0.5",
    "stargazers_count": 0,
    "repo_url": "https://github.com/ClearGrass/ha-qingpingiot",
-   "scanned_utc": "2026-11-12T03:22:36Z",
+   "scanned_utc": "2026-12-02T03:30:33Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -42683,7 +42853,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:25:20Z"
+    "checked_utc": "2026-12-02T03:31:11Z"
    }
   },
   {
@@ -42852,7 +43022,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "CONCENTRATION_PARTS_PER_MILLION",
-    "checked_utc": "2026-11-25T03:26:02Z"
+    "checked_utc": "2026-12-02T03:31:50Z"
    }
   },
   {
@@ -43173,7 +43343,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:27:31Z"
+    "checked_utc": "2026-12-02T03:33:09Z"
    }
   },
   {
@@ -43322,37 +43492,6 @@
    }
   },
   {
-   "full_name": "getaivi/home-assistant",
-   "category": "integration",
-   "domain": "aivi",
-   "domains": [
-    "aivi"
-   ],
-   "version": "v1.0.0",
-   "ref": "refs/tags/v1.0.0",
-   "stargazers_count": 0,
-   "repo_url": "https://github.com/getaivi/home-assistant",
-   "scanned_utc": "2026-11-25T03:23:54Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/aivi/runtime/binding.py",
-     "line": 37,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:25:23Z"
-   }
-  },
-  {
    "full_name": "ggiesen/ha-aprilaire-rs485",
    "category": "integration",
    "domain": "aprilaire_rs485",
@@ -43443,37 +43582,6 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-11-28T03:23:32Z"
-   }
-  },
-  {
-   "full_name": "GONilsen/TriGON",
-   "category": "integration",
-   "domain": "trigon",
-   "domains": [
-    "trigon"
-   ],
-   "version": "v0.9.4",
-   "ref": "refs/tags/v0.9.4",
-   "stargazers_count": 0,
-   "repo_url": "https://github.com/GONilsen/TriGON",
-   "scanned_utc": "2026-11-25T03:23:44Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-config-entries-field",
-     "breaks_in": "2027.8",
-     "file": "custom_components/trigon/frontend/panel-main.js",
-     "line": 1509,
-     "confidence": "medium"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:25:07Z"
    }
   },
   {
@@ -44449,7 +44557,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:27:01Z"
+    "checked_utc": "2026-12-02T03:32:40Z"
    }
   },
   {
@@ -44563,7 +44671,7 @@
    "ref": "refs/tags/0.1.0",
    "stargazers_count": 0,
    "repo_url": "https://github.com/LocknAlert-Pty-LTD/locknalert_mqtt",
-   "scanned_utc": "2026-11-12T03:22:23Z",
+   "scanned_utc": "2026-12-02T03:30:22Z",
    "earliest_breaks_in": "2027.8",
    "release_date": "2027-08-04",
    "days_until": 245,
@@ -45105,7 +45213,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:26:18Z"
+    "checked_utc": "2026-12-02T03:32:03Z"
    }
   },
   {
@@ -45219,7 +45327,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:25:28Z"
+    "checked_utc": "2026-12-02T03:31:19Z"
    }
   },
   {
@@ -45250,7 +45358,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:27:40Z"
+    "checked_utc": "2026-12-02T03:33:17Z"
    }
   },
   {
@@ -45481,7 +45589,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:27:48Z"
+    "checked_utc": "2026-12-02T03:33:25Z"
    }
   },
   {
@@ -45574,7 +45682,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:25:09Z"
+    "checked_utc": "2026-12-02T03:31:00Z"
    }
   },
   {
@@ -45605,7 +45713,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:26:21Z"
+    "checked_utc": "2026-12-02T03:32:06Z"
    }
   },
   {
@@ -45726,7 +45834,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:25:31Z"
+    "checked_utc": "2026-12-02T03:31:21Z"
    }
   },
   {
@@ -46116,38 +46224,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:26:29Z"
-   }
-  },
-  {
-   "full_name": "PhilGG/hydraXoo",
-   "category": "integration",
-   "domain": "hydraxoo",
-   "domains": [
-    "hydraxoo"
-   ],
-   "version": "v0.2.1",
-   "ref": "refs/tags/v0.2.1",
-   "stargazers_count": 0,
-   "repo_url": "https://github.com/PhilGG/hydraXoo",
-   "scanned_utc": "2026-11-25T03:23:47Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/hydraxoo/engine.py",
-     "line": 1313,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:25:12Z"
+    "checked_utc": "2026-12-02T03:32:14Z"
    }
   },
   {
@@ -46209,7 +46286,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:27:51Z"
+    "checked_utc": "2026-12-02T03:33:28Z"
    }
   },
   {
@@ -46561,7 +46638,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:26:32Z"
+    "checked_utc": "2026-12-02T03:32:17Z"
    }
   },
   {
@@ -46782,7 +46859,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_update_device",
-    "checked_utc": "2026-11-25T03:26:37Z"
+    "checked_utc": "2026-12-02T03:32:22Z"
    }
   },
   {
@@ -46813,7 +46890,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:24:56Z"
+    "checked_utc": "2026-12-02T03:30:47Z"
    }
   },
   {
@@ -46889,7 +46966,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "via_device",
-    "checked_utc": "2026-11-25T03:25:15Z"
+    "checked_utc": "2026-12-02T03:31:05Z"
    }
   },
   {
@@ -47011,44 +47088,6 @@
     "issues_enabled": true,
     "symbol": "via_device",
     "checked_utc": "2026-11-29T03:37:51Z"
-   }
-  },
-  {
-   "full_name": "siwekpio/req-rekuperator",
-   "category": "integration",
-   "domain": "req_rekuperator",
-   "domains": [
-    "req_rekuperator"
-   ],
-   "version": "v0.1.14",
-   "ref": "refs/tags/v0.1.14",
-   "stargazers_count": 0,
-   "repo_url": "https://github.com/siwekpio/req-rekuperator",
-   "scanned_utc": "2026-11-29T03:23:30Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/req_rekuperator/__init__.py",
-     "line": 100,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/req_rekuperator/__init__.py",
-     "line": 101,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-29T03:25:01Z"
    }
   },
   {
@@ -47273,45 +47312,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:28:15Z"
-   }
-  },
-  {
-   "full_name": "StrausbergAutomationWorks/LiveTrackInternet",
-   "category": "integration",
-   "domain": "live_track_internet",
-   "domains": [
-    "live_track_internet"
-   ],
-   "version": "v0.3.4",
-   "ref": "refs/tags/v0.3.4",
-   "stargazers_count": 0,
-   "repo_url": "https://github.com/StrausbergAutomationWorks/LiveTrackInternet",
-   "scanned_utc": "2026-11-28T03:22:14Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/live_track_internet/__init__.py",
-     "line": 87,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-registry-config-entry-mutation-params",
-     "breaks_in": "2027.8",
-     "file": "custom_components/live_track_internet/__init__.py",
-     "line": 88,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-28T03:23:13Z"
+    "checked_utc": "2026-12-02T03:33:51Z"
    }
   },
   {
@@ -47425,7 +47426,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:26:40Z"
+    "checked_utc": "2026-12-02T03:32:25Z"
    }
   },
   {
@@ -48007,7 +48008,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "async_get_device",
-    "checked_utc": "2026-11-25T03:28:04Z"
+    "checked_utc": "2026-12-02T03:33:41Z"
    }
   },
   {
@@ -48374,7 +48375,7 @@
    "ref": "refs/tags/2026.11.0",
    "stargazers_count": 147,
    "repo_url": "https://github.com/PeteRager/lennoxs30",
-   "scanned_utc": "2026-11-12T03:22:31Z",
+   "scanned_utc": "2026-12-02T03:30:28Z",
    "earliest_breaks_in": "2027.9",
    "release_date": "2027-09-01",
    "days_until": 273,
@@ -48915,6 +48916,37 @@
    }
   },
   {
+   "full_name": "JohnKotrolos/ha-device-floorplan",
+   "category": "integration",
+   "domain": "device_floorplan",
+   "domains": [
+    "device_floorplan"
+   ],
+   "version": "v0.14.2",
+   "ref": "refs/tags/v0.14.2",
+   "stargazers_count": 38,
+   "repo_url": "https://github.com/JohnKotrolos/ha-device-floorplan",
+   "scanned_utc": "2026-11-29T03:23:20Z",
+   "earliest_breaks_in": "2027.9",
+   "release_date": "2027-09-01",
+   "days_until": 273,
+   "findings": [
+    {
+     "rule_id": "device-registry-devices-mapping",
+     "breaks_in": "2027.9",
+     "file": "custom_components/device_floorplan/store.py",
+     "line": 46,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "device_registry.devices",
+    "checked_utc": "2026-11-29T03:24:30Z"
+   }
+  },
+  {
    "full_name": "Darkdragon14/ha-access-control-manager",
    "category": "integration",
    "domain": "ha_access_control_manager",
@@ -48943,37 +48975,6 @@
     "issues_enabled": true,
     "symbol": "device_registry.devices",
     "checked_utc": "2026-11-27T03:26:43Z"
-   }
-  },
-  {
-   "full_name": "JohnKotrolos/ha-device-floorplan",
-   "category": "integration",
-   "domain": "device_floorplan",
-   "domains": [
-    "device_floorplan"
-   ],
-   "version": "v0.14.2",
-   "ref": "refs/tags/v0.14.2",
-   "stargazers_count": 36,
-   "repo_url": "https://github.com/JohnKotrolos/ha-device-floorplan",
-   "scanned_utc": "2026-11-29T03:23:20Z",
-   "earliest_breaks_in": "2027.9",
-   "release_date": "2027-09-01",
-   "days_until": 273,
-   "findings": [
-    {
-     "rule_id": "device-registry-devices-mapping",
-     "breaks_in": "2027.9",
-     "file": "custom_components/device_floorplan/store.py",
-     "line": 46,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "device_registry.devices",
-    "checked_utc": "2026-11-29T03:24:30Z"
    }
   },
   {
@@ -49241,6 +49242,44 @@
    }
   },
   {
+   "full_name": "ToolAndDieGuy/functions-board",
+   "category": "integration",
+   "domain": "functions_board",
+   "domains": [
+    "functions_board"
+   ],
+   "version": "v0.13.1",
+   "ref": "refs/tags/v0.13.1",
+   "stargazers_count": 20,
+   "repo_url": "https://github.com/ToolAndDieGuy/functions-board",
+   "scanned_utc": "2026-11-27T03:23:20Z",
+   "earliest_breaks_in": "2027.9",
+   "release_date": "2027-09-01",
+   "days_until": 273,
+   "findings": [
+    {
+     "rule_id": "device-registry-devices-mapping",
+     "breaks_in": "2027.9",
+     "file": "custom_components/functions_board/diagnostics.py",
+     "line": 129,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/functions_board/zwave.py",
+     "line": 50,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "device_registry.devices",
+    "checked_utc": "2026-11-27T03:24:37Z"
+   }
+  },
+  {
    "full_name": "koying/mqtt_discoverystream_ha",
    "category": "integration",
    "domain": "mqtt_discoverystream",
@@ -49299,45 +49338,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "deleted_devices",
-    "checked_utc": "2026-11-25T03:25:34Z"
-   }
-  },
-  {
-   "full_name": "ToolAndDieGuy/functions-board",
-   "category": "integration",
-   "domain": "functions_board",
-   "domains": [
-    "functions_board"
-   ],
-   "version": "v0.13.1",
-   "ref": "refs/tags/v0.13.1",
-   "stargazers_count": 19,
-   "repo_url": "https://github.com/ToolAndDieGuy/functions-board",
-   "scanned_utc": "2026-11-27T03:23:20Z",
-   "earliest_breaks_in": "2027.9",
-   "release_date": "2027-09-01",
-   "days_until": 273,
-   "findings": [
-    {
-     "rule_id": "device-registry-devices-mapping",
-     "breaks_in": "2027.9",
-     "file": "custom_components/functions_board/diagnostics.py",
-     "line": 129,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/functions_board/zwave.py",
-     "line": 50,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "device_registry.devices",
-    "checked_utc": "2026-11-27T03:24:37Z"
+    "checked_utc": "2026-12-02T03:31:24Z"
    }
   },
   {
@@ -49482,7 +49483,7 @@
    "ref": "refs/tags/1.6.2",
    "stargazers_count": 10,
    "repo_url": "https://github.com/Jarauvi/elisa_kotiakku",
-   "scanned_utc": "2026-11-12T03:22:17Z",
+   "scanned_utc": "2026-12-02T03:30:17Z",
    "earliest_breaks_in": "2027.9",
    "release_date": "2027-09-01",
    "days_until": 273,
@@ -49816,7 +49817,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "device_registry.devices",
-    "checked_utc": "2026-11-25T03:28:10Z"
+    "checked_utc": "2026-12-02T03:33:46Z"
    }
   },
   {
@@ -50132,7 +50133,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "device_registry.devices",
-    "checked_utc": "2026-11-25T03:28:37Z"
+    "checked_utc": "2026-12-02T03:34:13Z"
    }
   },
   {
@@ -50163,7 +50164,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "device_registry.devices",
-    "checked_utc": "2026-11-25T03:26:23Z"
+    "checked_utc": "2026-12-02T03:32:09Z"
    }
   },
   {
@@ -50177,7 +50178,7 @@
    "ref": "refs/tags/v1.0.7",
    "stargazers_count": 3,
    "repo_url": "https://github.com/RafaelNTeixeira/GreenShift",
-   "scanned_utc": "2026-11-12T03:22:35Z",
+   "scanned_utc": "2026-12-02T03:30:33Z",
    "earliest_breaks_in": "2027.9",
    "release_date": "2027-09-01",
    "days_until": 273,
@@ -50364,6 +50365,37 @@
     "issues_enabled": true,
     "symbol": "device_registry.devices",
     "checked_utc": "2026-11-28T03:28:12Z"
+   }
+  },
+  {
+   "full_name": "Raffaelloo22/homeassistant-wartungs-manager",
+   "category": "integration",
+   "domain": "ha_wartung",
+   "domains": [
+    "ha_wartung"
+   ],
+   "version": "v1.2.19",
+   "ref": "refs/tags/v1.2.19",
+   "stargazers_count": 2,
+   "repo_url": "https://github.com/Raffaelloo22/homeassistant-wartungs-manager",
+   "scanned_utc": "2026-11-27T03:23:18Z",
+   "earliest_breaks_in": "2027.9",
+   "release_date": "2027-09-01",
+   "days_until": 273,
+   "findings": [
+    {
+     "rule_id": "device-registry-devices-mapping",
+     "breaks_in": "2027.9",
+     "file": "custom_components/ha_wartung/__init__.py",
+     "line": 247,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "device_registry.devices",
+    "checked_utc": "2026-11-27T03:24:32Z"
    }
   },
   {
@@ -50651,37 +50683,6 @@
     "issues_enabled": true,
     "symbol": "deleted_devices",
     "checked_utc": "2026-11-29T03:25:27Z"
-   }
-  },
-  {
-   "full_name": "Raffaelloo22/homeassistant-wartungs-manager",
-   "category": "integration",
-   "domain": "ha_wartung",
-   "domains": [
-    "ha_wartung"
-   ],
-   "version": "v1.2.19",
-   "ref": "refs/tags/v1.2.19",
-   "stargazers_count": 1,
-   "repo_url": "https://github.com/Raffaelloo22/homeassistant-wartungs-manager",
-   "scanned_utc": "2026-11-27T03:23:18Z",
-   "earliest_breaks_in": "2027.9",
-   "release_date": "2027-09-01",
-   "days_until": 273,
-   "findings": [
-    {
-     "rule_id": "device-registry-devices-mapping",
-     "breaks_in": "2027.9",
-     "file": "custom_components/ha_wartung/__init__.py",
-     "line": 247,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "device_registry.devices",
-    "checked_utc": "2026-11-27T03:24:32Z"
    }
   },
   {
@@ -51016,7 +51017,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "device_registry.devices",
-    "checked_utc": "2026-11-25T03:26:53Z"
+    "checked_utc": "2026-12-02T03:32:35Z"
    }
   },
   {
@@ -51248,7 +51249,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "device_registry.devices",
-    "checked_utc": "2026-11-25T03:27:34Z"
+    "checked_utc": "2026-12-02T03:33:12Z"
    }
   },
   {
@@ -51814,6 +51815,37 @@
    }
   },
   {
+   "full_name": "HA-Pulse/home-assistant-global-health-score",
+   "category": "integration",
+   "domain": "haghs",
+   "domains": [
+    "haghs"
+   ],
+   "version": "v2.4.2",
+   "ref": "refs/tags/v2.4.2",
+   "stargazers_count": 538,
+   "repo_url": "https://github.com/HA-Pulse/home-assistant-global-health-score",
+   "scanned_utc": "2026-12-01T03:32:41Z",
+   "earliest_breaks_in": "2027.10",
+   "release_date": "2027-10-06",
+   "days_until": 308,
+   "findings": [
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/haghs/coordinator.py",
+     "line": 282,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "config_entries",
+    "checked_utc": "2026-11-26T03:26:07Z"
+   }
+  },
+  {
    "full_name": "wills106/homeassistant-solax-modbus",
    "category": "integration",
    "domain": "solax_modbus",
@@ -51842,37 +51874,6 @@
     "issues_enabled": true,
     "symbol": "get_hub",
     "checked_utc": "2026-11-29T03:39:57Z"
-   }
-  },
-  {
-   "full_name": "HA-Pulse/home-assistant-global-health-score",
-   "category": "integration",
-   "domain": "haghs",
-   "domains": [
-    "haghs"
-   ],
-   "version": "v2.4.2",
-   "ref": "refs/tags/v2.4.2",
-   "stargazers_count": 533,
-   "repo_url": "https://github.com/HA-Pulse/home-assistant-global-health-score",
-   "scanned_utc": "2026-12-01T03:32:41Z",
-   "earliest_breaks_in": "2027.10",
-   "release_date": "2027-10-06",
-   "days_until": 308,
-   "findings": [
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/haghs/coordinator.py",
-     "line": 282,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "config_entries",
-    "checked_utc": "2026-11-26T03:26:07Z"
    }
   },
   {
@@ -52024,7 +52025,7 @@
    "ref": "refs/tags/v2.7.3",
    "stargazers_count": 232,
    "repo_url": "https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus",
-   "scanned_utc": "2026-11-12T03:22:31Z",
+   "scanned_utc": "2026-12-02T03:30:29Z",
    "earliest_breaks_in": "2027.10",
    "release_date": "2027-10-06",
    "days_until": 308,
@@ -52236,7 +52237,7 @@
    ],
    "version": "v0.39.0",
    "ref": "refs/tags/v0.39.0",
-   "stargazers_count": 135,
+   "stargazers_count": 136,
    "repo_url": "https://github.com/cmgrayb/hass-dyson",
    "scanned_utc": "2026-11-17T03:22:44Z",
    "earliest_breaks_in": "2027.10",
@@ -52431,7 +52432,7 @@
    ],
    "version": "v0.9.2",
    "ref": "refs/tags/v0.9.2",
-   "stargazers_count": 105,
+   "stargazers_count": 106,
    "repo_url": "https://github.com/hydroqc/hydroqc-ha",
    "scanned_utc": "2026-11-14T03:21:16Z",
    "earliest_breaks_in": "2027.10",
@@ -52866,7 +52867,7 @@
    ],
    "version": "v3.14.1",
    "ref": "refs/tags/v3.14.1",
-   "stargazers_count": 61,
+   "stargazers_count": 62,
    "repo_url": "https://github.com/solentlabs/cable_modem_monitor",
    "scanned_utc": "2026-11-17T03:22:46Z",
    "earliest_breaks_in": "2027.10",
@@ -53147,7 +53148,7 @@
    "ref": "refs/tags/2026.4.1",
    "stargazers_count": 34,
    "repo_url": "https://github.com/PostLogical/ooler",
-   "scanned_utc": "2026-11-12T03:22:32Z",
+   "scanned_utc": "2026-12-02T03:30:29Z",
    "earliest_breaks_in": "2027.10",
    "release_date": "2027-10-06",
    "days_until": 308,
@@ -53568,17 +53569,17 @@
    }
   },
   {
-   "full_name": "yourdawi/homeassistant-wow-blizzard",
+   "full_name": "s1mptom/ugreen_connect",
    "category": "integration",
-   "domain": "wow_blizzard",
+   "domain": "ugreen_connect",
    "domains": [
-    "wow_blizzard"
+    "ugreen_connect"
    ],
-   "version": "v3.0.5",
-   "ref": "refs/tags/v3.0.5",
-   "stargazers_count": 21,
-   "repo_url": "https://github.com/yourdawi/homeassistant-wow-blizzard",
-   "scanned_utc": "2026-11-18T03:22:40Z",
+   "version": "v0.25.8",
+   "ref": "refs/tags/v0.25.8",
+   "stargazers_count": 22,
+   "repo_url": "https://github.com/s1mptom/ugreen_connect",
+   "scanned_utc": "2026-11-30T03:26:24Z",
    "earliest_breaks_in": "2027.10",
    "release_date": "2027-10-06",
    "days_until": 308,
@@ -53586,8 +53587,15 @@
     {
      "rule_id": "device-entry-config-entries",
      "breaks_in": "2027.10",
-     "file": "custom_components/wow_blizzard/entries.py",
-     "line": 245,
+     "file": "custom_components/ugreen_connect/__init__.py",
+     "line": 168,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/ugreen_connect/services.py",
+     "line": 123,
      "confidence": "high"
     }
    ],
@@ -53595,7 +53603,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:28:02Z"
+    "checked_utc": "2026-12-02T03:32:19Z"
    }
   },
   {
@@ -53607,7 +53615,7 @@
    ],
    "version": "v0.6.2",
    "ref": "refs/tags/v0.6.2",
-   "stargazers_count": 20,
+   "stargazers_count": 21,
    "repo_url": "https://github.com/ExMacro/hass_ensto_ble",
    "scanned_utc": "2026-11-25T03:24:21Z",
    "earliest_breaks_in": "2027.10",
@@ -53637,17 +53645,17 @@
    }
   },
   {
-   "full_name": "s1mptom/ugreen_connect",
+   "full_name": "yourdawi/homeassistant-wow-blizzard",
    "category": "integration",
-   "domain": "ugreen_connect",
+   "domain": "wow_blizzard",
    "domains": [
-    "ugreen_connect"
+    "wow_blizzard"
    ],
-   "version": "v0.25.8",
-   "ref": "refs/tags/v0.25.8",
-   "stargazers_count": 20,
-   "repo_url": "https://github.com/s1mptom/ugreen_connect",
-   "scanned_utc": "2026-11-30T03:26:24Z",
+   "version": "v3.0.5",
+   "ref": "refs/tags/v3.0.5",
+   "stargazers_count": 21,
+   "repo_url": "https://github.com/yourdawi/homeassistant-wow-blizzard",
+   "scanned_utc": "2026-11-18T03:22:40Z",
    "earliest_breaks_in": "2027.10",
    "release_date": "2027-10-06",
    "days_until": 308,
@@ -53655,15 +53663,8 @@
     {
      "rule_id": "device-entry-config-entries",
      "breaks_in": "2027.10",
-     "file": "custom_components/ugreen_connect/__init__.py",
-     "line": 168,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/ugreen_connect/services.py",
-     "line": 123,
+     "file": "custom_components/wow_blizzard/entries.py",
+     "line": 245,
      "confidence": "high"
     }
    ],
@@ -53671,7 +53672,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:26:34Z"
+    "checked_utc": "2026-12-02T03:33:38Z"
    }
   },
   {
@@ -53796,6 +53797,37 @@
    }
   },
   {
+   "full_name": "AlphaLima/ha-device-inventory",
+   "category": "integration",
+   "domain": "device_inventory",
+   "domains": [
+    "device_inventory"
+   ],
+   "version": "v1.19.0",
+   "ref": "refs/tags/v1.19.0",
+   "stargazers_count": 18,
+   "repo_url": "https://github.com/AlphaLima/ha-device-inventory",
+   "scanned_utc": "2026-11-20T03:22:49Z",
+   "earliest_breaks_in": "2027.10",
+   "release_date": "2027-10-06",
+   "days_until": 308,
+   "findings": [
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/device_inventory/inventory.py",
+     "line": 127,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "config_entries",
+    "checked_utc": "2026-11-27T03:27:44Z"
+   }
+  },
+  {
    "full_name": "jbouwh/ha-elro-connects",
    "category": "integration",
    "domain": "elro_connects",
@@ -53855,37 +53887,6 @@
     "issues_enabled": true,
     "symbol": "config_entries",
     "checked_utc": "2026-12-01T03:34:26Z"
-   }
-  },
-  {
-   "full_name": "AlphaLima/ha-device-inventory",
-   "category": "integration",
-   "domain": "device_inventory",
-   "domains": [
-    "device_inventory"
-   ],
-   "version": "v1.19.0",
-   "ref": "refs/tags/v1.19.0",
-   "stargazers_count": 16,
-   "repo_url": "https://github.com/AlphaLima/ha-device-inventory",
-   "scanned_utc": "2026-11-20T03:22:49Z",
-   "earliest_breaks_in": "2027.10",
-   "release_date": "2027-10-06",
-   "days_until": 308,
-   "findings": [
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/device_inventory/inventory.py",
-     "line": 127,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "config_entries",
-    "checked_utc": "2026-11-27T03:27:44Z"
    }
   },
   {
@@ -54151,7 +54152,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:26:42Z"
+    "checked_utc": "2026-12-02T03:32:27Z"
    }
   },
   {
@@ -54275,7 +54276,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:28:21Z"
+    "checked_utc": "2026-12-02T03:33:57Z"
    }
   },
   {
@@ -54665,7 +54666,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:25:42Z"
+    "checked_utc": "2026-12-02T03:31:32Z"
    }
   },
   {
@@ -54873,7 +54874,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:24:58Z"
+    "checked_utc": "2026-12-02T03:30:50Z"
    }
   },
   {
@@ -54887,7 +54888,7 @@
    "ref": "refs/tags/v0.1.8",
    "stargazers_count": 4,
    "repo_url": "https://github.com/Nailik/vogels_motion_mount_ble",
-   "scanned_utc": "2026-11-12T03:22:27Z",
+   "scanned_utc": "2026-12-02T03:30:25Z",
    "earliest_breaks_in": "2027.10",
    "release_date": "2027-10-06",
    "days_until": 308,
@@ -54967,6 +54968,37 @@
     "issues_enabled": true,
     "symbol": "config_entries",
     "checked_utc": "2026-11-28T03:39:17Z"
+   }
+  },
+  {
+   "full_name": "Gr33n93/ha-waveshare-relay",
+   "category": "integration",
+   "domain": "waveshare_relay",
+   "domains": [
+    "waveshare_relay"
+   ],
+   "version": "v1.2.0",
+   "ref": "refs/tags/v1.2.0",
+   "stargazers_count": 3,
+   "repo_url": "https://github.com/Gr33n93/ha-waveshare-relay",
+   "scanned_utc": "2026-11-26T03:23:29Z",
+   "earliest_breaks_in": "2027.10",
+   "release_date": "2027-10-06",
+   "days_until": 308,
+   "findings": [
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/waveshare_relay/__init__.py",
+     "line": 158,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "config_entries",
+    "checked_utc": "2026-11-28T03:30:40Z"
    }
   },
   {
@@ -55252,7 +55284,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:26:10Z"
+    "checked_utc": "2026-12-02T03:31:58Z"
    }
   },
   {
@@ -55315,37 +55347,6 @@
     "issues_enabled": true,
     "symbol": "config_entries",
     "checked_utc": "2026-11-29T03:31:29Z"
-   }
-  },
-  {
-   "full_name": "Gr33n93/ha-waveshare-relay",
-   "category": "integration",
-   "domain": "waveshare_relay",
-   "domains": [
-    "waveshare_relay"
-   ],
-   "version": "v1.2.0",
-   "ref": "refs/tags/v1.2.0",
-   "stargazers_count": 2,
-   "repo_url": "https://github.com/Gr33n93/ha-waveshare-relay",
-   "scanned_utc": "2026-11-26T03:23:29Z",
-   "earliest_breaks_in": "2027.10",
-   "release_date": "2027-10-06",
-   "days_until": 308,
-   "findings": [
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/waveshare_relay/__init__.py",
-     "line": 158,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "config_entries",
-    "checked_utc": "2026-11-28T03:30:40Z"
    }
   },
   {
@@ -55546,6 +55547,37 @@
    }
   },
   {
+   "full_name": "ulrikadam/OrbitDMD-HomeAssistant",
+   "category": "integration",
+   "domain": "orbitdmd",
+   "domains": [
+    "orbitdmd"
+   ],
+   "version": "v1.0.0",
+   "ref": "refs/tags/v1.0.0",
+   "stargazers_count": 2,
+   "repo_url": "https://github.com/ulrikadam/OrbitDMD-HomeAssistant",
+   "scanned_utc": "2026-11-20T03:23:01Z",
+   "earliest_breaks_in": "2027.10",
+   "release_date": "2027-10-06",
+   "days_until": 308,
+   "findings": [
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/orbitdmd/__init__.py",
+     "line": 110,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "config_entries",
+    "checked_utc": "2026-11-28T03:24:59Z"
+   }
+  },
+  {
    "full_name": "usersaynoso/victron-vebus-mk3-control",
    "category": "integration",
    "domain": "victron_vebus_mk3",
@@ -55711,7 +55743,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:26:50Z"
+    "checked_utc": "2026-12-02T03:32:32Z"
    }
   },
   {
@@ -55804,7 +55836,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:27:29Z"
+    "checked_utc": "2026-12-02T03:33:07Z"
    }
   },
   {
@@ -56239,37 +56271,6 @@
     "issues_enabled": true,
     "symbol": "config_entries",
     "checked_utc": "2026-11-29T03:25:30Z"
-   }
-  },
-  {
-   "full_name": "ulrikadam/OrbitDMD-HomeAssistant",
-   "category": "integration",
-   "domain": "orbitdmd",
-   "domains": [
-    "orbitdmd"
-   ],
-   "version": "v1.0.0",
-   "ref": "refs/tags/v1.0.0",
-   "stargazers_count": 1,
-   "repo_url": "https://github.com/ulrikadam/OrbitDMD-HomeAssistant",
-   "scanned_utc": "2026-11-20T03:23:01Z",
-   "earliest_breaks_in": "2027.10",
-   "release_date": "2027-10-06",
-   "days_until": 308,
-   "findings": [
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/orbitdmd/__init__.py",
-     "line": 110,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "config_entries",
-    "checked_utc": "2026-11-28T03:24:59Z"
    }
   },
   {
@@ -57289,7 +57290,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:25:37Z"
+    "checked_utc": "2026-12-02T03:31:26Z"
    }
   },
   {
@@ -57382,7 +57383,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:27:59Z"
+    "checked_utc": "2026-12-02T03:33:36Z"
    }
   },
   {
@@ -57513,7 +57514,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "config_entries",
-    "checked_utc": "2026-11-25T03:25:45Z"
+    "checked_utc": "2026-12-02T03:31:34Z"
    }
   },
   {
@@ -58159,7 +58160,7 @@
    "ref": "refs/tags/1.1.1",
    "stargazers_count": 126,
    "repo_url": "https://github.com/Limych/ha-apparent-temperature",
-   "scanned_utc": "2026-11-12T03:22:23Z",
+   "scanned_utc": "2026-12-02T03:30:22Z",
    "earliest_breaks_in": "2027.12",
    "release_date": "2027-12-01",
    "days_until": 364,
@@ -58392,7 +58393,7 @@
    ],
    "version": "2.1.0",
    "ref": "refs/tags/2.1.0",
-   "stargazers_count": 57,
+   "stargazers_count": 58,
    "repo_url": "https://github.com/raetha/ha-dockhand",
    "scanned_utc": "2026-11-26T03:23:49Z",
    "earliest_breaks_in": "2027.12",
@@ -58430,7 +58431,7 @@
    ],
    "version": "2.6.0",
    "ref": "refs/tags/2.6.0",
-   "stargazers_count": 52,
+   "stargazers_count": 55,
    "repo_url": "https://github.com/natekspencer/ha-oasis-control",
    "scanned_utc": "2026-11-24T03:24:42Z",
    "earliest_breaks_in": "2027.12",
@@ -58453,37 +58454,6 @@
    }
   },
   {
-   "full_name": "Clahen86/ha-replace-device",
-   "category": "integration",
-   "domain": "replace_device",
-   "domains": [
-    "replace_device"
-   ],
-   "version": "v1.13.1",
-   "ref": "refs/tags/v1.13.1",
-   "stargazers_count": 50,
-   "repo_url": "https://github.com/Clahen86/ha-replace-device",
-   "scanned_utc": "2026-11-22T03:23:43Z",
-   "earliest_breaks_in": "2027.12",
-   "release_date": "2027-12-01",
-   "days_until": 364,
-   "findings": [
-    {
-     "rule_id": "core-import-typing-undefined",
-     "breaks_in": "2027.12",
-     "file": "custom_components/replace_device/remembered.py",
-     "line": 14,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "UNDEFINED",
-    "checked_utc": "2026-11-29T03:40:33Z"
-   }
-  },
-  {
    "full_name": "alaraun/homeassistant-eufy-home-security",
    "category": "integration",
    "domain": "eufy_home_security",
@@ -58492,7 +58462,7 @@
    ],
    "version": "v0.4.19",
    "ref": "refs/tags/v0.4.19",
-   "stargazers_count": 49,
+   "stargazers_count": 53,
    "repo_url": "https://github.com/alaraun/homeassistant-eufy-home-security",
    "scanned_utc": "2026-11-22T03:23:21Z",
    "earliest_breaks_in": "2027.12",
@@ -58519,6 +58489,37 @@
     "issues_enabled": true,
     "symbol": "UNDEFINED",
     "checked_utc": "2026-11-30T03:27:00Z"
+   }
+  },
+  {
+   "full_name": "Clahen86/ha-replace-device",
+   "category": "integration",
+   "domain": "replace_device",
+   "domains": [
+    "replace_device"
+   ],
+   "version": "v1.13.1",
+   "ref": "refs/tags/v1.13.1",
+   "stargazers_count": 51,
+   "repo_url": "https://github.com/Clahen86/ha-replace-device",
+   "scanned_utc": "2026-11-22T03:23:43Z",
+   "earliest_breaks_in": "2027.12",
+   "release_date": "2027-12-01",
+   "days_until": 364,
+   "findings": [
+    {
+     "rule_id": "core-import-typing-undefined",
+     "breaks_in": "2027.12",
+     "file": "custom_components/replace_device/remembered.py",
+     "line": 14,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "UNDEFINED",
+    "checked_utc": "2026-11-29T03:40:33Z"
    }
   },
   {
@@ -58550,6 +58551,58 @@
     "issues_enabled": true,
     "symbol": "ATTR_CONFIGURATION_URL",
     "checked_utc": "2026-12-01T03:42:32Z"
+   }
+  },
+  {
+   "full_name": "eigger/hass-ble-esl",
+   "category": "integration",
+   "domain": "ble_esl",
+   "domains": [
+    "ble_esl"
+   ],
+   "version": "v1.10.4",
+   "ref": "refs/tags/v1.10.4",
+   "stargazers_count": 42,
+   "repo_url": "https://github.com/eigger/hass-ble-esl",
+   "scanned_utc": "2026-11-21T03:22:14Z",
+   "earliest_breaks_in": "2027.12",
+   "release_date": "2027-12-01",
+   "days_until": 364,
+   "findings": [
+    {
+     "rule_id": "core-import-const-attr-hw-version",
+     "breaks_in": "2027.12",
+     "file": "custom_components/ble_esl/device.py",
+     "line": 12,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-import-const-attr-manufacturer",
+     "breaks_in": "2027.12",
+     "file": "custom_components/ble_esl/device.py",
+     "line": 12,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-import-const-attr-model",
+     "breaks_in": "2027.12",
+     "file": "custom_components/ble_esl/device.py",
+     "line": 12,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-import-const-attr-sw-version",
+     "breaks_in": "2027.12",
+     "file": "custom_components/ble_esl/device.py",
+     "line": 12,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "ATTR_HW_VERSION",
+    "checked_utc": "2026-11-29T03:25:22Z"
    }
   },
   {
@@ -58625,7 +58678,7 @@
    "ref": "refs/tags/v1.0.6",
    "stargazers_count": 40,
    "repo_url": "https://github.com/PimDoos/ha-sessy",
-   "scanned_utc": "2026-11-12T03:22:31Z",
+   "scanned_utc": "2026-12-02T03:30:28Z",
    "earliest_breaks_in": "2027.12",
    "release_date": "2027-12-01",
    "days_until": 364,
@@ -58682,58 +58735,6 @@
     "issues_enabled": true,
     "symbol": "ATTR_CONNECTIONS",
     "checked_utc": "2026-11-30T03:31:45Z"
-   }
-  },
-  {
-   "full_name": "eigger/hass-ble-esl",
-   "category": "integration",
-   "domain": "ble_esl",
-   "domains": [
-    "ble_esl"
-   ],
-   "version": "v1.10.4",
-   "ref": "refs/tags/v1.10.4",
-   "stargazers_count": 34,
-   "repo_url": "https://github.com/eigger/hass-ble-esl",
-   "scanned_utc": "2026-11-21T03:22:14Z",
-   "earliest_breaks_in": "2027.12",
-   "release_date": "2027-12-01",
-   "days_until": 364,
-   "findings": [
-    {
-     "rule_id": "core-import-const-attr-hw-version",
-     "breaks_in": "2027.12",
-     "file": "custom_components/ble_esl/device.py",
-     "line": 12,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "core-import-const-attr-manufacturer",
-     "breaks_in": "2027.12",
-     "file": "custom_components/ble_esl/device.py",
-     "line": 12,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "core-import-const-attr-model",
-     "breaks_in": "2027.12",
-     "file": "custom_components/ble_esl/device.py",
-     "line": 12,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "core-import-const-attr-sw-version",
-     "breaks_in": "2027.12",
-     "file": "custom_components/ble_esl/device.py",
-     "line": 12,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "ATTR_HW_VERSION",
-    "checked_utc": "2026-11-29T03:25:22Z"
    }
   },
   {
@@ -59213,7 +59214,7 @@
    "ref": "refs/tags/v0.5.0",
    "stargazers_count": 16,
    "repo_url": "https://github.com/NaanyaBiz/haggle",
-   "scanned_utc": "2026-11-12T03:22:27Z",
+   "scanned_utc": "2026-12-02T03:30:25Z",
    "earliest_breaks_in": "2027.12",
    "release_date": "2027-12-01",
    "days_until": 364,
@@ -59251,7 +59252,7 @@
    "ref": "refs/tags/1.1.4",
    "stargazers_count": 16,
    "repo_url": "https://github.com/NickM-27/swatch-hass-integration",
-   "scanned_utc": "2026-11-12T03:22:28Z",
+   "scanned_utc": "2026-12-02T03:30:25Z",
    "earliest_breaks_in": "2027.12",
    "release_date": "2027-12-01",
    "days_until": 364,
@@ -60558,7 +60559,7 @@
     "archived": false,
     "issues_enabled": true,
     "symbol": "UNDEFINED",
-    "checked_utc": "2026-11-25T03:27:45Z"
+    "checked_utc": "2026-12-02T03:33:23Z"
    }
   },
   {
@@ -60675,10 +60676,890 @@
    "v4.6.4",
    "4.6.3"
   ],
+  "qingpingiot": [
+   "ClearGrass/ha-qingpingiot",
+   "QingingHACS1.0.5",
+   "1.0.1"
+  ],
   "keymaster": [
    "FutureTense/keymaster",
    "v0.6.5",
    "v0.0.0"
+  ],
+  "govee_ble_hci": [
+   "Home-Is-Where-You-Hang-Your-Hack/sensor.goveetemp_bt_hci",
+   "v0.10.3",
+   "0.10.3"
+  ],
+  "hav_og_vind": [
+   "Howard0000/home-assistant-hav-og-vind",
+   "v0.1.1",
+   "0.1.1"
+  ],
+  "norsk_tidevann": [
+   "Howard0000/home-assistant-norsk-tidevann",
+   "v1.1.1",
+   "1.1.1"
+  ],
+  "ventoptimization": [
+   "HrGaertner/HA-vent-optimization",
+   "0.8",
+   "0.8"
+  ],
+  "home_performance": [
+   "Hugofromfrance/home_performance",
+   "v1.4.2",
+   "1.4.2"
+  ],
+  "bwt_cosmy": [
+   "Hyrla/integration_bwt_cosmy_ha",
+   "0.1.7",
+   "0.1.7"
+  ],
+  "sleep_as_android_mqtt": [
+   "IATkachenko/HA-SleepAsAndroid",
+   "v3.0.2",
+   "3.0.2"
+  ],
+  "yandex_weather": [
+   "IATkachenko/HA-YandexWeather",
+   "v4.0.12",
+   "4.0.12"
+  ],
+  "starlingbank_enhanced": [
+   "ILoveMyProjects/StarlingBankEnhanced",
+   "v1.0.1",
+   "1.0.1"
+  ],
+  "anycubic_cloud_connect": [
+   "IceSlam/ha-anycubic-cloud-connect",
+   "v0.2.3",
+   "0.2.3"
+  ],
+  "diematic_3_c230_eco": [
+   "IgnacioHR/de-dietrich-c230-ha",
+   "v1.1.0",
+   "1.1.0"
+  ],
+  "npm_switches": [
+   "InTheDaylight14/nginx-proxy-manager-switches",
+   "v2.2.0",
+   "2.1.0"
+  ],
+  "ir_light": [
+   "Infinitte/HA-IR-Light",
+   "0.2.5",
+   "0.2.5"
+  ],
+  "mysmartwindow": [
+   "IoTFenster/MySmartWindow",
+   "v1.0.5",
+   "1.0.4"
+  ],
+  "freeds": [
+   "IvanSanchez/homeassistant-freeds",
+   "v0.14.2",
+   "0.14.2"
+  ],
+  "ipcom": [
+   "J-Delsinne/AnB_Rimex-HomeAnyWhere-HA-Integration",
+   "v3.1.3-Beta",
+   "3.2.0"
+  ],
+  "flagdays_dk": [
+   "J-Lindvig/Flagdays_DK",
+   "v3.3",
+   "3.3"
+  ],
+  "fuelprices_dk": [
+   "J-Lindvig/Fuelprices_DK",
+   "v1.8",
+   "1.8"
+  ],
+  "airvpn": [
+   "J-shw/ha-airvpn",
+   "v2.0.0",
+   "2.0.0"
+  ],
+  "mycloud": [
+   "J-shw/ha-mycloud",
+   "v1.2.5",
+   "1.2.5"
+  ],
+  "microart": [
+   "Jabber-se/ha-microart",
+   "v0.2.1",
+   "0.2.1"
+  ],
+  "entsoe": [
+   "JaccoR/hass-entso-e",
+   "v0.7.5",
+   "0.7.5"
+  ],
+  "emergencyapi": [
+   "JackDempsey9/homeassistant-emergencyapi",
+   "v1.0.4",
+   "1.0.4"
+  ],
+  "notion_todo": [
+   "JanGiese/notion_todo",
+   "1.1.1",
+   "0.0.2"
+  ],
+  "beny_wifi": [
+   "Jarauvi/beny_wifi",
+   "1.3.0",
+   "1.3.0"
+  ],
+  "nhl_api": [
+   "JayBlackedOut/hass-nhlapi",
+   "v1.2.0",
+   "1.2.0"
+  ],
+  "star_rennes": [
+   "Jems22/ha_star_rennes",
+   "1.1.0",
+   "v1.1.0"
+  ],
+  "azrouter": [
+   "Jenik5/azrouter",
+   "2026.05.13.1",
+   "2026.05.13.1"
+  ],
+  "ista_online": [
+   "JeppeLeth/hass-ista-online",
+   "0.1.3",
+   "0.1.3"
+  ],
+  "veolia": [
+   "Jezza34000/homeassistant_veolia",
+   "v2.0.2",
+   "2.0.1"
+  ],
+  "weback_vacuum": [
+   "Jezza34000/homeassistant_weback_component",
+   "v1.0.11",
+   "1.0.9"
+  ],
+  "gumax_rf": [
+   "JimKoene/gumax-rf",
+   "2026.07.26",
+   "2026.5.20"
+  ],
+  "curgasnatural": [
+   "JoaoPedroBelo/curgasnatural-ha",
+   "v0.2.2",
+   "0.2.2"
+  ],
+  "homevolt_local": [
+   "JohNan/homeassistant-homevolt-local",
+   "v2.0.0",
+   "0.0.0"
+  ],
+  "aldi_talk": [
+   "JonasJoKuJonas/homeassistant-AldiTalk",
+   "v1.1.3",
+   "v0.0.0"
+  ],
+  "trias": [
+   "JonasJoKuJonas/homeassistant-trias",
+   "v1.0.1",
+   "v0.0.0"
+  ],
+  "eloverblik": [
+   "JonasPed/homeassistant-eloverblik",
+   "v0.6.2",
+   "0.6.2"
+  ],
+  "nice_bidiwifi": [
+   "Jordi-14/homeassistant_nice",
+   "v0.8.0",
+   "0.8.0"
+  ],
+  "fusionsolarplus": [
+   "JortvanSchijndel/FusionSolarPlus",
+   "v2.3.6",
+   "2.3.6"
+  ],
+  "atrea": [
+   "JurajNyiri/HomeAssistant-Atrea",
+   "6.2.0",
+   "6.2.0"
+  ],
+  "tavos_water_outage": [
+   "JurajNyiri/HomeAssistant-Tavos",
+   "1.1.5",
+   "1.1.1"
+  ],
+  "qbittorrent_alternative_speed": [
+   "JurajNyiri/HomeAssistant-qBitTorrentAlternativeSpeed",
+   "1.3.4",
+   "1.3.2"
+  ],
+  "philips_airplus": [
+   "Ka3seBr0t/HA_Philips_Air_Plus",
+   "v0.3.2",
+   "0.3.2"
+  ],
+  "pollenvarsel_naaf_yr": [
+   "Kahera/HA_pollen_forecast",
+   "v2026.11.0",
+   "2026.6.0"
+  ],
+  "zte_router": [
+   "Kajkac/ZTE-MC-Home-assistant-repo",
+   "1.0.55",
+   "1.0.55"
+  ],
+  "skolmat": [
+   "Kaptensanders/skolmat",
+   "v3.2.0",
+   "3.2.0"
+  ],
+  "vklass": [
+   "Kaptensanders/vklass",
+   "v1.0.0",
+   "1.0.0"
+  ],
+  "vtherm_hysteresis": [
+   "KipK/vtherm_hysteresis",
+   "0.3.1",
+   "0.0.0"
+  ],
+  "switchbotremote": [
+   "KiraPC/ha-switchbot-remote",
+   "1.3.7",
+   "1.3.7"
+  ],
+  "senertec": [
+   "Kleinrotti/hass-senertec",
+   "1.0.8",
+   "0.0.0"
+  ],
+  "budgetbakers_wallet": [
+   "Koky05/ha-budgetbakers-wallet",
+   "v1.1.0",
+   "1.1.0"
+  ],
+  "ytube_music_player": [
+   "KoljaWindeler/ytube_music_player",
+   "20260816.01",
+   "20260816.01"
+  ],
+  "blynk": [
+   "Korkuttum/blynk",
+   "v2.1.0",
+   "2.1.0"
+  ],
+  "tuya_body_fat_scale": [
+   "Korkuttum/tuya_body_fat_scale",
+   "v2.0.2",
+   "2.0.2"
+  ],
+  "tuya_heat_pump": [
+   "Korkuttum/tuya_heat_pump",
+   "v2.6.6",
+   "2.6.6"
+  ],
+  "tuya_scale": [
+   "Korkuttum/tuya_scale",
+   "v1.1.0",
+   "1.1.0"
+  ],
+  "evcm": [
+   "KriVaTri/EVCM",
+   "v1.4.15",
+   "1.4.15"
+  ],
+  "solardelta": [
+   "KriVaTri/SolarDelta",
+   "v1.1.1",
+   "1.1.1"
+  ],
+  "norway_electricity": [
+   "Kvikku/ElectricityPriceAddon",
+   "v1.2.0",
+   "1.2.0"
+  ],
+  "solvis_control": [
+   "LarsK1/hass_solvis_control",
+   "v2.1.3",
+   "2.1.3"
+  ],
+  "solar_shade": [
+   "LawPaul/HA_Solar_Shade",
+   "v1.2.0",
+   "1.2.0"
+  ],
+  "ffes_sauna": [
+   "LeszekWroblowski/ffes_sauna__modbus_home_assistant",
+   "v1.0.11",
+   "1.0.11"
+  ],
+  "rce_pse": [
+   "Lewa-Reka/ha-rce-pse",
+   "v2.1.0",
+   "11.22.33"
+  ],
+  "pv_history_forecast": [
+   "LiBe-net/ha_pv_history_forecast",
+   "v0.3.6",
+   "0.3.5"
+  ],
+  "apparent_temperature": [
+   "Limych/ha-apparent-temperature",
+   "1.1.1",
+   "1.1.1"
+  ],
+  "average": [
+   "Limych/ha-average",
+   "2.4.0",
+   "2.4.0"
+  ],
+  "beward": [
+   "Limych/ha-beward",
+   "1.1.30",
+   "1.1.30"
+  ],
+  "car_wash": [
+   "Limych/ha-car_wash",
+   "1.5.8",
+   "1.5.8"
+  ],
+  "gismeteo": [
+   "Limych/ha-gismeteo",
+   "3.1.0",
+   "3.1.0"
+  ],
+  "iaquk": [
+   "Limych/ha-iaquk",
+   "1.6.10",
+   "1.6.10"
+  ],
+  "jq300": [
+   "Limych/ha-jq300",
+   "0.10.6",
+   "0.10.6"
+  ],
+  "narodmon": [
+   "Limych/ha-narodmon",
+   "2.2.3",
+   "2.2.3"
+  ],
+  "snowtire": [
+   "Limych/ha-snowtire",
+   "1.6.0",
+   "1.6.0"
+  ],
+  "tor_check": [
+   "Limych/ha-tor_check",
+   "0.2.0",
+   "0.2.0"
+  ],
+  "locknalert_mqtt": [
+   "LocknAlert-Pty-LTD/locknalert_mqtt",
+   "0.1.0",
+   "0.1.0"
+  ],
+  "ecotrend_ista": [
+   "Ludy87/ecotrend-ista",
+   "v3.4.0",
+   "v3.4.0"
+  ],
+  "ipv64": [
+   "Ludy87/ipv64",
+   "2.1.2",
+   "2.1.2"
+  ],
+  "new_bestway_spa": [
+   "M1R4G376/New_bestway_spa",
+   "v1.5.2",
+   "1.5.2"
+  ],
+  "chameleon": [
+   "MKSG-MugunthKumar/ha-chameleon",
+   "v3.1.0",
+   "3.1.0"
+  ],
+  "landroid_cloud": [
+   "MTrab/landroid_cloud",
+   "v7.2.0",
+   "7.2.0"
+  ],
+  "tapcocktail": [
+   "MVtag/TapCocktail",
+   "v2.7.0",
+   "2.7.0"
+  ],
+  "hass_gira_iot_api": [
+   "MadOne/hass_gira_iot_api",
+   "0.1.2",
+   "0.1.1"
+  ],
+  "ha_easgen": [
+   "Makr91/ha_easgen",
+   "v0.1.35",
+   "0.1.35"
+  ],
+  "amazon_cloudwatch": [
+   "Mallonbacka/custom-component-cloudwatch",
+   "v1.2.0",
+   "1.1.0"
+  ],
+  "digitransit": [
+   "Mallonbacka/custom-component-digitransit",
+   "v0.9.0",
+   "0.1.0"
+  ],
+  "inverter_controller": [
+   "MarcelWepper/Inverter-Controller",
+   "v.1.1.0",
+   "1.0.0"
+  ],
+  "danelfin": [
+   "MarcinSachs/danelfin-ha",
+   "v1.0.3",
+   "1.0.3"
+  ],
+  "mqtt_device_sync": [
+   "MarkAtwood/ha-mqtt-device-sync",
+   "v0.2.0",
+   "0.2.0"
+  ],
+  "heizoel24mex": [
+   "MartinStoffel/heizoel24mex",
+   "v0.3.0",
+   "0.3.0"
+  ],
+  "mailcow_ha_custom": [
+   "Master13011/Mailcow-HA",
+   "2.1.0",
+   "2.0.3"
+  ],
+  "vacances_scolaires": [
+   "Master13011/vacances-scolaire-HA",
+   "3.0.0",
+   "2.0.6"
+  ],
+  "digitalstrom": [
+   "Mat931/digitalstrom-homeassistant",
+   "v0.0.13",
+   "0.0.13"
+  ],
+  "bookstack": [
+   "MattFryer/hass-bookstack",
+   "1.4.1",
+   "1.4.1"
+  ],
+  "blinds_controller": [
+   "MatthewOnTour/BUT_blinds_time_control",
+   "v0.1.1",
+   "1.0.0"
+  ],
+  "tiko": [
+   "Maxou44/ha-tiko-component",
+   "v1.5",
+   "1.4"
+  ],
+  "mopeka_ha": [
+   "MedVedZot/mopeka-ha",
+   "v1.2.5",
+   "1.2.5"
+  ],
+  "flowerhub": [
+   "MichaelPihlblad/flowerhub_homeassistant_integration",
+   "v1.2.2",
+   "1.2.2"
+  ],
+  "venta": [
+   "Michsior14/ha-venta",
+   "v0.11.5",
+   "0.11.5"
+  ],
+  "mocreo": [
+   "MicroNateId/mocreo",
+   "v2.0.11",
+   "2.0.11"
+  ],
+  "basestation": [
+   "MineTech13/homeassistant-basestation",
+   "v2.2.0",
+   "2.2.0"
+  ],
+  "vaillant_vsmart": [
+   "MislavMandaric/home-assistant-vaillant-vsmart",
+   "v0.11.2",
+   "0.11.2"
+  ],
+  "airbnk_ble": [
+   "Moballo-LLC/airbnk-ble",
+   "v2.2.2",
+   "2.2.2"
+  ],
+  "monitormysolar": [
+   "Monitor-My-Solar/monitormysolar",
+   "4.0.7.2P",
+   "4.0.7.2"
+  ],
+  "esa_nask": [
+   "Mr-Groch/HA-ESA-NASK-Air-Quality",
+   "1.0.5",
+   "1.0.4"
+  ],
+  "philips_ambilight_hue": [
+   "Mr-Groch/ambihue",
+   "1.0.3",
+   "1.0.3"
+  ],
+  "juwel_helialux": [
+   "MrSleeps/Juwel-HeliaLux-Home-Assistant-Custom-Component",
+   "2.0.8",
+   "2.0.7"
+  ],
+  "free_sleep": [
+   "Mrtenz/hass-free-sleep",
+   "v0.7.0",
+   "0.7.0"
+  ],
+  "ha_kostal_piko_solar_monitor": [
+   "Multigestern/Kostal-Piko-Solar-Monitor",
+   "v1.1.1",
+   "1.1.1"
+  ],
+  "southpool": [
+   "MysteriousWolf/southpool-hass",
+   "26.2",
+   "0.2.0"
+  ],
+  "kef_connector": [
+   "N0ciple/hass-kef-connector",
+   "1.0.1",
+   "1.0.1"
+  ],
+  "haggle": [
+   "NaanyaBiz/haggle",
+   "v0.5.0",
+   "0.5.0"
+  ],
+  "vogels_motion_mount_ble": [
+   "Nailik/vogels_motion_mount_ble",
+   "v0.1.8",
+   "0.1.8"
+  ],
+  "best_bottrop_garbage_collection": [
+   "Nazze/ha_best_bottrop_garbage_collection",
+   "v0.60",
+   "0.60"
+  ],
+  "chuango_alarm": [
+   "NemoN/ha-chuango-ov300",
+   "0.5.3",
+   "0.5.3"
+  ],
+  "nemon_intex_swg": [
+   "NemoN/ha-intex-swg",
+   "1.4.0",
+   "1.4.0"
+  ],
+  "vikunja_voice_assistant": [
+   "NeoHuncho/vikunja-voice-assistant",
+   "v2.0.3",
+   "2.0.2"
+  ],
+  "impc_energy": [
+   "NiaoBlush/impc_energy",
+   "v1.2.0",
+   "1.2.0"
+  ],
+  "swatch": [
+   "NickM-27/swatch-hass-integration",
+   "1.1.4",
+   "1.1.4"
+  ],
+  "ble_adv": [
+   "NicoIIT/ha-ble-adv",
+   "v2.2.0",
+   "0.0.0"
+  ],
+  "vibbo": [
+   "NicolasBonduel/hass-vibbo-feed",
+   "v1.1.0",
+   "1.1.0"
+  ],
+  "grad_vol": [
+   "NinDTendo/homeassistant_gradual_volume_control",
+   "2.0.1",
+   "2.0.1"
+  ],
+  "tobi": [
+   "NinDTendo/tobi",
+   "v0.0.2",
+   "0.0.2"
+  ],
+  "ather": [
+   "NoobPratik/ather-home-assistant",
+   "v1.2.0",
+   "1.2.0"
+  ],
+  "weishaupt_modbus": [
+   "OStrama/weishaupt_modbus",
+   "1.0.19",
+   "1.0.19"
+  ],
+  "open_epaper_link": [
+   "OpenEPaperLink/Home_Assistant_Integration",
+   "3.0.0",
+   "3.0.0"
+  ],
+  "fra_betriebsrichtung": [
+   "Orishas/fra_betriebsrichtung",
+   "v0.6.2",
+   "0.6.2"
+  ],
+  "libreview": [
+   "PTST/LibreView-HomeAssistant",
+   "v1.1.9",
+   "1.1.9"
+  ],
+  "profilux_mini": [
+   "PascalGohl/ha-profilux-mini",
+   "1.0.0",
+   "1.0.0"
+  ],
+  "bluetti_bt": [
+   "Patrick762/hassio-bluetti-bt",
+   "0.2.3",
+   "0.2.2"
+  ],
+  "solvis_modbus": [
+   "Patrick762/hassio-solvis-modbus",
+   "0.1.1",
+   "0.1.1"
+  ],
+  "streamdeck": [
+   "Patrick762/hassio-streamdeck",
+   "0.0.8",
+   "0.0.8"
+  ],
+  "ovapi": [
+   "Paul-dH/Home-Assisant-Sensor-OvApi",
+   "v1.4.3",
+   "1.4.3"
+  ],
+  "padavan_tracker": [
+   "PaulAnnekov/home-assistant-padavan-tracker",
+   "1.0.2",
+   "1.0.2"
+  ],
+  "esphome_smart_updater": [
+   "PaulBiod/ha-esphome-smart-updater",
+   "v1.1.1",
+   "1.1.1"
+  ],
+  "unban_ip": [
+   "PavelD/ha-unban_ip",
+   "v1.4.2",
+   "1.4.2"
+  ],
+  "immergas": [
+   "PeppeWH/ha-immergas",
+   "v.1.0.4",
+   "1.0.5"
+  ],
+  "adam_audio": [
+   "Perhan35/hass-adam-audio-control",
+   "v0.5.0",
+   "0.5.0"
+  ],
+  "bluesky_feed": [
+   "PersephoneKarnstein/ha-bluesky-feed",
+   "v1.1.0",
+   "1.1.0"
+  ],
+  "estrannaise": [
+   "PersephoneKarnstein/ha-estrannaise",
+   "v4.0.0",
+   "4.0.0"
+  ],
+  "seedtime": [
+   "PersephoneKarnstein/ha-seedtime",
+   "v0.1.1",
+   "0.1.0"
+  ],
+  "lennoxs30": [
+   "PeteRager/lennoxs30",
+   "2026.11.0",
+   "2026.11.0"
+  ],
+  "advanced_snapshot": [
+   "Phil7989/advanced_snapshot",
+   "2026.01.12",
+   "2026.1.8"
+  ],
+  "shark_flex_breeze": [
+   "PilotJ357/shark-flex-breeze-ha",
+   "v0.1.2",
+   "0.1.2"
+  ],
+  "sessy": [
+   "PimDoos/ha-sessy",
+   "v1.0.6",
+   "1.0.6"
+  ],
+  "kia_connect": [
+   "PimDoos/kia_connect",
+   "v0.1.7",
+   "0.1.7"
+  ],
+  "onesmartcontrol": [
+   "PimDoos/onesmartcontrolha",
+   "v0.4.8",
+   "0.4.8"
+  ],
+  "ocado": [
+   "PineappleEmperor/ocado-ha",
+   "v2.0.1",
+   "2.0.1"
+  ],
+  "settleup": [
+   "PineappleEmperor/settleup-ha",
+   "v1.2.2",
+   "1.2.2"
+  ],
+  "antistorm": [
+   "PiotrMachowski/Home-Assistant-custom-components-Antistorm",
+   "v2.0.0",
+   "v2.0.0"
+  ],
+  "burze_dzis_net": [
+   "PiotrMachowski/Home-Assistant-custom-components-Burze.dzis.net",
+   "v2.0.1",
+   "v2.0.1"
+  ],
+  "custom_templates": [
+   "PiotrMachowski/Home-Assistant-custom-components-Custom-Templates",
+   "v1.5.0",
+   "v1.4.1"
+  ],
+  "gne_pv_monitoring": [
+   "PiotrMachowski/Home-Assistant-custom-components-GNE-PV-Monitoring",
+   "v1.0.5",
+   "v0.0.0"
+  ],
+  "looko2": [
+   "PiotrMachowski/Home-Assistant-custom-components-Looko2",
+   "v2.0.0",
+   "v0.0.0"
+  ],
+  "rozkladzik": [
+   "PiotrMachowski/Home-Assistant-custom-components-Rozkladzik",
+   "v1.1.5",
+   "v1.1.5"
+  ],
+  "saver": [
+   "PiotrMachowski/Home-Assistant-custom-components-Saver",
+   "v3.0.1",
+   "v0.0.0-dev"
+  ],
+  "tauron_amiplus": [
+   "PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus",
+   "v2.7.3",
+   "v0.0.0"
+  ],
+  "xiaomi_cloud_map_extractor": [
+   "PiotrMachowski/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor",
+   "v2.2.5",
+   "v0.0.0"
+  ],
+  "impk": [
+   "PiotrMachowski/Home-Assistant-custom-components-iMPK",
+   "v1.1.5",
+   "v1.1.5"
+  ],
+  "pirateweather": [
+   "Pirate-Weather/pirate-weather-ha",
+   "v1.9.5",
+   "1.9.5"
+  ],
+  "nsw_beachwatch": [
+   "PlanetCitizen1829381/ha-nsw-beachwatch",
+   "v1.2.3",
+   "1.2.3"
+  ],
+  "evcnet": [
+   "Platzii/homeassistant-evcnet",
+   "v1.1.0",
+   "1.1.0"
+  ],
+  "solamagic": [
+   "Pocke01/homeassistant-solamagic",
+   "v0.6.1",
+   "0.6.1"
+  ],
+  "picotts_remote": [
+   "Poeschl/Remote-PicoTTS",
+   "1.0.1",
+   "1.0.1"
+  ],
+  "glance_clock": [
+   "PorlyBe/glance_clock_ha",
+   "v1.2.0",
+   "1.2.0"
+  ],
+  "sharesight": [
+   "Poshy163/HomeAssistant-Sharesight",
+   "v1.4.0",
+   "1.4.0"
+  ],
+  "ooler": [
+   "PostLogical/ooler",
+   "2026.4.1",
+   "2026.4.1"
+  ],
+  "freebox_player": [
+   "Pouzor/freebox_player",
+   "1.1.0",
+   "1.1.0"
+  ],
+  "prayzone": [
+   "PrayerZone/prayer-times-home-assistant",
+   "v0.4.0",
+   "0.4.0"
+  ],
+  "solaredgeoptimizers": [
+   "ProudElm/solaredgeoptimizers",
+   "v1.2.4",
+   "1.2.2"
+  ],
+  "green_shift": [
+   "RafaelNTeixeira/GreenShift",
+   "v1.0.7",
+   "1.0.0"
+  ],
+  "bm6": [
+   "Rafciq/BM6",
+   "v1.0.3",
+   "1.0.3"
+  ],
+  "moving_intelligence": [
+   "Raznor09/moving_intelligence",
+   "v1.0.2",
+   "1.0.0"
+  ],
+  "rezti_matter_knoblink": [
+   "ReZ-TI/rezti_matter_knoblink",
+   "v0.1.0",
+   "0.1.0"
+  ],
+  "refoss_lan": [
+   "Refoss/refoss-homeassistant",
+   "v1.0.5",
+   "1.0.5"
+  ],
+  "mysmartbike": [
+   "ReneNulschDE/ha-mysmartbike",
+   "v0.7.0",
+   "0.8.0"
   ]
  },
  "clean_domains": [

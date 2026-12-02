@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-01T03:32:23Z",
+  "generated_utc": "2026-12-02T03:30:02Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.11",
   "rc_release": "2026.12",
   "pending_floor": "2026.12",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "107374d7a009a72a58667b80513ce253673e49a962d363ae48faf252e88e2455",
+  "core_tarball_sha256": "46b1780da0a7d9f022e6ede010bc8595795e09f21fcb27b4b63af055666e9e09",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
     "total": 172,
     "future": 157,
     "matchable_future": 75,
-    "core_files_scanned": 11256,
+    "core_files_scanned": 11262,
     "core_files_unparsed": 0,
     "markers_discarded": 2,
     "markers_discarded_pending": 2,
@@ -156,13 +156,13 @@
       "symbol": "ConfigEntries.async_update_issues",
       "message": "Home Assistant raises a repair issue, and the configuration it reports stops working in Home Assistant 2025.11.",
       "breaks_in": "2025.11",
-      "source": "homeassistant/config_entries.py:3202",
+      "source": "homeassistant/config_entries.py:3332",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3202"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3332"
     },
     {
       "id": "core-prose-chatlog-async-update-llm-data",
@@ -184,13 +184,13 @@
       "symbol": "creates a config entry when another entry with the same unique ID exists",
       "message": "creates a config entry when another entry with the same unique ID exists",
       "breaks_in": "2026.3",
-      "source": "homeassistant/config_entries.py:1939",
+      "source": "homeassistant/config_entries.py:1943",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L1939"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L1943"
     },
     {
       "id": "core-call-async-extract-config-entry-ids",
@@ -872,7 +872,7 @@
       "symbol": "CONN_CLASS_ASSUMED",
       "message": "CONN_CLASS_ASSUMED imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5. Import it from assumed instead.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/config_entries.py:251",
+      "source": "homeassistant/config_entries.py:255",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -888,7 +888,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L251"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L255"
     },
     {
       "id": "core-import-config-entries-conn-class-cloud-poll",
@@ -896,7 +896,7 @@
       "symbol": "CONN_CLASS_CLOUD_POLL",
       "message": "CONN_CLASS_CLOUD_POLL imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5. Import it from cloud_poll instead.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/config_entries.py:248",
+      "source": "homeassistant/config_entries.py:252",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -912,7 +912,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L248"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L252"
     },
     {
       "id": "core-import-config-entries-conn-class-cloud-push",
@@ -920,7 +920,7 @@
       "symbol": "CONN_CLASS_CLOUD_PUSH",
       "message": "CONN_CLASS_CLOUD_PUSH imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5. Import it from cloud_push instead.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/config_entries.py:247",
+      "source": "homeassistant/config_entries.py:251",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -936,7 +936,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L247"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L251"
     },
     {
       "id": "core-import-config-entries-conn-class-local-poll",
@@ -944,7 +944,7 @@
       "symbol": "CONN_CLASS_LOCAL_POLL",
       "message": "CONN_CLASS_LOCAL_POLL imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5. Import it from local_poll instead.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/config_entries.py:250",
+      "source": "homeassistant/config_entries.py:254",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -960,7 +960,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L250"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L254"
     },
     {
       "id": "core-import-config-entries-conn-class-local-push",
@@ -968,7 +968,7 @@
       "symbol": "CONN_CLASS_LOCAL_PUSH",
       "message": "CONN_CLASS_LOCAL_PUSH imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5. Import it from local_push instead.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/config_entries.py:249",
+      "source": "homeassistant/config_entries.py:253",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -984,7 +984,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L249"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L253"
     },
     {
       "id": "core-import-config-entries-conn-class-unknown",
@@ -992,7 +992,7 @@
       "symbol": "CONN_CLASS_UNKNOWN",
       "message": "CONN_CLASS_UNKNOWN imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5. Import it from unknown instead.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/config_entries.py:252",
+      "source": "homeassistant/config_entries.py:256",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -1008,7 +1008,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L252"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L256"
     },
     {
       "id": "core-import-const-attr-multi-press-count",
@@ -2857,13 +2857,13 @@
       "symbol": "does not provide device info for its ScannerEntity device tracker, it should pro...",
       "message": "does not provide device info for its ScannerEntity device tracker, it should provide device info with the MAC address of the tracked device in its connections, or an empty DeviceInfo() if the tracker should not have a device",
       "breaks_in": "2027.11",
-      "source": "homeassistant/components/device_tracker/entity.py:637",
+      "source": "homeassistant/components/device_tracker/entity.py:645",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/entity.py#L637"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/entity.py#L645"
     },
     {
       "id": "core-prose-returns-a-json-object-from-a-tool-which-is-deprecated-return-a-toolresult-inst",
@@ -3163,7 +3163,7 @@
       "symbol": "UNDEFINED",
       "message": "UNDEFINED imported from homeassistant.helpers.typing is deprecated and is removed in Home Assistant 2027.12. Import it from homeassistant.helpers.typing instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/helpers/typing.py:34",
+      "source": "homeassistant/helpers/typing.py:49",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3179,7 +3179,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/typing.py#L34"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/typing.py#L49"
     },
     {
       "id": "core-import-typing-undefinedtype",
@@ -3187,7 +3187,7 @@
       "symbol": "UndefinedType",
       "message": "UndefinedType imported from homeassistant.helpers.typing is deprecated and is removed in Home Assistant 2027.12. Import it from homeassistant.helpers.typing instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/helpers/typing.py:37",
+      "source": "homeassistant/helpers/typing.py:52",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3203,7 +3203,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/typing.py#L37"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/typing.py#L52"
     },
     {
       "id": "core-prose-initiates-a-repair-flow-by-passing-issue-id-via-data-rather-than-context",
@@ -3262,5 +3262,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L160"
     }
   ],
-  "blog_merged_utc": "2026-12-01T03:32:24Z"
+  "blog_merged_utc": "2026-12-02T03:30:02Z"
 }
