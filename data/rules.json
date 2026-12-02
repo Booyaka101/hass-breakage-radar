@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-02T06:17:39Z",
+  "generated_utc": "2026-12-02T10:59:40Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.11",
   "rc_release": "2026.12",
   "pending_floor": "2026.12",
-  "pending_floor_source": "cache",
-  "core_tarball_sha256": "4d2cfb992276b9539d07e4003a9cad6f02cf2e59d28321d3002daa995148321e",
+  "pending_floor_source": "pypi",
+  "core_tarball_sha256": "0d38eaebbe2d7a266894a50b451cb116c6b234c6b370192cfbc3ce94749acd92",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
     "total": 192,
     "future": 177,
     "matchable_future": 95,
-    "core_files_scanned": 11262,
+    "core_files_scanned": 11263,
     "core_files_unparsed": 0,
     "markers_discarded": 2,
     "markers_discarded_pending": 2,
@@ -486,7 +486,7 @@
       "symbol": "async_generate_entity_id",
       "message": "calls `entity_registry.async_generate_entity_id`, which is deprecated and will be removed in Home Assistant 2027.2; use `entity_registry.async_get_available_entity_id` instead",
       "breaks_in": "2027.2",
-      "source": "homeassistant/helpers/entity_registry.py:1466",
+      "source": "homeassistant/helpers/entity_registry.py:1477",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -501,7 +501,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity_registry.py#L1466"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity_registry.py#L1477"
     },
     {
       "id": "core-call-async-render-no-api-prompt",
@@ -3832,5 +3832,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L160"
     }
   ],
-  "blog_merged_utc": "2026-12-02T06:17:39Z"
+  "blog_merged_utc": "2026-12-02T10:59:41Z"
 }

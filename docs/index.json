@@ -1,18 +1,18 @@
 {
  "schema": 1,
- "generated_utc": "2026-12-02T06:17:44Z",
+ "generated_utc": "2026-12-02T10:59:42Z",
  "index_url": "https://booyaka101.github.io/hass-breakage-radar/index.json",
  "core_version": "2027.1",
  "latest_release": "2026.11",
  "rc_release": "2026.12",
  "pending_floor": "2026.12",
- "pending_floor_source": "cache",
- "core_tarball_sha256": "4d2cfb992276b9539d07e4003a9cad6f02cf2e59d28321d3002daa995148321e",
+ "pending_floor_source": "pypi",
+ "core_tarball_sha256": "0d38eaebbe2d7a266894a50b451cb116c6b234c6b370192cfbc3ce94749acd92",
  "catalog_source": "https://data-v2.hacs.xyz/integration/data.json",
  "coverage": {
   "catalog_total": 7528,
-  "repos_scanned": 7528,
-  "repos_delisted": 143,
+  "repos_scanned": 7527,
+  "repos_delisted": 144,
   "repos_affected": 1409,
   "repos_clean": 6210,
   "repos_unreachable": 52,
@@ -29,7 +29,7 @@
   "by_category": {
    "integration": {
     "catalog": 6158,
-    "scanned": 6158,
+    "scanned": 6157,
     "affected": 1399,
     "clean": 4842,
     "unreachable": 37
@@ -2045,7 +2045,7 @@
    "symbol": "async_generate_entity_id",
    "message": "calls `entity_registry.async_generate_entity_id`, which is deprecated and will be removed in Home Assistant 2027.2; use `entity_registry.async_get_available_entity_id` instead",
    "breaks_in": "2027.2",
-   "source": "homeassistant/helpers/entity_registry.py:1466",
+   "source": "homeassistant/helpers/entity_registry.py:1477",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": true,
@@ -2060,7 +2060,7 @@
    },
    "expired": false,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity_registry.py#L1466",
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity_registry.py#L1477",
    "hits": 0,
    "repos_hit": 0
   },
@@ -14367,7 +14367,7 @@
    ],
    "version": "v0.36.0",
    "ref": "refs/tags/v0.36.0",
-   "stargazers_count": 137,
+   "stargazers_count": 139,
    "repo_url": "https://github.com/prestomation/ha-home-keeper",
    "scanned_utc": "2026-11-19T03:22:55Z",
    "earliest_breaks_in": "2027.8",
@@ -15848,51 +15848,6 @@
    }
   },
   {
-   "full_name": "m3tac0de/home-assistant-sofabaton-x1s",
-   "category": "integration",
-   "domain": "sofabaton_x1s",
-   "domains": [
-    "sofabaton_x1s"
-   ],
-   "version": "0.7.2",
-   "ref": "refs/tags/0.7.2",
-   "stargazers_count": 76,
-   "repo_url": "https://github.com/m3tac0de/home-assistant-sofabaton-x1s",
-   "scanned_utc": "2026-11-17T03:23:32Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/sofabaton_x1s/hub_identity.py",
-     "line": 211,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-registry-config-entries-field",
-     "breaks_in": "2027.8",
-     "file": "custom_components/sofabaton_x1s/www/tools-card.js",
-     "line": 27531,
-     "confidence": "medium"
-    },
-    {
-     "rule_id": "device-registry-primary-config-entry-field",
-     "breaks_in": "2027.8",
-     "file": "custom_components/sofabaton_x1s/www/tools-card.js",
-     "line": 27531,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-29T03:34:03Z"
-   }
-  },
-  {
    "full_name": "johnnyh1975/ha_roomba_plus",
    "category": "integration",
    "domain": "roomba_plus",
@@ -15901,7 +15856,7 @@
    ],
    "version": "v4.6.5",
    "ref": "refs/tags/v4.6.5",
-   "stargazers_count": 75,
+   "stargazers_count": 77,
    "repo_url": "https://github.com/johnnyh1975/ha_roomba_plus",
    "scanned_utc": "2026-11-24T03:24:33Z",
    "earliest_breaks_in": "2027.8",
@@ -15949,6 +15904,51 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-11-29T03:32:52Z"
+   }
+  },
+  {
+   "full_name": "m3tac0de/home-assistant-sofabaton-x1s",
+   "category": "integration",
+   "domain": "sofabaton_x1s",
+   "domains": [
+    "sofabaton_x1s"
+   ],
+   "version": "0.7.2",
+   "ref": "refs/tags/0.7.2",
+   "stargazers_count": 76,
+   "repo_url": "https://github.com/m3tac0de/home-assistant-sofabaton-x1s",
+   "scanned_utc": "2026-11-17T03:23:32Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/sofabaton_x1s/hub_identity.py",
+     "line": 211,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-registry-config-entries-field",
+     "breaks_in": "2027.8",
+     "file": "custom_components/sofabaton_x1s/www/tools-card.js",
+     "line": 27531,
+     "confidence": "medium"
+    },
+    {
+     "rule_id": "device-registry-primary-config-entry-field",
+     "breaks_in": "2027.8",
+     "file": "custom_components/sofabaton_x1s/www/tools-card.js",
+     "line": 27531,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-29T03:34:03Z"
    }
   },
   {
@@ -20976,6 +20976,44 @@
    }
   },
   {
+   "full_name": "abnvle/ha-imgw-pib-monitor",
+   "category": "integration",
+   "domain": "imgw_pib_monitor",
+   "domains": [
+    "imgw_pib_monitor"
+   ],
+   "version": "v2.2.4",
+   "ref": "refs/tags/v2.2.4",
+   "stargazers_count": 25,
+   "repo_url": "https://github.com/abnvle/ha-imgw-pib-monitor",
+   "scanned_utc": "2026-11-13T03:22:03Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/imgw_pib_monitor/__init__.py",
+     "line": 62,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/imgw_pib_monitor/__init__.py",
+     "line": 105,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-28T03:34:35Z"
+   }
+  },
+  {
    "full_name": "enapt/haismart-local",
    "category": "integration",
    "domain": "haismart",
@@ -21157,44 +21195,6 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-11-29T03:36:45Z"
-   }
-  },
-  {
-   "full_name": "abnvle/ha-imgw-pib-monitor",
-   "category": "integration",
-   "domain": "imgw_pib_monitor",
-   "domains": [
-    "imgw_pib_monitor"
-   ],
-   "version": "v2.2.4",
-   "ref": "refs/tags/v2.2.4",
-   "stargazers_count": 24,
-   "repo_url": "https://github.com/abnvle/ha-imgw-pib-monitor",
-   "scanned_utc": "2026-11-13T03:22:03Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/imgw_pib_monitor/__init__.py",
-     "line": 62,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/imgw_pib_monitor/__init__.py",
-     "line": 105,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-28T03:34:35Z"
    }
   },
   {
@@ -23195,6 +23195,37 @@
    }
   },
   {
+   "full_name": "marsh4200/mhub",
+   "category": "integration",
+   "domain": "mhub",
+   "domains": [
+    "mhub"
+   ],
+   "version": "v0.2.5",
+   "ref": "refs/tags/v0.2.5",
+   "stargazers_count": 16,
+   "repo_url": "https://github.com/marsh4200/mhub",
+   "scanned_utc": "2026-11-21T03:23:02Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-config-entries-field",
+     "breaks_in": "2027.8",
+     "file": "custom_components/mhub/frontend/mhub-card.js",
+     "line": 1471,
+     "confidence": "medium"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "config_entries",
+    "checked_utc": "2026-11-29T03:34:34Z"
+   }
+  },
+  {
    "full_name": "MaxensF/personal_weather_station",
    "category": "integration",
    "domain": "personal_weather_station",
@@ -23695,37 +23726,6 @@
     "issues_enabled": true,
     "symbol": "async_update_device",
     "checked_utc": "2026-11-29T03:33:50Z"
-   }
-  },
-  {
-   "full_name": "marsh4200/mhub",
-   "category": "integration",
-   "domain": "mhub",
-   "domains": [
-    "mhub"
-   ],
-   "version": "v0.2.5",
-   "ref": "refs/tags/v0.2.5",
-   "stargazers_count": 15,
-   "repo_url": "https://github.com/marsh4200/mhub",
-   "scanned_utc": "2026-11-21T03:23:02Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-config-entries-field",
-     "breaks_in": "2027.8",
-     "file": "custom_components/mhub/frontend/mhub-card.js",
-     "line": 1471,
-     "confidence": "medium"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "config_entries",
-    "checked_utc": "2026-11-29T03:34:34Z"
    }
   },
   {
@@ -30321,6 +30321,37 @@
    }
   },
   {
+   "full_name": "42bios/apc-rack-power",
+   "category": "integration",
+   "domain": "apc_rack_power",
+   "domains": [
+    "apc_rack_power"
+   ],
+   "version": "v0.5.0",
+   "ref": "refs/tags/v0.5.0",
+   "stargazers_count": 5,
+   "repo_url": "https://github.com/42bios/apc-rack-power",
+   "scanned_utc": "2026-11-21T03:23:37Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-info-via-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/apc_rack_power/coordinator.py",
+     "line": 208,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "via_device",
+    "checked_utc": "2026-11-28T03:40:09Z"
+   }
+  },
+  {
    "full_name": "AboveColin/HA-Forgejo",
    "category": "integration",
    "domain": "forgejo",
@@ -31010,37 +31041,6 @@
     "issues_enabled": true,
     "symbol": "via_device",
     "checked_utc": "2026-12-01T03:38:55Z"
-   }
-  },
-  {
-   "full_name": "42bios/apc-rack-power",
-   "category": "integration",
-   "domain": "apc_rack_power",
-   "domains": [
-    "apc_rack_power"
-   ],
-   "version": "v0.5.0",
-   "ref": "refs/tags/v0.5.0",
-   "stargazers_count": 4,
-   "repo_url": "https://github.com/42bios/apc-rack-power",
-   "scanned_utc": "2026-11-21T03:23:37Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-info-via-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/apc_rack_power/coordinator.py",
-     "line": 208,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "via_device",
-    "checked_utc": "2026-11-28T03:40:09Z"
    }
   },
   {
@@ -67558,6 +67558,93 @@
   "zigbee2mqtt-networkmap",
   "zlinky-card",
   "zwave-card-set"
+ ],
+ "zero_file_card_scans": [
+  "alarm-and-security-card",
+  "ambient-overlay-card",
+  "animara-free-sampler",
+  "animated-sky-weather-card",
+  "antarikfox-forest-climate-card",
+  "aurora-glass-v3",
+  "battery-cell-card",
+  "christmas-room-card",
+  "config-editor-card",
+  "daily-energy-dashboard-card",
+  "doublecurtaincard",
+  "dynamic-energy-house-card",
+  "energy-flow-card-plus",
+  "frankys-climate-ui",
+  "garage-card",
+  "ha-cyberpunk-card",
+  "ha-heatmap-continued",
+  "ha-hon-appliance-card",
+  "ha-hon-dishwasher-card",
+  "ha-knx-uf-iconset",
+  "ha-miele-appliance-card",
+  "ha-painting-card",
+  "ha-royal-clima-card",
+  "ha-starship-console-card",
+  "ha-steampunk-card",
+  "hass-blind-card",
+  "home-assistant-eaton-ups-card",
+  "home-assistant-irrigation-control-card",
+  "home-assistant-nas-card",
+  "home-assistant-slzb-card",
+  "home-assistant-system-monitor-card",
+  "home-assistant-touchkio-card",
+  "home-flow-card",
+  "home-power-flow-card",
+  "homeassistant-touchpad-card",
+  "lovelace-buien-rain-card",
+  "lovelace-car-card",
+  "lovelace-curtain-card",
+  "lumina-energy-card",
+  "maxi-media-player",
+  "media-fusion-card",
+  "navigate-anywhere",
+  "neon-entities-card",
+  "nimbus-weather-card",
+  "nixie-clock-card",
+  "nordpol-card",
+  "pandora-cas-card",
+  "petkit-fresh-element-card",
+  "ph-meter-temperature",
+  "picture-elements-plus",
+  "pip-player-card",
+  "poollab-card",
+  "power-flow-card-plus",
+  "rainwater-tank-card",
+  "roost-card",
+  "silent-bus",
+  "silent-image-slider",
+  "simple-universal-touchpad-for-homeassistant",
+  "sky-gauge-card",
+  "smart-home-cards",
+  "solar-layout-card",
+  "strip-card",
+  "summary-card",
+  "switch-and-timer-bar-card",
+  "tradingview-widget-card",
+  "weather-mosaic-card",
+  "weather-neon-card"
+ ],
+ "ambiguous_card_names": [
+  "air-quality-card",
+  "bin-day-card",
+  "energy-waterfall-card",
+  "floor3d-card",
+  "heatpump-flow-card",
+  "home-flow-card",
+  "homeassistant-minimalistic-area-card",
+  "lektrico-charger-card",
+  "lovelace-fan-xiaomi",
+  "plantsense-ha-card",
+  "puffer-card",
+  "todoist-card",
+  "tv-card",
+  "universal-device-card",
+  "upcoming-media-card",
+  "weather-chart-card"
  ],
  "unreachable_domains": [
   "be_electricity_prices",
