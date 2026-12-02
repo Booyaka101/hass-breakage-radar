@@ -6,6 +6,12 @@ and `pyproject.toml` versions always agree (enforced by a test).
 
 ## Unreleased
 
+- Add a native Upgrade Preview and Scan now button to the Breakage Radar
+  service page. Preview the next stable Home Assistant release or choose a
+  target without changing the Repairs alert window.
+- Keep existing Repairs open when a partial scan cannot verify the component,
+  and show the installed version and next step in individual warnings.
+
 ## 1.22.2 - 2026-12-02
 
 - Recognize guarded compatibility fallbacks for the device registry and

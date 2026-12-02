@@ -10,10 +10,16 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
+from datetime import UTC, datetime
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from custom_components.breakage_radar.button import ScanNowButton
+from custom_components.breakage_radar.const import DOMAIN, ISSUE_ID
 from custom_components.breakage_radar.coordinator import BreakageRadarCoordinator
+from custom_components.breakage_radar.repairs import async_sync_issue
 
 
 class FakeConfig:
@@ -85,6 +91,7 @@ def test_first_update_does_not_wait_for_the_scan(coordinator, monkeypatch):
     assert report["affected_domains"] == ["fixture_tracker"]
     assert report["details"][0]["source"] == "index"
     assert report["local_scan_enabled"] is False
+    assert report["upgrade_preview"]["status"] == "scanning"
     for task in coordinator.hass.background_tasks:
         task.close()
 
@@ -104,6 +111,82 @@ def test_background_scan_publishes_local_results(coordinator):
     assert report["files_scanned"] == 1
 
 
+def test_scan_button_rechecks_installed_update(coordinator, monkeypatch, sample_index):
+    coordinator.preview_target = "2027.5"
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    tracker = coordinator.hass.config.path("custom_components") + "/fixture_tracker"
+
+    async def refresh():
+        pending = await coordinator._async_update_data()
+        assert pending["upgrade_preview"]["status"] == "scanning"
+        await coordinator.hass.background_tasks.pop()
+
+    monkeypatch.setattr(coordinator, "async_request_refresh", refresh, raising=False)
+
+    async def run():
+        await refresh()
+        first = coordinator.data["upgrade_preview"]
+        assert first["status"] == "action_needed"
+        path = Path(tracker)
+        (path / "device_tracker.py").write_text("VALUE = 1\n", encoding="utf-8")
+        (path / "manifest.json").write_text(
+            json.dumps({"domain": "fixture_tracker", "version": "0.2.0"}),
+            encoding="utf-8",
+        )
+        await ScanNowButton(coordinator, SimpleNamespace(entry_id="test"), "scan_now").async_press()
+        updated = coordinator.data["upgrade_preview"]
+        assert updated["status"] == "no_known_blockers"
+        assert updated["last_scan"] > first["last_scan"]
+        assert coordinator.data["affected_count"] == 0
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(("running", "issue_id", "note_field"), [
+    ("2026.11", ISSUE_ID, "resolution_summary"),
+    ("2027.5", "broken_now_fixture_tracker", "where"),
+])
+def test_partial_recheck_keeps_repair_until_that_component_is_verified(
+    coordinator, sample_index, monkeypatch, running, issue_id, note_field,
+):
+    from homeassistant import const
+    from homeassistant.helpers import issue_registry as ir
+
+    if not hasattr(ir, "created"):
+        pytest.skip("requires the lightweight issue registry")
+    ir.created.clear()
+    monkeypatch.setattr(const, "__version__", running, raising=False)
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    sample_index["integrations"] = []
+    path = Path(coordinator.hass.config.path("custom_components"))
+    source = path / "fixture_tracker" / "device_tracker.py"
+    key = (DOMAIN, issue_id)
+
+    async def refresh():
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+        async_sync_issue(None, coordinator.data)
+
+    async def run():
+        await refresh()
+        assert key in ir.created
+
+        source.write_text("def incomplete(\n", encoding="utf-8")
+        for _ in range(2):
+            await refresh()
+            assert ir.created[key]["translation_placeholders"][note_field].count("Not yet rechecked") == 1
+
+        source.write_text("VALUE = 1\n", encoding="utf-8")
+        unrelated = path / "other"
+        unrelated.mkdir()
+        (unrelated / "__init__.py").write_text("def incomplete(\n", encoding="utf-8")
+        await refresh()
+        assert coordinator.data["upgrade_preview"]["status"] == "incomplete"
+        assert key not in ir.created
+
+    asyncio.run(run())
+
+
 def test_a_failed_scan_keeps_the_index_results(coordinator, monkeypatch):
     monkeypatch.setattr(coordinator, "_scan_local", lambda *args: None)
 
@@ -116,8 +199,10 @@ def test_a_failed_scan_keeps_the_index_results(coordinator, monkeypatch):
     report = asyncio.run(run())
     assert report["affected_domains"] == ["fixture_tracker"]
     assert report["details"][0]["source"] == "index"
-    # The failed scan must not have published anything worse.
-    assert coordinator.data is None or coordinator.data == report
+    # Keep the index evidence, but don't leave the preview stuck on "Checking".
+    assert coordinator.data["details"] == report["details"]
+    assert coordinator.data["upgrade_preview"]["status"] != "scanning"
+    assert coordinator.data["upgrade_preview"]["coverage_incomplete"]
 
 
 def test_scan_before_any_index_is_a_no_op(coordinator):

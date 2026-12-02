@@ -17,6 +17,7 @@ from .const import (
     ALERT_WINDOW_DAYS,
     CONF_ALERT_WINDOW_DAYS,
     CONF_IGNORED_DOMAINS,
+    CONF_PREVIEW_TARGET,
     DOMAIN,
 )
 from .coordinator import BreakageRadarCoordinator
@@ -24,7 +25,7 @@ from .repairs import async_sync_issue
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BUTTON]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -35,6 +36,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             CONF_ALERT_WINDOW_DAYS, ALERT_WINDOW_DAYS
         ),
         ignored_domains=entry.options.get(CONF_IGNORED_DOMAINS) or (),
+        preview_target=entry.options.get(CONF_PREVIEW_TARGET, ""),
     )
     await coordinator.async_config_entry_first_refresh()
 

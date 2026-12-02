@@ -19,6 +19,7 @@ from custom_components.breakage_radar.const import (
     ALERT_WINDOW_CHOICES,
     ALERT_WINDOW_DAYS,
     CONF_ALERT_WINDOW_DAYS,
+    CONF_PREVIEW_TARGET,
     NAME,
 )
 
@@ -59,6 +60,42 @@ def test_options_flow_stores_the_window_as_an_int():
     # A selector hands back a string; the coordinator does date maths with it.
     assert result["data"][CONF_ALERT_WINDOW_DAYS] == 180
     assert isinstance(result["data"][CONF_ALERT_WINDOW_DAYS], int)
+
+
+def test_preview_target_is_optional_and_validated():
+    flow = BreakageRadarOptionsFlow()
+    for entered, expected in [(" 2027.5 ", "2027.5"), ("", None)]:
+        result = asyncio.run(flow.async_step_init({
+            CONF_ALERT_WINDOW_DAYS: "30", CONF_PREVIEW_TARGET: entered,
+        }))
+        assert result["type"] == "create_entry"
+        assert result["data"].get(CONF_PREVIEW_TARGET) == expected
+
+    invalid = asyncio.run(flow.async_step_init({
+        CONF_ALERT_WINDOW_DAYS: "30", CONF_PREVIEW_TARGET: "2027.13",
+    }))
+    assert invalid["type"] == "form"
+    assert invalid["errors"] == {CONF_PREVIEW_TARGET: "invalid_preview_target"}
+
+
+def test_saved_preview_target_is_only_a_suggestion(monkeypatch):
+    flow = BreakageRadarOptionsFlow()
+    monkeypatch.setattr(flow.config_entry, "options", {
+        CONF_ALERT_WINDOW_DAYS: 30, CONF_PREVIEW_TARGET: "2027.5",
+    })
+    form = asyncio.run(flow.async_step_init())
+    field = next(key for key in form["data_schema"].schema if key == CONF_PREVIEW_TARGET)
+    assert field.description == {"suggested_value": "2027.5"}
+
+    # Home Assistant can omit an optional field after the user clears it.
+    schema = form["data_schema"]
+    values = {CONF_ALERT_WINDOW_DAYS: "30"}
+    if callable(schema):
+        values = schema(values)
+    assert CONF_PREVIEW_TARGET not in values
+    saved = asyncio.run(flow.async_step_init(values))
+    assert CONF_PREVIEW_TARGET not in saved["data"]
+    assert saved["data"][CONF_ALERT_WINDOW_DAYS] == 30
 
 
 def test_every_offered_choice_has_a_translated_label(repo_root):

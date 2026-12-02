@@ -153,7 +153,7 @@ def describe_links(link: dict | None) -> str:
         )
     elif repo_url and link.get("archived"):
         parts.append(
-            f"[{repository}]({repo_url}) is archived, so no fix is coming. "
+            f"[{repository}]({repo_url}) is archived. "
             "Plan to replace this integration."
         )
     elif repo_url:
@@ -191,7 +191,49 @@ def describe_links(link: dict | None) -> str:
         parts.append(f"[What Home Assistant is changing]({learn_more})")
     elif learn_more:
         parts.append(f"What Home Assistant is changing: `{learn_more}`")
+    parts.append("After updating, choose **Scan now** on the Breakage Radar device to check again.")
     return "\n\n".join(parts)
+
+
+def _unverified(report: dict, kind: str, name: str) -> bool:
+    """An ignore is intentional; missing results from an incomplete check are not."""
+    part = report.get("repair_verification", {}).get(kind, {})
+    if name in report.get("ignored_domains", ()):
+        return False
+    checked_names = report.get("scan_coverage", {}).get(kind, {}).get("components", {})
+    if name not in checked_names:
+        return part.get("discovery_incomplete", False)
+    return name in part.get("unchecked", ())
+
+
+def _with_scan_note(previous: str) -> str:
+    note = (
+        "\n\n**Not yet rechecked:** The latest scan could not verify this warning. "
+        "Check Upgrade preview on the Breakage Radar service page, then try **Scan now** again."
+    )
+    return previous if previous.endswith(note) else previous + note
+
+
+def _retain_issue(hass: HomeAssistant, issue_id: str, issue) -> None:
+    """Keep a live warning, or leave a stored dismissal alone until a new finding."""
+    # Home Assistant only stores the dismissal for nonpersistent issues.
+    if issue is None or issue.severity is None or issue.translation_key is None:
+        return
+    placeholders = dict(issue.translation_placeholders or {})
+    field = "resolution_summary" if issue_id == ISSUE_ID else "where"
+    placeholders[field] = _with_scan_note(placeholders.get(field, ""))
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        is_persistent=False,
+        severity=issue.severity,
+        translation_key=issue.translation_key,
+        translation_placeholders=placeholders,
+        learn_more_url=issue.learn_more_url,
+        data=issue.data,
+    )
 
 
 @callback
@@ -208,16 +250,18 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
     imminent_cards: dict[str, dict] = report.get("imminent_cards") or {}
     links: dict[str, dict] = report.get("links") or {}
     card_links: dict[str, dict] = report.get("card_links", links)
+    installed = report.get("installed_versions") or {}
     due_by_release = {
         group["release"]: group["due"] for group in report.get("schedule") or []
     }
 
-    for prefix, bucket, key in (
-        (BROKEN_ISSUE_PREFIX, broken, "integration_broken"),
-        (BROKEN_CARD_PREFIX, broken_cards, "card_broken"),
+    for prefix, bucket, key, kind in (
+        (BROKEN_ISSUE_PREFIX, broken, "integration_broken", "integrations"),
+        (BROKEN_CARD_PREFIX, broken_cards, "card_broken", "cards"),
     ):
         for name, release in bucket.items():
             link = (card_links if prefix == BROKEN_CARD_PREFIX else links).get(name, {})
+            where = describe_links(link)
             ir.async_create_issue(
                 hass,
                 DOMAIN,
@@ -229,19 +273,24 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
                 translation_placeholders={
                     "domain": name,
                     "release": str(release),
-                    "where": describe_links(link),
+                    **(
+                        {"installed_version": (installed.get(name) or "Not detected").translate(_MARKDOWN_ESCAPES)}
+                        if prefix == BROKEN_ISSUE_PREFIX else {}
+                    ),
+                    "where": _with_scan_note(where) if _unverified(report, kind, name) else where,
                 },
                 learn_more_url=link.get("repo_url") or LEARN_MORE_URL,
             )
 
-    for prefix, bucket, key in (
-        (IMMINENT_ISSUE_PREFIX, imminent, "integration_imminent"),
-        (IMMINENT_CARD_PREFIX, imminent_cards, "card_imminent"),
+    for prefix, bucket, key, kind in (
+        (IMMINENT_ISSUE_PREFIX, imminent, "integration_imminent", "integrations"),
+        (IMMINENT_CARD_PREFIX, imminent_cards, "card_imminent", "cards"),
     ):
         for name, entry in bucket.items():
             link = (card_links if prefix == IMMINENT_CARD_PREFIX else links).get(name, {})
             release = str(entry.get("release", ""))
             days = max(int(entry.get("days", 0)), 0)
+            where = describe_links(link)
             ir.async_create_issue(
                 hass,
                 DOMAIN,
@@ -253,16 +302,18 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
                 translation_placeholders={
                     "domain": name,
                     "release": release,
+                    **(
+                        {"installed_version": (installed.get(name) or "Not detected").translate(_MARKDOWN_ESCAPES)}
+                        if prefix == IMMINENT_ISSUE_PREFIX else {}
+                    ),
                     "days": str(days),
                     "day_word": plural(days, "day"),
                     "due": due_by_release.get(release, release),
-                    "where": describe_links(link),
+                    "where": _with_scan_note(where) if _unverified(report, kind, name) else where,
                 },
                 learn_more_url=link.get("repo_url") or LEARN_MORE_URL,
             )
 
-    # Anything that dropped out of a level, including an uninstalled component
-    # that has vanished from the report, must lose its issue.
     async_get = getattr(ir, "async_get", None)
     if async_get is None:
         return
@@ -270,28 +321,50 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
     for issue_domain, issue_id in list(getattr(registry, "issues", {})):
         if issue_domain != DOMAIN:
             continue
-        if issue_id.startswith(BROKEN_CARD_PREFIX):
-            if issue_id[len(BROKEN_CARD_PREFIX):] not in broken_cards:
-                ir.async_delete_issue(hass, DOMAIN, issue_id)
-        elif issue_id.startswith(IMMINENT_CARD_PREFIX):
-            if issue_id[len(IMMINENT_CARD_PREFIX):] not in imminent_cards:
-                ir.async_delete_issue(hass, DOMAIN, issue_id)
-        elif issue_id.startswith(BROKEN_ISSUE_PREFIX):
-            if issue_id[len(BROKEN_ISSUE_PREFIX):] not in broken:
-                ir.async_delete_issue(hass, DOMAIN, issue_id)
-        elif issue_id.startswith(IMMINENT_ISSUE_PREFIX):
-            if issue_id[len(IMMINENT_ISSUE_PREFIX):] not in imminent:
-                ir.async_delete_issue(hass, DOMAIN, issue_id)
+        for prefix, kind, current, promoted in (
+            (BROKEN_CARD_PREFIX, "cards", broken_cards, ()),
+            (IMMINENT_CARD_PREFIX, "cards", imminent_cards, broken_cards),
+            (BROKEN_ISSUE_PREFIX, "integrations", broken, ()),
+            (IMMINENT_ISSUE_PREFIX, "integrations", imminent, broken),
+        ):
+            if issue_id.startswith(prefix):
+                name = issue_id[len(prefix):]
+                if name not in current:
+                    if name not in promoted and _unverified(report, kind, name):
+                        _retain_issue(hass, issue_id, registry.async_get_issue(DOMAIN, issue_id))
+                    else:
+                        ir.async_delete_issue(hass, DOMAIN, issue_id)
+                break
 
 
 @callback
 def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
     """Create, update or clear the Breakage Radar repairs issues."""
+    if report.get("upgrade_preview", {}).get("status") == "scanning":
+        return
     _async_sync_alert_issues(hass, report)
 
     summarised = report.get("summarised_domains") or []
     summarised_cards = report.get("summarised_cards") or []
     everything = set(summarised) | set(summarised_cards)
+    members = {
+        f"{kind}:{name}": 1
+        for kind, names in (("integrations", summarised), ("cards", summarised_cards))
+        for name in names
+    }
+    if report.get("repair_verification") and (registry := ir.async_get(hass)):
+        previous = registry.async_get_issue(DOMAIN, ISSUE_ID)
+        if previous and previous.data:
+            for member in previous.data.keys() - members.keys():
+                kind, _, name = member.partition(":")
+                own_alerts = ("broken_now", "imminent") if kind == "integrations" else (
+                    "broken_now_cards", "imminent_cards"
+                )
+                if _unverified(report, kind, name) and not any(
+                    name in report.get(bucket, {}) for bucket in own_alerts
+                ):
+                    _retain_issue(hass, ISSUE_ID, previous)
+                    return
     if not everything:
         ir.async_delete_issue(hass, DOMAIN, ISSUE_ID)
         return
@@ -311,6 +384,9 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
     else:
         noun = plural(len(summarised), "integration")
 
+    resolutions = _summary_resolutions(report, set(summarised), set(summarised_cards))
+    if any(_unverified(report, *member.split(":", 1)) for member in members):
+        resolutions = _with_scan_note(resolutions)
     ir.async_create_issue(
         hass,
         DOMAIN,
@@ -318,6 +394,7 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
         is_fixable=False,
         is_persistent=False,
         severity=ir.IssueSeverity.WARNING,
+        data=members,
         translation_key="integrations_affected",
         translation_placeholders={
             "count": str(len(everything)),
@@ -326,7 +403,7 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
             "earliest": first["release"] if first else "a future release",
             "earliest_due": first["due"] if first else "",
             "schedule": format_schedule(schedule, only=everything),
-            "resolution_summary": _summary_resolutions(report, set(summarised), set(summarised_cards)),
+            "resolution_summary": resolutions,
             "window": str(report.get("alert_window_days") or 0),
             "board_url": LEARN_MORE_URL,
         },

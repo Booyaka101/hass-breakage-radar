@@ -1,0 +1,135 @@
+"""Local, target-specific interpretation of the scan, without Home Assistant I/O."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from datetime import datetime, timedelta
+from typing import Any
+
+_MONTH = r"20[0-9]{2}\.(?:[1-9]|1[0-2])"
+_RELEASE = re.compile(rf"(?P<month>{_MONTH})(?:\.[0-9]+)?(?P<pre>(?:\.?dev|a|b|rc)[0-9]+)?")
+_INDEX_MAX_AGE = timedelta(days=3)
+_COVERAGE_GAPS = (
+    "unparsed_files", "skipped_files", "skipped_minified", "unreadable_directories",
+)
+PREVIEW_STATES = (
+    "scanning", "action_needed", "action_needed_incomplete", "incomplete", "no_known_blockers",
+    "index_stale", "index_unavailable",
+)
+
+
+def valid_target(value: str) -> bool:
+    """Accept a stable Home Assistant series, not an individual patch or beta."""
+    return re.fullmatch(_MONTH, value) is not None
+
+
+def next_stable(running: str) -> str:
+    """Preview this month's stable release on beta, otherwise the next month."""
+    match = _RELEASE.fullmatch(running)
+    if not match:
+        return ""
+    month = match["month"]
+    if match["pre"]:
+        return month
+    year, number = _key(month)
+    return f"{year + (number == 12)}.{number % 12 + 1}"
+
+
+def _key(month: str) -> tuple[int, int]:
+    year, number = month.split(".")
+    return int(year), int(number)
+
+
+def target_findings(
+    deadlines: Iterable[tuple[str, str, str]], target: str
+) -> dict[str, Any]:
+    """Group by installed component before the report's findings are truncated."""
+    blockers: dict[tuple[str, str], tuple[int, int]] = {}
+    unknown = set()
+    later = set()
+    if valid_target(target):
+        limit = _key(target)
+        for kind, domain, release in deadlines:
+            component = kind, domain
+            deadline = _RELEASE.fullmatch(release)
+            if deadline is None:
+                unknown.add(component)
+            elif (month := _key(deadline["month"])) <= limit:
+                blockers[component] = min(month, blockers.get(component, month))
+            else:
+                later.add(component)
+    names = [
+        f"{name[:45]} ({year}.{month})" if kind == "integration" else f"{name[:45]} card ({year}.{month})"
+        for (kind, name), (year, month) in sorted(blockers.items(), key=lambda item: (item[1], item[0]))[:8]
+    ]
+    return {
+        "target_release": target,
+        "blocker_count": len(blockers),
+        "blockers": names,
+        "other_blockers": len(blockers) - len(names),
+        "unknown_deadlines": len(unknown),
+        "later_deadlines": len(later),
+    }
+
+
+def _current_index(generated: str, now: datetime) -> bool:
+    try:
+        stamp = datetime.fromisoformat(generated)
+        return stamp.tzinfo is not None and timedelta(0) <= now - stamp <= _INDEX_MAX_AGE
+    except (ValueError, TypeError):
+        return False
+
+
+def unchecked_components(part: dict, index_generated: str) -> set[str]:
+    """The names for which absence of a finding is not evidence of a fix."""
+    items = part["components"]
+    if (
+        not part["rules_matchable"]
+        or not part["completed_utc"]
+        or part["index_generated_utc"] != index_generated
+    ):
+        return set(items)
+    return {
+        name for name, item in items.items()
+        if item["status"] not in {"clean", "affected"}
+        or any(item[field] for field in _COVERAGE_GAPS)
+    }
+
+
+def build_preview(
+    target_report: dict,
+    coverage: dict,
+    *,
+    index_generated: str,
+    now: datetime,
+    pending: bool,
+    last_scan: datetime | None,
+    scan_failed: bool,
+) -> dict[str, Any]:
+    """A known blocker stays visible even when other coverage is incomplete."""
+    index_stale = not _current_index(index_generated, now)
+    incomplete = (
+        not target_report["target_release"] or index_stale
+        or last_scan is None or now - last_scan > timedelta(days=1)
+        or scan_failed or bool(target_report["unknown_deadlines"])
+        or any(unchecked_components(part, index_generated) for part in coverage.values())
+    )
+    if pending:
+        status = "scanning"
+    elif target_report["blocker_count"]:
+        status = "action_needed_incomplete" if incomplete else "action_needed"
+    elif index_stale:
+        status = "index_stale"
+    elif incomplete:
+        status = "incomplete"
+    else:
+        status = "no_known_blockers"
+
+    return {
+        **target_report,
+        "status": status,
+        "coverage_incomplete": incomplete,
+        "index_stale": index_stale,
+        "last_scan": last_scan.isoformat() if last_scan else None,
+    }

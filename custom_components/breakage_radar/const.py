@@ -39,6 +39,7 @@ ALERT_WINDOW_CHOICES: Final = (30, 60, 90, 180, 365)
 #: Domains the user does not want reported at all. Empty by default; nothing is
 #: ever excluded on their behalf.
 CONF_IGNORED_DOMAINS: Final = "ignored_domains"
+CONF_PREVIEW_TARGET: Final = "preview_target"
 
 #: However wide the window, only the nearest few deadlines get their own
 #: notification. The rest stay in the summary, which lists every date anyway.

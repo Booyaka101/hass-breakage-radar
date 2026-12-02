@@ -18,13 +18,18 @@
         "description": "An integration breaking inside the alert window gets its own notification. Everything further out is listed together in one summary, so a deadline a year away doesn't sit in your notifications for months.",
         "data": {
           "alert_window_days": "Alert me this far ahead",
-          "ignored_domains": "Integrations to leave out"
+          "ignored_domains": "Integrations and cards to leave out",
+          "preview_target": "Home Assistant release to preview"
         },
         "data_description": {
           "alert_window_days": "Home Assistant releases once a month, on the first Wednesday, so each 30 days is roughly one release of warning.",
-          "ignored_domains": "Nothing is reported for these: no notification, no finding, and they stay out of the counts. The list offers the integrations currently reported on this system. Empty unless you add something."
+          "ignored_domains": "These won't appear in the preview, counts, or Repairs.",
+          "preview_target": "Leave blank to check the next stable release, or enter a year and month such as 2027.5. This doesn't change which Repairs alerts you receive."
         }
       }
+    },
+    "error": {
+      "invalid_preview_target": "Enter a release like 2027.5, without a patch or beta suffix, or leave it blank."
     }
   },
   "selector": {
@@ -40,8 +45,38 @@
   },
   "entity": {
     "sensor": {
+      "target_release": {"name": "Home Assistant target"},
+      "what_needs_attention": {"name": "Blockers"},
+      "last_checked": {"name": "Last checked"},
       "affected": {
         "name": "Affected integrations"
+      },
+      "upgrade_preview": {
+        "name": "Upgrade preview",
+        "state": {
+          "scanning": "Checking installed code",
+          "action_needed": "Blockers found",
+          "action_needed_incomplete": "Blockers found; scan incomplete",
+          "incomplete": "Scan incomplete",
+          "index_stale": "Index is out of date",
+          "index_unavailable": "Could not download index",
+          "no_known_blockers": "No known blockers"
+        },
+        "state_attributes": {
+          "target_release": {"name": "Home Assistant release"},
+          "blocker_count": {"name": "Integrations and cards with blockers"},
+          "blockers": {"name": "What needs attention"},
+          "other_blockers": {"name": "Additional integrations and cards with blockers"},
+          "unknown_deadlines": {"name": "Integrations and cards with unknown deadlines"},
+          "later_deadlines": {"name": "Integrations and cards with later deadlines"},
+          "coverage_incomplete": {"name": "Some checks could not be completed"},
+          "last_scan": {"name": "Last scan attempt (UTC)"}
+        }
+      }
+    },
+    "button": {
+      "scan_now": {
+        "name": "Scan now"
       }
     }
   },
@@ -51,12 +86,12 @@
       "description": "{count} installed custom {noun} {verb} Home Assistant APIs that are scheduled for removal. The first deadline in this summary is {earliest_due}.\n\n**What breaks, and when**\n\n{schedule}{resolution_summary}\n\nCheck the affected repositories for updates. To change when findings get their own notification (currently {window} days before the deadline), open this integration's options.\n\nFor scan results and source locations, use **Download diagnostics** on the integration's page.\n\n[Look up any integration on the public board]({board_url})"
     },
     "integration_imminent": {
-      "title": "{domain} breaks in about {days} {day_word}",
-      "description": "Home Assistant {release} removes an API that `{domain}` still uses, and that release is due {due}.\n\n{where}\n\nIf no fix arrives before then, you can stay on your current Home Assistant version or replace the integration. This notification clears itself once `{domain}` no longer uses the removed API."
+      "title": "{domain}: API removal in Home Assistant {release}",
+      "description": "**Installed version:** {installed_version}\n\n**Home Assistant deadline:** {release} ({due})\n\nRadar flagged an API that this release removes.\n\n**What to do next**\n\n{where}\n\nIf no fix is available, stay on your current Home Assistant release or replace the integration."
     },
     "integration_broken": {
       "title": "{domain} uses an API that Home Assistant {release} removed",
-      "description": "This system runs Home Assistant {release} or later, and `{domain}` still uses an API that release removed, so it is most likely failing right now.\n\n{where}\n\nThis notification clears itself once `{domain}` no longer uses the removed API. The exact file and line are on `sensor.breakage_radar_affected`."
+      "description": "**Installed version:** {installed_version}\n\n**API removed in Home Assistant:** {release}\n\nRadar flagged a removed API. Some features may not work.\n\n**What to do next**\n\n{where}\n\nFor the source file and line, see `sensor.breakage_radar_affected`."
     },
     "card_imminent": {
       "title": "{domain} card breaks in about {days} {day_word}",

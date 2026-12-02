@@ -18,6 +18,7 @@ from .const import (
     MAX_DETAILS,
     SUPPORTED_SCHEMA,
 )
+from .preview import target_findings
 from .rules_engine import (
     MATCHER_TYPES,
     clip,
@@ -156,6 +157,7 @@ def build_report(
     ignored_domains: Iterable[str] = (),
     cards: Iterable[str] = (),
     local_card_scan: dict[str, Any] | None = None,
+    preview_target: str = "",
 ) -> dict[str, Any]:
     """Match installed custom integrations against the published index.
 
@@ -224,6 +226,7 @@ def build_report(
 
     by_release: dict[str, list[str]] = {}
     details: list[dict[str, Any]] = []
+    preview_deadlines: set[tuple[str, str, str]] = set()
     affected: list[str] = []
     clean: list[str] = []
     unknown: list[str] = []
@@ -303,6 +306,8 @@ def build_report(
             when = _when(release)
             days = _days_until(release)
             rule = rules.get(finding.get("rule_id"), {})
+            if preview_target:
+                preview_deadlines.add((kind, domain, str(rule.get("breaks_in", release))))
             symbol = rule_search_term(rule)
             upstream = (entry or {}).get("upstream") or {}
             upstream_report = (
@@ -479,6 +484,7 @@ def build_report(
         "details": details[:MAX_DETAILS],
         "details_truncated": truncated,
         "total_findings": len(details),
+        "target_findings": target_findings(preview_deadlines, preview_target),
         "installed_count": len(installed),
         "clean_domains": clean,
         "not_in_index": unknown,

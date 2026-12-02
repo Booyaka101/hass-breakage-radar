@@ -277,10 +277,14 @@ def scan_installed(
     totals = {"files_scanned": 0, "unparsed_files": 0, "skipped_files": 0}
     cached_domains = 0
 
+    discovery_incomplete = False
     try:
         entries = sorted(os.scandir(custom_components_dir), key=lambda e: e.name)
+    except FileNotFoundError:
+        entries = []
     except OSError:
         entries = []
+        discovery_incomplete = True
 
     for entry in entries:
         try:
@@ -291,6 +295,7 @@ def scan_installed(
             ):
                 continue
         except OSError:
+            discovery_incomplete = True
             continue
 
         domain = _manifest_domain(entry.path, entry.name)
@@ -318,6 +323,7 @@ def scan_installed(
 
     return {
         "domains": domains,
+        "discovery_incomplete": discovery_incomplete,
         "files_scanned": totals["files_scanned"],
         "unparsed_files": totals["unparsed_files"],
         "skipped_files": totals["skipped_files"],
@@ -446,16 +452,21 @@ def scan_cards(
     }
     cached_cards = 0
 
+    discovery_incomplete = False
     try:
         entries = sorted(os.scandir(community_dir), key=lambda e: e.name)
+    except FileNotFoundError:
+        entries = []
     except OSError:
         entries = []
+        discovery_incomplete = True
 
     for entry in entries:
         try:
             if not entry.is_dir() or entry.name.startswith("."):
                 continue
         except OSError:
+            discovery_incomplete = True
             continue
 
         files, unreadable_dirs = _walk(entry.path, _is_card_source)
@@ -483,6 +494,7 @@ def scan_cards(
 
     return {
         "cards": cards,
+        "discovery_incomplete": discovery_incomplete,
         **totals,
         "cached_cards": cached_cards,
         "rules_matchable": len(rules),

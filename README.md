@@ -221,6 +221,21 @@ and settings are unchanged.
 
 ### What you get
 
+To check an upgrade, open **Settings → Devices & services → Breakage Radar → 1 service**.
+The service page shows **Home Assistant target**, **Upgrade preview**, **Blockers**,
+and **Last checked**. The target defaults to the next stable release. To check a
+different release, open the integration's options and enter a release series
+such as `2027.5`. Clear that field to return to the automatic target. This
+doesn't change the Repairs alert window. Later deadlines still appear in
+**Repairs** and don't count as blockers for the selected target.
+
+After updating a custom integration or card, press **Scan now** on the same
+service page. **No known blockers** means Radar found none for that target in
+the code and rules it checked. It does not guarantee that an upgrade will work.
+The preview distinguishes an outdated index, a failed download, and an
+incomplete scan. A partial recheck does not clear an open warning for a
+component it could not verify in that session.
+
 `sensor.breakage_radar_affected` — the number of installed custom integrations with at
 least one finding. The full report, including every message and link, is one click away
 under **Download diagnostics** on the integration's page.

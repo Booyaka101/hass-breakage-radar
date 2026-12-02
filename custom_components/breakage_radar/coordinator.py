@@ -23,6 +23,7 @@ from .const import (
     UPDATE_INTERVAL,
 )
 from .discovery import discover_cards, discover_installed
+from .preview import build_preview, next_stable, unchecked_components
 from .report import build_report, validate_index
 from .scanner import scan_cards, scan_installed
 
@@ -43,6 +44,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         index_url: str = INDEX_URL,
         alert_window_days: int = ALERT_WINDOW_DAYS,
         ignored_domains: Iterable[str] = (),
+        preview_target: str = "",
     ) -> None:
         super().__init__(
             hass,
@@ -53,6 +55,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.index_url = index_url
         self.alert_window_days = alert_window_days
         self.ignored_domains = tuple(ignored_domains)
+        self.preview_target = preview_target
         self.last_error: str | None = None
         self.scan_errors: dict[str, str | None] = {"integrations": None, "cards": None}
         self._index: dict[str, Any] | None = None
@@ -66,6 +69,11 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._installed: dict[str, str] = {}
         self._cards: list[str] = []
         self._scan_lock = asyncio.Lock()
+        self._scan_generation = 0
+        self._completed_generation = -1
+        self._last_scan: datetime | None = None
+        self._scan_failed = False
+        self._incomplete_discovery: set[str] = set()
 
     async def _fetch_index(self) -> dict[str, Any]:
         session = async_get_clientsession(self.hass)
@@ -121,17 +129,19 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise
 
         self.last_error = None
-        self._index = index
-
         # Discovery is one scandir plus a manifest.json per component, cheap
         # enough to do inline. The scan is not, so it goes to the background
         # and this update returns with whatever the last scan produced.
-        self._installed = await self.hass.async_add_executor_job(
+        installed = await self.hass.async_add_executor_job(
             discover_installed, self.hass.config.path("custom_components")
         )
-        self._cards = await self.hass.async_add_executor_job(
+        cards = await self.hass.async_add_executor_job(
             discover_cards, self.hass.config.path("www/community")
         )
+        self._index = index
+        self._installed = installed
+        self._cards = cards
+        self._scan_generation += 1
         self._schedule_local_scan()
         return self._compose(index, self._installed, self._local_scan)
 
@@ -144,17 +154,39 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         current_version = getattr(ha_const, "__version__", "") or index.get(
             "core_version", ""
         )
+        now = datetime.now(UTC)
         report = build_report(
             index,
             installed,
             local_scan,
             current_version=current_version,
-            today=datetime.now(UTC).date(),
+            today=now.date(),
             alert_window_days=self.alert_window_days,
             ignored_domains=self.ignored_domains,
             cards=self._cards,
             local_card_scan=self._card_scan,
+            preview_target=self.preview_target or next_stable(current_version),
         )
+        report["upgrade_preview"] = build_preview(
+            report.pop("target_findings"),
+            report["scan_coverage"],
+            index_generated=report["index_generated_utc"],
+            now=now,
+            pending=self._completed_generation != self._scan_generation,
+            last_scan=self._last_scan,
+            scan_failed=self._scan_failed,
+        )
+        report["repair_verification"] = {
+            kind: {
+                "unchecked": sorted(
+                    part["components"]
+                    if kind in self._incomplete_discovery or report["upgrade_preview"]["index_stale"]
+                    else unchecked_components(part, report["index_generated_utc"])
+                ),
+                "discovery_incomplete": kind in self._incomplete_discovery,
+            }
+            for kind, part in report["scan_coverage"].items()
+        }
         _LOGGER.debug(
             "Breakage Radar: %d of %d custom integrations affected "
             "(%d broken now, %d imminent, %d summarised; "
@@ -188,12 +220,14 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         async with self._scan_lock:
             index = self._index
-            if index is None:
+            generation = self._scan_generation
+            if index is None or self._completed_generation == generation:
                 return
             current_version = getattr(ha_const, "__version__", "") or index.get(
                 "core_version", ""
             )
             discovered_versions = dict(self._installed)
+            discovered_cards = set(self._cards)
             scan = await self.hass.async_add_executor_job(
                 self._scan_local,
                 self.hass.config.path("custom_components"),
@@ -213,8 +247,6 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "completed_utc": datetime.now(UTC).isoformat(),
                     "index_generated_utc": index.get("generated_utc"),
                 }
-            if scan is None and card_scan is None:
-                return  # failures already logged; keep the previous results
             if scan is not None:
                 self._local_scan = {
                     **scan,
@@ -222,6 +254,21 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "index_generated_utc": index.get("generated_utc"),
                     "discovered_versions": discovered_versions,
                 }
+            self._scan_failed = (
+                scan is None or card_scan is None
+                or scan.get("discovery_incomplete", False)
+                or card_scan.get("discovery_incomplete", False)
+                or scan.get("domains", {}).keys() != discovered_versions.keys()
+                or card_scan.get("cards", {}).keys() != discovered_cards
+            )
+            self._incomplete_discovery = {
+                kind
+                for kind, result in (("integrations", scan), ("cards", card_scan))
+                if result is None or result.get("discovery_incomplete")
+            }
+            if self._index is index and self._scan_generation == generation:
+                self._completed_generation = generation
+                self._last_scan = datetime.now(UTC)
             # Publishing scan results marks the coordinator healthy in HA.
             # Retain the scan, but only a successful fetch may clear this failure.
             if self.last_error is not None:
