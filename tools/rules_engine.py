@@ -85,7 +85,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 15
+ENGINE_VERSION = 16
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -335,7 +335,7 @@ def resolve_imported_name(node: ast.expr, bindings: dict[str, str]) -> str | Non
     return f"{bindings[head]}{dot}{tail}" if head in bindings else None
 
 
-def build_import_map(tree: ast.Module) -> dict[str, str]:
+def build_import_map(tree: ast.Module, *, top_level: bool = False) -> dict[str, str]:
     """Map every locally bound name to the dotted path it refers to.
 
     ``from homeassistant.helpers.entity import async_generate_entity_id``
@@ -346,8 +346,25 @@ def build_import_map(tree: ast.Module) -> dict[str, str]:
     This is what lets a rule distinguish ``entity_registry.async_generate_entity_id``
     (deprecated in 2027.2) from ``entity.async_generate_entity_id`` (not
     deprecated) -- two different functions that share a name.
+
+    ``top_level`` limits the map to module imports and discards bindings that
+    later statements can replace. Use it when proving a module's exports.
     """
-    return _import_bindings(ast.walk(tree))
+    if not top_level:
+        return _import_bindings(ast.walk(tree))
+    bindings: dict[str, str] = {}
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            bindings.update(_import_bindings([stmt]))
+        else:
+            names = (
+                _namespace_changes(stmt)
+                if isinstance(stmt, (*_CONDITIONAL_SCOPE, ast.Delete, ast.AugAssign))
+                else _class_namespace_names(stmt)
+            )
+            for name in names:
+                bindings.pop(name, None)
+    return bindings
 
 
 def _import_bindings(nodes: Iterable[ast.AST]) -> dict[str, str]:
@@ -723,7 +740,9 @@ class _EntityMemberScan:
                 elif isinstance(node, _CONDITIONAL_SCOPE):
                     for name in _namespace_changes(node):
                         bindings.pop(name, None)
-        self.modules[module] = bindings
+        # A module and package can map to the same dotted name. Do not select
+        # one based on traversal order.
+        self.modules[module] = {} if module in self.modules else bindings
 
     def findings(self) -> list[Finding]:
         def resolve(ref: _EntityClass | str) -> _EntityClass | str:
@@ -769,12 +788,42 @@ class _EntityMemberScan:
             cache[cls] = tuple(order)
             return cache[cls]
 
+        def proven_providers(
+            order: tuple[_EntityClass | str, ...], cls: _EntityClass
+        ) -> set[_EntityClass]:
+            opaque = {item for item in order if isinstance(item, str)} - self.aliases.keys()
+            if not opaque:
+                return {item for item in order if isinstance(item, _EntityClass)}
+
+            # An unknown base may inherit the same mixin and move it back in
+            # the real C3 order. Only explicit ordering constraints survive
+            # adding those unknown edges.
+            before: dict[_EntityClass | str, set[_EntityClass | str]] = {}
+            for item in order:
+                if isinstance(item, _EntityClass):
+                    chain = (item, *(resolve(base) for base in item.bases))
+                    for left, right in zip(chain, chain[1:], strict=False):
+                        before.setdefault(right, set()).add(left)
+
+            sure = set(order)
+            for base in opaque:
+                precedes: set[_EntityClass | str] = set()
+                pending = list(before.get(base, ()))
+                while pending:
+                    node = pending.pop()
+                    if node not in precedes:
+                        precedes.add(node)
+                        pending.extend(before.get(node, ()))
+                sure.intersection_update(precedes)
+            return {cls} | {item for item in sure if isinstance(item, _EntityClass)}
+
         results: dict[tuple[str, str, int], Finding] = {}
         for cls in self.classes:
             try:
                 order = lineage(cls)
             except RecursionError:  # Unusually deep or malformed inheritance.
                 continue
+            providers = None
             for rule in self.rules:
                 match = rule.match
                 base = match["bases"][0]
@@ -792,7 +841,9 @@ class _EntityMemberScan:
                         ):
                             break
                         if name in provider.members:
-                            if _file_allowed(match, provider.path):
+                            if providers is None:
+                                providers = proven_providers(order, cls)
+                            if provider in providers and _file_allowed(match, provider.path):
                                 line = provider.members[name]
                                 results[rule.id, provider.path, line] = Finding(
                                     rule_id=rule.id, breaks_in=normalise_version(rule.breaks_in),

@@ -924,22 +924,19 @@ def extract_deprecated_entity_members(
     tree = _parse_if_interesting(path, source, b"migrate_deprecated_entity_members", unparsed)
     if tree is None:
         return
-    imports = build_import_map(tree)
+    imports = build_import_map(tree, top_level=True)
     module = module_of(path)
     for cls in tree.body:
-        if not isinstance(cls, ast.ClassDef) or not _is_entity_class(cls.name, base_names(cls)):
+        if not isinstance(cls, ast.ClassDef):
             continue
-        if not any(
-            isinstance(call, ast.Call)
-            and resolve_imported_name(call.func, imports)
-            == f"{_DEPRECATION_HELPER}.migrate_deprecated_entity_members"
-            and len(call.args) == 2
-            and isinstance(call.args[1], ast.Name)
-            and call.args[1].id == cls.name
-            for method in cls.body
-            if isinstance(method, ast.FunctionDef) and method.name == "__init_subclass__"
-            for call in ast.walk(method)
-        ):
+        hook = next(
+            (
+                stmt for stmt in reversed(cls.body)
+                if isinstance(stmt, ast.FunctionDef) and stmt.name == "__init_subclass__"
+            ),
+            None,
+        )
+        if hook is None or not _registers_entity_members(cls.name, hook, imports):
             continue
         for stmt in cls.body:
             if isinstance(stmt, ast.AnnAssign):
@@ -974,17 +971,54 @@ def extract_deprecated_entity_members(
             }
 
 
-def _entity_member_rule(record: dict[str, Any], release: str) -> dict[str, Any]:
+def _registers_entity_members(
+    base: str, hook: ast.FunctionDef, imports: dict[str, str]
+) -> bool:
+    params = hook.args.posonlyargs + hook.args.args
+    if not params:
+        return False
+    for stmt in hook.body:
+        if isinstance(stmt, (ast.Return, ast.Raise)):
+            break
+        if not isinstance(stmt, ast.Expr) or not isinstance(call := stmt.value, ast.Call):
+            continue
+        if resolve_imported_name(call.func, imports) != f"{_DEPRECATION_HELPER}.migrate_deprecated_entity_members":
+            continue
+        kwargs = {kw.arg: kw.value for kw in call.keywords}
+        child = call.args[0] if call.args else kwargs.get("cls")
+        owner = call.args[1] if len(call.args) > 1 else kwargs.get("base")
+        if isinstance(child, ast.Name) and child.id == params[0].arg:
+            if isinstance(owner, ast.Name) and owner.id == base:
+                return True
+    return False
+
+
+def _entity_package_exports(
+    path: str, source: bytes, unparsed: list[str] | None = None
+) -> Iterator[tuple[str, str]]:
+    """Find exact direct re-exports from modules within a core platform."""
+    if not path.startswith("homeassistant/components/") or path.count("/") != 3:
+        return
+    if not path.endswith("/__init__.py"):
+        return
+    tree = _parse_if_interesting(path, source, b"from ", unparsed)
+    if tree is None:
+        return
+    module = module_of(path)
+    for name, target in build_import_map(tree, top_level=True).items():
+        if target.startswith(".") and not target.startswith(".."):
+            target = f"{module}{target}"
+        if target.startswith(f"{module}.") and target.count(".") > module.count(".") + 1:
+            yield target, f"{module}.{name}"
+
+
+def _entity_member_rule(
+    record: dict[str, Any], release: str, exports: dict[str, list[str]],
+) -> dict[str, Any]:
     module, base = record["module"], record["base"]
     name, replacement = record["symbol"], record["replacement"]
-    bases = [f"{module}.{base}"]
-    if (
-        module.startswith("homeassistant.components.")
-        and module.count(".") == 3
-        and module.endswith(".entity")
-    ):
-        # Entity platforms expose their base from the integration package as well.
-        bases.append(f"{module.rsplit('.', 1)[0]}.{base}")
+    canonical = f"{module}.{base}"
+    bases = [canonical, *sorted(set(exports.get(canonical, ())))]
     native_names = [replacement]
     if record["callee"].endswith(".DeprecatedEntityProperty"):
         native_names.append(f"_attr_{replacement}")
@@ -1093,6 +1127,8 @@ def build_rules(
     records: list[dict[str, Any]],
     pending_floor: str,
     discarded: list[dict[str, Any]] | None = None,
+    *,
+    entity_exports: dict[str, list[str]] | None = None,
 ) -> list[dict[str, Any]]:
     """Collapse raw call sites into deduplicated, published rules.
 
@@ -1116,7 +1152,10 @@ def build_rules(
 
         release = normalise_version(version)
         imported = _import_rule(record, release) if callee in DEPRECATED_CONSTANT_CALLS else None
-        member = _entity_member_rule(record, release) if callee in _ENTITY_MEMBER_CALLS else None
+        member = (
+            _entity_member_rule(record, release, entity_exports or {})
+            if callee in _ENTITY_MEMBER_CALLS else None
+        )
         declared = imported or member
 
         if declared:
@@ -1334,6 +1373,7 @@ def main(argv: list[str] | None = None) -> int:
     files = 0
     imports = 0
     members = 0
+    entity_exports: dict[str, list[str]] = {}
     for path, source in iter_core_python(tarball):
         files += 1
         records.extend(extract_from_source(path, source, unparsed))
@@ -1343,6 +1383,8 @@ def main(argv: list[str] | None = None) -> int:
         found = list(extract_deprecated_entity_members(path, source, unparsed))
         members += len(found)
         records.extend(found)
+        for canonical, exported in _entity_package_exports(path, source, unparsed):
+            entity_exports.setdefault(canonical, []).append(exported)
     LOGGER.info(
         "scanned %d core files, %d deprecation call sites, %d deprecated import(s), "
         "%d deprecated entity member(s)",
@@ -1361,7 +1403,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     discarded: list[dict[str, Any]] = []
-    rules = build_rules(records, latest.floor, discarded)
+    rules = build_rules(records, latest.floor, discarded, entity_exports=entity_exports)
     discarded.sort(
         key=lambda d: (parse_version(d["breaks_in"]), d["symbol"], d["source"])
     )

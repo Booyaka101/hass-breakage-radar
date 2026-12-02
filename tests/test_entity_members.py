@@ -1,13 +1,19 @@
 """Home Assistant warns on deprecated members supplied by an entity subclass."""
 
+from collections import defaultdict
 from textwrap import dedent
 
 import pytest
 
-from tools.extract_rules import build_rules, extract_deprecated_entity_members
+from tools.extract_rules import (
+    _entity_package_exports,
+    build_rules,
+    extract_deprecated_entity_members,
+)
 from tools.rules_engine import load_rules, match_source, matchable_rules, scan_sources
 
 CORE_PATH = "homeassistant/components/climate/entity.py"
+PACKAGE_PATH = "homeassistant/components/climate/__init__.py"
 CORE = b"""
 from homeassistant.helpers import deprecation as dep
 from homeassistant.helpers.deprecation import DeprecatedEntityProperty as OldProperty
@@ -34,7 +40,10 @@ class OtherEntity(Entity):
 @pytest.fixture
 def member_rules():
     records = list(extract_deprecated_entity_members(CORE_PATH, CORE))
-    rules = build_rules(records, "2026.11")
+    exports = defaultdict(list)
+    for target, exported in _entity_package_exports(PACKAGE_PATH, b"from .entity import ClimateEntity"):
+        exports[target].append(exported)
+    rules = build_rules(records, "2026.11", entity_exports=exports)
     return matchable_rules(load_rules(rules), current_version="2026.11")
 
 
@@ -52,6 +61,56 @@ def test_entity_member_rules_preserve_the_descriptor_contract(member_rules):
     assert attr.replacement == "_attr_native_current_temperature"
     assert prop.match["native_names"] == ["native_current_temperature", "_attr_native_current_temperature"]
     assert attr.match["native_names"] == ["_attr_native_current_temperature"]
+
+
+def test_entity_base_exports_must_be_observed_not_invented():
+    exports = list(_entity_package_exports(PACKAGE_PATH, b"""
+from .entity import ClimateEntity, ClimateEntity as PublicClimate
+from .entity import ClimateEntity as Conditional
+from .other import ClimateEntity
+if feature:
+    from .other import ClimateEntity as Conditional
+def unrelated():
+    from .other import PublicClimate
+"""))
+    assert ("homeassistant.components.climate.entity.ClimateEntity",
+            "homeassistant.components.climate.PublicClimate") in exports
+    assert ("homeassistant.components.climate.entity.ClimateEntity",
+            "homeassistant.components.climate.ClimateEntity") not in exports
+    assert not any(public.endswith(".Conditional") for _, public in exports)
+    records = list(extract_deprecated_entity_members(CORE_PATH, CORE))
+    for rule in build_rules(records, "2026.11"):
+        assert rule["match"]["bases"] == ["homeassistant.components.climate.entity.ClimateEntity"]
+
+
+def test_entity_member_extraction_needs_the_real_subclass_hook():
+    source = b"""
+from homeassistant.helpers.deprecation import DeprecatedEntityProperty, migrate_deprecated_entity_members
+
+class NotNamedEntity(PlatformBase):
+    def __init_subclass__(child):
+        migrate_deprecated_entity_members(base=NotNamedEntity, cls=child)
+    deprecated = DeprecatedEntityProperty("native", "2027.11")
+
+class Wrapper(Entity):
+    def __init_subclass__(cls):
+        def not_called():
+            migrate_deprecated_entity_members(cls, Wrapper)
+    deprecated = DeprecatedEntityProperty("native", "2027.11")
+
+class WrongChild(Entity):
+    def __init_subclass__(cls):
+        migrate_deprecated_entity_members(some_other_class, WrongChild)
+    deprecated = DeprecatedEntityProperty("native", "2027.11")
+
+class ReturnsEarly(Entity):
+    def __init_subclass__(cls):
+        return
+        migrate_deprecated_entity_members(cls, ReturnsEarly)
+    deprecated = DeprecatedEntityProperty("native", "2027.11")
+"""
+    records = list(extract_deprecated_entity_members(CORE_PATH, source))
+    assert [(r["base"], r["symbol"]) for r in records] == [("NotNamedEntity", "deprecated")]
 
 
 @pytest.mark.parametrize(
@@ -243,6 +302,38 @@ def test_project_scan_does_not_treat_conditional_or_cyclic_bindings_as_proof(mem
         """),
     )
     assert scan_sources(files, (), member_rules) == []
+
+
+def test_opaque_base_can_move_an_inherited_provider_but_not_a_direct_base(member_rules):
+    files = project(
+        ("example/mixins.py", """
+            class Legacy:
+                current_temperature = 19
+            class Wrapper(Legacy): pass
+        """),
+        ("example/climate.py", """
+            from .mixins import Wrapper
+            from external import Opaque
+            from homeassistant.components.climate import ClimateEntity
+            class Ambiguous(Wrapper, Opaque, ClimateEntity): pass
+        """),
+    )
+    assert scan_sources(files, (), member_rules) == []
+    files[-1] = (files[-1][0], files[-1][1].replace("Wrapper", "Legacy"))
+    hits = scan_sources(files, (), member_rules)
+    assert [(h.file, h.symbol) for h in hits] == [
+        ("custom_components/example/mixins.py", "current_temperature")
+    ]
+
+
+def test_project_scan_does_not_guess_between_module_and_package(member_rules):
+    files = project(
+        ("example/bases.py", "from homeassistant.components.climate import ClimateEntity as Base"),
+        ("example/bases/__init__.py", "class Base: pass"),
+        ("example/climate.py", "from .bases import Base\nclass Local(Base): current_temperature = 19"),
+    )
+    assert scan_sources(files, (), member_rules) == []
+    assert scan_sources(reversed(files), (), member_rules) == []
 
 
 def test_crawler_does_not_pull_in_mixin_from_a_separate_component(member_rules):
