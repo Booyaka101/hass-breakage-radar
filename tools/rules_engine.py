@@ -82,7 +82,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 11
+ENGINE_VERSION = 13
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -1588,6 +1588,244 @@ _DISPATCH = {
 }
 
 
+_FALLBACK_SCOPES = (
+    ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda,
+    ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp,
+)
+
+
+def _binding_name(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+        return node.id
+    if isinstance(node, ast.arg):
+        return node.arg
+    if isinstance(node, ast.alias):
+        return node.asname or node.name.split(".")[0]
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef,
+                         ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+        return node.name
+    if isinstance(node, ast.MatchMapping):
+        return node.rest
+    return None
+
+
+def _modern_calls(branch: ast.AST | list[ast.stmt]) -> Iterator[ast.Call]:
+    """Find direct replacement calls, not mentions in deferred or dead code."""
+    pending = [branch]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, list):
+            for statement in node:
+                pending.append(statement)
+                if isinstance(statement, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+                    break
+        elif isinstance(node, (ast.If, ast.IfExp)):
+            if isinstance(node.test, ast.Constant):
+                pending.append(node.body if node.test.value else node.orelse)
+            else:
+                pending.extend((node.body, node.orelse))
+        elif isinstance(node, ast.Call):
+            yield node
+        elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.Expr, ast.Return, ast.Await)):
+            if node.value is not None:
+                pending.append(node.value)
+
+
+def _branch_bindings(branch: ast.AST | list[ast.stmt]) -> Iterator[str | None]:
+    # A walrus in a comprehension can bind in the containing scope. Walking
+    # the whole branch also conservatively catches nested global/nonlocal writes.
+    roots = branch if isinstance(branch, list) else [branch]
+    for root in roots:
+        yield from map(_binding_name, ast.walk(root))
+
+
+def _has_keyword(call: ast.Call, keyword: str) -> bool:
+    return any(item.arg == keyword for item in call.keywords)
+
+
+def _receiver_call(call: ast.Call, receiver: str, method: str) -> bool:
+    func = call.func
+    return (
+        isinstance(func, ast.Attribute) and func.attr == method
+        and isinstance(func.value, ast.Name) and func.value.id == receiver
+    )
+
+
+def _via_device_fallback(
+    call: ast.Call,
+    test: ast.expr,
+    old_branch: ast.AST | list[ast.stmt],
+    modern_branch: ast.AST | list[ast.stmt],
+) -> bool:
+    if (
+        not isinstance(test, ast.Call) or not isinstance(test.func, ast.Name)
+        or test.func.id != "hasattr" or len(test.args) != 2 or test.keywords
+    ):
+        return False
+    receiver, feature = test.args
+    if (
+        not isinstance(receiver, ast.Name) or not isinstance(feature, ast.Constant)
+        or feature.value != "async_get_device_by_identifier"
+        or not _receiver_call(call, receiver.id, "async_get_or_create")
+    ):
+        return False
+    # The same registry object must be used on both sides of the capability test.
+    if receiver.id in _branch_bindings(old_branch) or receiver.id in _branch_bindings(modern_branch):
+        return False
+    return any(
+        _receiver_call(node, receiver.id, "async_get_or_create")
+        and _has_keyword(node, "via_device_id")
+        and not any(keyword.arg in {None, "via_device"} for keyword in node.keywords)
+        for node in _modern_calls(modern_branch)
+    )
+
+
+def _imported_name(node: ast.AST, module: str, symbol: str) -> ast.alias | None:
+    if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == module:
+        return next((item for item in node.names if item.name == symbol), None)
+    return None
+
+
+def _astral_fallback_flags(tree: ast.Module, bindings: dict[str, list[ast.AST]]) -> dict[str, tuple[str, str]]:
+    """Return boolean guards bound by a paired HA import fallback."""
+    result = {}
+    if "ImportError" in bindings:
+        return result
+    for block in tree.body:
+        if (
+            not isinstance(block, ast.Try) or block.orelse or block.finalbody
+            or len(block.handlers) != 1
+        ):
+            continue
+        handler = block.handlers[0]
+        if not isinstance(handler.type, ast.Name) or handler.type.id != "ImportError":
+            continue
+        modern = flag = None
+        for statement in block.body[:-1]:
+            new_import = _imported_name(statement, "homeassistant.helpers.sun", "get_astral_observer")
+            if (
+                isinstance(statement, ast.ImportFrom) and new_import
+                and len(statement.names) == 1 and modern is None
+            ):
+                modern = new_import
+            # HA's Astral dependency supplies these helpers. Arbitrary imports
+            # in the try could select the fallback even on a modern HA release.
+            elif not (
+                isinstance(statement, ast.ImportFrom) and statement.level == 0
+                and statement.module == "astral.sun"
+                and {item.name for item in statement.names} <= {"azimuth", "elevation"}
+            ):
+                break
+        else:
+            tail = block.body[-1]
+            if (
+                modern and isinstance(tail, ast.Assign) and len(tail.targets) == 1
+                and isinstance(tail.targets[0], ast.Name)
+                and isinstance(tail.value, ast.Constant) and tail.value.value is True
+            ):
+                flag = tail.targets[0]
+        if flag is None or modern is None or len(handler.body) < 2:
+            continue
+        old = _imported_name(handler.body[0], "homeassistant.helpers.sun", "get_astral_location")
+        fallback = handler.body[1]
+        if not (
+            old and isinstance(fallback, ast.Assign) and len(fallback.targets) == 1
+            and isinstance(fallback.targets[0], ast.Name) and fallback.targets[0].id == flag.id
+            and isinstance(fallback.value, ast.Constant) and fallback.value.value is False
+        ):
+            continue
+        new_name, old_name = modern.asname or modern.name, old.asname or old.name
+        if (
+            set(bindings.get(flag.id, ())) == {flag, fallback.targets[0]}
+            and bindings.get(new_name) == [modern] and bindings.get(old_name) == [old]
+        ):
+            result[flag.id] = (new_name, old_name)
+    return result
+
+
+def _fallback_branches(
+    call: ast.Call, parents: dict[ast.AST, tuple[ast.AST, str]]
+) -> Iterator[tuple[ast.expr, ast.AST | list[ast.stmt], ast.AST | list[ast.stmt]]]:
+    """Yield an absence branch or an immediate fallback after a modern return."""
+    current: ast.AST = call
+    while current in parents:
+        parent, field = parents[current]
+        if isinstance(parent, _FALLBACK_SCOPES):
+            if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)) and field == "body":
+                index = parent.body.index(current)
+                if index:
+                    guard = parent.body[index - 1]
+                    if (
+                        isinstance(guard, ast.If) and not guard.orelse
+                        and len(guard.body) == 1 and isinstance(guard.body[0], ast.Return)
+                        and not (
+                            isinstance(guard.test, ast.UnaryOp) and isinstance(guard.test.op, ast.Not)
+                        )
+                    ):
+                        yield guard.test, current, guard.body
+            return
+        if isinstance(parent, (ast.If, ast.IfExp)):
+            test = parent.test
+            if field == "body" and isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+                yield test.operand, parent.body, parent.orelse
+            elif field == "orelse" and not (
+                isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not)
+            ):
+                yield test, parent.orelse, parent.body
+        current = parent
+
+
+def _guarded_fallback_lines(tree: ast.Module, rule_id: str) -> set[int]:
+    """Suppress a line only if every candidate call on it is a proven fallback."""
+    nodes = list(ast.walk(tree))
+    bindings: dict[str, list[ast.AST]] = {}
+    parents: dict[ast.AST, tuple[ast.AST, str]] = {}
+    for node in nodes:
+        if (name := _binding_name(node)) is not None:
+            bindings.setdefault(name, []).append(node)
+        for field, value in ast.iter_fields(node):
+            for child in value if isinstance(value, list) else [value]:
+                if isinstance(child, ast.AST):
+                    parents[child] = (node, field)
+
+    # A wildcard import can replace a guard, builtin, or imported callable
+    # without exposing the affected name in the local AST.
+    if "*" in bindings:
+        return set()
+    via_device = rule_id == "device-info-via-device"
+    if via_device and "hasattr" in bindings:
+        return set()
+    flags = {} if via_device else _astral_fallback_flags(tree, bindings)
+    if not via_device and not flags:
+        return set()
+
+    guarded, unguarded = set(), set()
+    for call in nodes:
+        if not isinstance(call, ast.Call):
+            continue
+        name = _called_name(call)
+        if via_device:
+            if name not in {"DeviceInfo", "async_get_or_create"} or not _has_keyword(call, "via_device"):
+                continue
+        elif name != "get_astral_location":
+            continue
+        for test, fallback, modern in _fallback_branches(call, parents):
+            if via_device and _via_device_fallback(call, test, fallback, modern):
+                guarded.add(call.lineno)
+                break
+            if isinstance(test, ast.Name) and test.id in flags:
+                new_name, old_name = flags[test.id]
+                if isinstance(call.func, ast.Name) and call.func.id == old_name and any(
+                    isinstance(node.func, ast.Name) and node.func.id == new_name
+                    for node in _modern_calls(modern)
+                ):
+                    guarded.add(call.lineno)
+                    break
+        else:
+            unguarded.add(call.lineno)
+    return guarded - unguarded
+
+
 def match_source(
     path: str, source: str | bytes, rules: Iterable[Rule], stats: ScanStats | None = None
 ) -> list[Finding]:
@@ -1639,8 +1877,17 @@ def match_source(
             == ("custom_components", "icloud3", "device_tracker.py")
             else None
         )
+        could_be_guarded = (
+            rule.id == "device-info-via-device"
+            or (rule.id == "core-call-get-astral-location" and "get_astral_observer" in source)
+        )
+        guarded_lines: set[int] | None = None
         for line, symbol in handler(matcher, tree, imports):
             if line == notice_line:
+                continue
+            if could_be_guarded and guarded_lines is None:
+                guarded_lines = _guarded_fallback_lines(tree, rule.id)
+            if guarded_lines and line in guarded_lines:
                 continue
             key = (rule.id, path, line)
             if key in seen:
