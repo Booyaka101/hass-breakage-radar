@@ -1957,33 +1957,19 @@
       "version": "v4.6.4",
       "ref": "refs/tags/v4.6.4",
       "status": "scanned",
-      "scanned_utc": "2026-11-30T03:26:26Z",
+      "scanned_utc": "2026-12-02T00:54:26Z",
       "files_scanned": 31,
       "syntax_errors": 0,
       "skipped_minified": 0,
       "skipped_vendor": 0,
       "stargazers_count": 482,
-      "findings": [
-        {
-          "rule_id": "core-call-get-astral-location",
-          "breaks_in": "2027.7",
-          "file": "custom_components/solcast_solar/dampen.py",
-          "line": 341,
-          "confidence": "medium"
-        }
-      ],
+      "findings": [],
       "domains": [
         "solcast_solar"
       ],
       "release_scan": {
         "version": "4.6.3",
-        "rules_hash": "661bdb65b2315a64"
-      },
-      "upstream": {
-        "archived": false,
-        "issues_enabled": true,
-        "symbol": "get_astral_location",
-        "checked_utc": "2026-11-28T03:28:46Z"
+        "rules_hash": "33cbbc955f405593"
       }
     },
     "Babel-Innovations/ha-lucarne": {
@@ -7298,37 +7284,19 @@
       "version": "v0.6.5",
       "ref": "refs/tags/v0.6.5",
       "status": "scanned",
-      "scanned_utc": "2026-11-26T03:23:43Z",
+      "scanned_utc": "2026-12-02T00:54:26Z",
       "files_scanned": 44,
       "syntax_errors": 0,
       "skipped_minified": 1,
       "skipped_vendor": 0,
       "stargazers_count": 353,
-      "findings": [
-        {
-          "rule_id": "device-info-via-device",
-          "breaks_in": "2027.8",
-          "file": "custom_components/keymaster/entry_setup.py",
-          "line": 124,
-          "confidence": "high"
-        }
-      ],
+      "findings": [],
       "domains": [
         "keymaster"
       ],
-      "upstream": {
-        "archived": false,
-        "issues_enabled": true,
-        "report": {
-          "number": 763,
-          "url": "https://github.com/FutureTense/keymaster/issues/763",
-          "state": "closed",
-          "title": "ISSUE: deprecation",
-          "reactions": 0,
-          "state_reason": "completed"
-        },
-        "symbol": "via_device",
-        "checked_utc": "2026-11-28T03:30:29Z"
+      "release_scan": {
+        "version": "v0.0.0",
+        "rules_hash": "33cbbc955f405593"
       }
     },
     "GKHerping/eloverblik-nordpool": {
@@ -163734,7 +163702,7 @@
       }
     }
   },
-  "updated_utc": "2026-12-01T03:44:04Z",
-  "rules_hash": "661bdb65b2315a64",
+  "updated_utc": "2026-12-02T00:54:26Z",
+  "rules_hash": "33cbbc955f405593",
   "core_version": "2027.1"
 }
