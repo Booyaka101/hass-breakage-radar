@@ -281,8 +281,56 @@ def test_partial_recheck_keeps_repair_until_that_component_is_verified(
         unrelated.mkdir()
         (unrelated / "__init__.py").write_text("def incomplete(\n", encoding="utf-8")
         await refresh()
-        assert coordinator.data["upgrade_preview"]["status"] == "incomplete"
+        assert coordinator.data["upgrade_preview"]["status"] == "no_blockers_limited"
         assert key not in ir.created
+
+    asyncio.run(run())
+
+
+def test_public_index_match_does_not_clear_card_repair(
+    coordinator, sample_index, repo_root, fixtures_dir, monkeypatch,
+):
+    from homeassistant import const
+    from homeassistant.helpers import issue_registry as ir
+
+    if not hasattr(ir, "created"):
+        pytest.skip("requires the lightweight issue registry")
+    ir.created.clear()
+    monkeypatch.setattr(const, "__version__", "2027.8", raising=False)
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    manual = json.loads((repo_root / "data/manual_rules.json").read_text(encoding="utf-8"))
+    sample_index["rules"] += [
+        {**rule, "matchable": True} for rule in manual["rules"]
+        if (rule.get("match") or {}).get("type") == "js"
+    ]
+    sample_index["clean_cards"] = ["power-card"]
+    card = Path(coordinator.hass.config.path("www/community")) / "power-card"
+    shutil.copytree(fixtures_dir / "plugins/config_entries_card", card)
+    repair_key = (DOMAIN, "card_broken_power-card")
+
+    async def refresh():
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+        async_sync_issue(None, coordinator.data)
+        return coordinator.data["upgrade_preview"]
+
+    async def run():
+        full = await refresh()
+        assert repair_key in ir.created
+        assert full["last_complete_check"] == full["last_scan"]
+        shutil.rmtree(card)
+        card.mkdir()
+        bundle = card / "card.min.js"
+        bundle.write_text("const x = 1;\n", encoding="utf-8")
+        partial = await refresh()
+        assert partial["coverage_counts"]["public_index_only"] == 1
+        assert partial["last_scan"] > full["last_scan"]
+        assert partial["last_complete_check"] == full["last_complete_check"]
+        assert "Not yet rechecked" in ir.created[repair_key]["translation_placeholders"]["where"]
+        bundle.rename(card / "card.js")
+        recovered = await refresh()
+        assert repair_key not in ir.created
+        assert recovered["last_complete_check"] == recovered["last_scan"] > partial["last_scan"]
 
     asyncio.run(run())
 
@@ -343,7 +391,8 @@ def test_partial_scan_advances_last_checked_but_not_last_complete(coordinator, s
         assert partial["last_complete_check"] == first["last_complete_check"]
         assert partial["unchecked_details"] == [{
             "kind": "integrations", "name": "fixture_tracker",
-            "reason": "Unreadable or unparseable files",
+            "reason": "0/1 files checked. Unreadable or unparseable files",
+            "state": "public_index_only", "index_match": "name_only",
         }]
         source.write_text("VALUE = 1\n", encoding="utf-8")
         done = await refresh()

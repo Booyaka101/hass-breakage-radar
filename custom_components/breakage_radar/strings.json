@@ -62,7 +62,7 @@
         }
       },
       "last_checked": {"name": "Last checked"},
-      "last_complete_check": {"name": "Last complete"},
+      "last_complete_check": {"name": "Last full local scan"},
       "next_step": {
         "name": "Next step",
         "state": {
@@ -74,7 +74,7 @@
           "wait_for_index": "Index out of date. Try Scan now later",
           "check_logs": "Local check failed. Check Home Assistant logs",
           "update_radar": "Unsupported rule. Check for a Radar update",
-          "review_unchecked_files": "Open Upgrade preview for unchecked code",
+          "review_unchecked_files": "Open Upgrade preview for coverage details",
           "review_unknown_deadlines": "Removal date unknown. Check Repairs",
           "rescan": "No current local check. Press Scan now",
           "inventory_changed": "Installed inventory changed. Press Scan now"
@@ -91,8 +91,9 @@
         "state": {
           "scanning": "Checking installed code",
           "action_needed": "Blockers found",
-          "action_needed_incomplete": "Blockers found; scan incomplete",
-          "incomplete": "Scan incomplete",
+          "action_needed_incomplete": "Blockers found; coverage incomplete",
+          "incomplete": "Check incomplete",
+          "no_blockers_limited": "No blockers found in available checks",
           "index_stale": "Index is out of date",
           "index_unavailable": "Could not download index",
           "no_known_blockers": "No known blockers"
@@ -102,11 +103,14 @@
           "unknown_deadlines": {"name": "Integrations and cards with unknown deadlines"},
           "later_deadlines": {"name": "Integrations and cards with later deadlines"},
           "unchecked_rules": {"name": "Rules this scanner does not support for this target"},
-          "unchecked_1": {"name": "Not checked 1"},
-          "unchecked_2": {"name": "Not checked 2"},
-          "unchecked_3": {"name": "Not checked 3"},
-          "unchecked_4": {"name": "Not checked 4"},
-          "additional_unchecked": {"name": "More unchecked components in diagnostics"}
+          "coverage_summary": {"name": "Coverage"},
+          "coverage_state": {"name": "Coverage status"},
+          "full_local_scan_history": {"name": "Last full local scan"},
+          "unchecked_1": {"name": "Coverage gap 1"},
+          "unchecked_2": {"name": "Coverage gap 2"},
+          "unchecked_3": {"name": "Coverage gap 3"},
+          "unchecked_4": {"name": "Coverage gap 4"},
+          "additional_unchecked": {"name": "More coverage gaps in diagnostics"}
         }
       }
     },
@@ -123,7 +127,7 @@
     },
     "integrations_affected_incomplete": {
       "title": "{count} custom {noun}: upgrade warnings to review",
-      "description": "{schedule}{resolution_summary}\n\nReview these findings before upgrading. If the last check was incomplete, resolve the gaps in Upgrade preview and scan again.\n\n[Look up any integration on the public board]({board_url})"
+      "description": "{schedule}{resolution_summary}\n\nReview these findings before upgrading. Upgrade preview shows what Radar could and could not check.\n\n[Look up any integration on the public board]({board_url})"
     },
     "integration_imminent": {
       "title": "{domain}: API removal in Home Assistant {release}",

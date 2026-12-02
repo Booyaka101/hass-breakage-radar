@@ -23,7 +23,7 @@ from .const import (
     UPDATE_INTERVAL,
 )
 from .discovery import discover_cards, discover_installed
-from .preview import build_preview, next_stable, unchecked_components, unchecked_details
+from .preview import build_preview, next_stable, unchecked_components
 from .report import build_report, validate_index
 from .scanner import scan_cards, scan_installed
 
@@ -177,17 +177,14 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             pending=self._completed_generation != self._scan_generation,
             last_scan=self._last_scan,
             scan_failed=bool(self._incomplete_discovery),
-            inventory_changed=any(self._discovery_disagreements.values()),
+            discovery_issues=self._discovery_disagreements,
+            incomplete_discovery=self._incomplete_discovery,
         )
-        if preview["status"] in {"no_known_blockers", "action_needed"}:
+        if preview["full_local_scan"]:
             self._last_complete_check = self._last_scan
         preview["last_complete_check"] = (
             self._last_complete_check.isoformat() if self._last_complete_check else None
         )
-        preview["unchecked_details"] = unchecked_details(
-            report["scan_coverage"], report["index_generated_utc"],
-            self._discovery_disagreements, self._incomplete_discovery,
-        ) if preview["status"] != "scanning" else []
         report["repair_verification"] = {
             kind: {
                 "unchecked": sorted(

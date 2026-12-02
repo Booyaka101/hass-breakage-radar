@@ -16,7 +16,7 @@ _COVERAGE_GAPS = (
 )
 PREVIEW_STATES = (
     "scanning", "action_needed", "action_needed_incomplete", "incomplete", "no_known_blockers",
-    "index_stale", "index_unavailable",
+    "no_blockers_limited", "index_stale", "index_unavailable",
 )
 NEXT_STEPS = (
     "wait_for_scan", "review_blockers", "recheck_after_updates", "choose_target",
@@ -184,8 +184,8 @@ def unchecked_components(part: dict, index_generated: str) -> set[str]:
 
 def unchecked_details(
     coverage: dict, index_generated: str, discovery_issues: dict[str, set[str]],
-    incomplete_discovery: set[str],
-) -> list[dict[str, str]]:
+    incomplete_discovery: set[str], *, index_stale: bool = False,
+) -> list[dict[str, Any]]:
     """Explain local gaps without exposing file paths in the UI."""
     rows = []
     for kind, part in coverage.items():
@@ -196,26 +196,44 @@ def unchecked_details(
             unchecked.update(items)
         for name in sorted(unchecked):
             item = items.get(name, {})
+            index_match = item.get("index_match", "none")
+            current = part["index_generated_utc"] == index_generated and part["completed_utc"]
+            checked = item.get("files_scanned") or 0
+            state = "not_checked"
             if name in mismatches:
                 reason = "Installed inventory changed or could not be confirmed"
             elif kind in incomplete_discovery:
                 reason = "Local scan could not verify this component"
-            elif part["index_generated_utc"] != index_generated or not part["completed_utc"]:
+            elif not current:
                 reason = "Not yet checked against this index"
-            elif item.get("skipped_minified") and not item.get("files_scanned"):
-                reason = "Only minified bundles were available to scan"
+            elif not part["rules_matchable"]:
+                reason = "No compatible rules to check"
             else:
+                if checked:
+                    state = "partial_local"
                 gaps = [
                     label for field, label in (
                         ("unreadable_directories", "unreadable directories"),
                         ("unparsed_files", "unreadable or unparseable files"),
                         ("skipped_minified", "minified bundles skipped"),
-                        ("skipped_files", "files skipped by size limits"),
+                        ("file_count_skips", "file-count limit reached"),
+                        ("file_size_skips", "individual files over the byte limit"),
                     ) if item.get(field)
                 ]
+                if item.get("skipped_files") and not any(
+                    item.get(field) for field in ("file_count_skips", "file_size_skips")
+                ):
+                    gaps.append("files skipped by scan limits")
+                if gaps == ["minified bundles skipped"] and not checked:
+                    gaps = ["only minified bundles were available to scan"]
                 reason = ", ".join(gaps) or item.get("reason") or "No compatible rules or local result"
                 reason = reason[0].upper() + reason[1:]
-            rows.append({"kind": kind, "name": name, "reason": reason})
+                if item.get("source_files") and gaps:
+                    reason = f"{checked}/{item['source_files']} files checked. {reason}"
+            if state == "not_checked" and index_match == "name_only" and not index_stale:
+                state = "public_index_only"
+            rows.append({"kind": kind, "name": name, "state": state, "reason": reason,
+                         "index_match": "stale" if index_stale and index_match == "name_only" else index_match})
     return rows
 
 
@@ -228,10 +246,25 @@ def build_preview(
     pending: bool,
     last_scan: datetime | None,
     scan_failed: bool,
-    inventory_changed: bool = False,
+    discovery_issues: dict[str, set[str]] | None = None,
+    incomplete_discovery: set[str] = frozenset(),
 ) -> dict[str, Any]:
     """A known blocker stays visible even when other coverage is incomplete."""
     index_stale = not _current_index(index_generated, now)
+    discovery_issues = discovery_issues or {}
+    rows = [] if pending else unchecked_details(
+        coverage, index_generated, discovery_issues, incomplete_discovery, index_stale=index_stale,
+    )
+    counts = dict.fromkeys(("partial_local", "public_index_only", "not_checked"), 0)
+    locally_checked = sum(len(part["components"]) for part in coverage.values())
+    for row in rows:
+        counts[row["state"]] += 1
+        locally_checked -= row["name"] in coverage[row["kind"]]["components"]
+    inventory_changed = any(discovery_issues.values())
+    scan_stale = last_scan is None or now - last_scan > timedelta(days=1) or any(
+        part["components"] and part["index_generated_utc"] != index_generated
+        for part in coverage.values()
+    )
     # Show the first actionable reason without hiding the verdict or blockers.
     reason = next((reason for applies, reason in (
         (not target_report["target_release"], "choose_target"),
@@ -239,20 +272,23 @@ def build_preview(
         (scan_failed, "check_logs"),
         (inventory_changed, "inventory_changed"),
         (target_report.get("unchecked_rules"), "update_radar"),
-        (last_scan is None or now - last_scan > timedelta(days=1)
-         or any(part["components"] and part["index_generated_utc"] != index_generated
-                for part in coverage.values()), "rescan"),
-        (any(unchecked_components(part, index_generated) for part in coverage.values()),
-         "review_unchecked_files"),
+        (scan_stale, "rescan"),
         (target_report["unknown_deadlines"], "review_unknown_deadlines"),
+        (rows, "review_unchecked_files"),
     ) if applies), None)
-    incomplete = reason is not None
+    incomplete = reason is not None and not pending
+    unsupported = target_report.get("unsupported_rule_count", target_report.get("unchecked_rules", 0))
+    coverage_limited = rows or unsupported
     if pending:
         status = "scanning"
     elif target_report["blocker_count"]:
         status = "action_needed_incomplete" if incomplete else "action_needed"
     elif index_stale:
         status = "index_stale"
+    elif reason == "review_unchecked_files" and (
+        locally_checked or counts["partial_local"] or counts["public_index_only"]
+    ):
+        status = "no_blockers_limited"
     elif incomplete:
         status = "incomplete"
     else:
@@ -262,10 +298,23 @@ def build_preview(
         **target_report,
         "status": status,
         "next_step": (
-            "wait_for_scan" if pending else reason
+            "wait_for_scan" if pending else
+            "review_blockers" if target_report["blocker_count"] and reason == "review_unchecked_files" else reason
             or ("review_blockers" if target_report["blocker_count"] else "recheck_after_updates")
         ),
         "coverage_incomplete": incomplete,
+        "coverage_state": (
+            "checking" if pending else "failed" if scan_failed else
+            "stale" if index_stale or scan_stale else "limited" if coverage_limited else "complete"
+        ),
+        "coverage_counts": {
+            "locally_checked": locally_checked,
+            **counts,
+        } if not pending else None,
+        "unchecked_details": rows,
+        "full_local_scan": not (
+            pending or scan_failed or index_stale or scan_stale or coverage_limited
+        ),
         "index_stale": index_stale,
         "last_scan": last_scan.isoformat() if last_scan else None,
     }

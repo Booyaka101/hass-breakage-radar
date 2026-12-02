@@ -125,7 +125,8 @@ def _index_by_card(index: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def _scan_coverage(
-    scan: dict[str, Any] | None, key: str, names: Iterable[str]
+    scan: dict[str, Any] | None, key: str, names: Iterable[str],
+    index_matches: set[str], ambiguous_matches: set[str] = frozenset(),
 ) -> dict[str, Any]:
     """Export local coverage without copying findings or installed source."""
     results = (scan or {}).get(key, {})
@@ -140,12 +141,18 @@ def _scan_coverage(
         } if key == "domains" else None,
         "components": {
             name: {
-                field: results.get(name, {}).get(field)
-                for field in (
-                    "status", "reason", "files_scanned", "unparsed_files",
-                    "skipped_files", "skipped_minified",
-                    "unreadable_directories",
-                )
+                **{
+                    field: results.get(name, {}).get(field)
+                    for field in (
+                        "status", "reason", "files_scanned", "unparsed_files",
+                        "skipped_files", "skipped_minified", "file_count_skips",
+                        "file_size_skips", "source_files", "unreadable_directories",
+                    )
+                },
+                "index_match": (
+                    "ambiguous" if name.lower() in ambiguous_matches
+                    else "name_only" if name.lower() in index_matches else "none"
+                ),
             }
             for name in names
         },
@@ -204,6 +211,17 @@ def build_report(
     if not isinstance(release_scans, dict):
         release_scans = {}
     index_clean_cards = set(index.get("clean_cards") or [])
+    card_collisions = index.get("ambiguous_card_names")
+    ambiguous_cards = {
+        name for name in card_collisions if isinstance(name, str)
+    } if isinstance(card_collisions, list) else set()
+    seen_cards: set[str] = set()
+    for entry in index.get("integrations", []):
+        if isinstance(entry, dict) and entry.get("category") == "plugin":
+            basename = str(entry.get("full_name") or "").rsplit("/", 1)[-1].lower()
+            if basename in seen_cards or basename in index_clean_cards:
+                ambiguous_cards.add(basename)
+            seen_cards.add(basename)
     scanned_locally = (local_scan or {}).get("domains", {})
     rules_in_play = (local_scan or {}).get("rules_matchable", 0)
     cards_scanned_locally = (local_card_scan or {}).get("cards", {})
@@ -506,13 +524,16 @@ def build_report(
     target["blocker_details"] = blocker_details(preview_findings, preview_target)
     # Advisory-only rules do not claim to be machine-checkable. A rule
     # published as matchable but newer than this engine is a coverage gap.
-    target["unchecked_rules"] = sum(
-        1 for rule in rules.values()
-        if valid_target(preview_target)
-        and rule.get("matchable")
+    unsupported_rules = [
+        rule for rule in rules.values()
+        if rule.get("matchable")
         and (rule.get("match") or {}).get("type") not in MATCHER_TYPES
-        and deadline_in_scope(str(rule.get("breaks_in", "")), preview_target)
-    ) if installed or installed_cards else 0
+    ] if installed or installed_cards else []
+    target["unsupported_rule_count"] = len(unsupported_rules)
+    target["unchecked_rules"] = sum(
+        deadline_in_scope(str(rule.get("breaks_in", "")), preview_target)
+        for rule in unsupported_rules
+    ) if valid_target(preview_target) else 0
 
     return {
         "affected_count": len(affected),
@@ -555,8 +576,13 @@ def build_report(
         "card_skipped_files": (local_card_scan or {}).get("skipped_files", 0),
         "skipped_minified_files": (local_card_scan or {}).get("skipped_minified", 0),
         "scan_coverage": {
-            "integrations": _scan_coverage(local_scan, "domains", installed),
-            "cards": _scan_coverage(local_card_scan, "cards", installed_cards),
+            "integrations": _scan_coverage(
+                local_scan, "domains", installed, affected_by_domain.keys() | clean_domains,
+            ),
+            "cards": _scan_coverage(
+                local_card_scan, "cards", installed_cards,
+                affected_by_card.keys() | index_clean_cards, ambiguous_cards,
+            ),
         },
         "installed_versions": installed,
         "local_scan_enabled": local_scan is not None,

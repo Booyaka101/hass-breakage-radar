@@ -665,3 +665,13 @@ def test_a_lovelace_card_counts_as_clean_and_as_unreachable():
     assert coverage["by_category"]["plugin"]["unreachable"] == 1
     assert coverage["repos_clean"] == 2
     assert coverage["repos_unreachable"] == 2
+
+
+def test_card_name_collision_is_exported_even_if_one_repository_is_unreachable():
+    findings = {"repos": {
+        "one/example": {"category": "plugin", "status": "scanned", "findings": []},
+        "two/Example": {"category": "plugin", "status": "unreachable", "findings": []},
+    }}
+    payload = build_payload(RULES_DOC, findings, CATALOG_DOC)
+    assert payload["clean_cards"] == ["example"]
+    assert payload["ambiguous_card_names"] == ["example"]

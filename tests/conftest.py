@@ -192,6 +192,8 @@ def _install_homeassistant_stubs() -> None:
     helpers = module("homeassistant.helpers")
     helpers.__path__ = []
 
+    entity = module("homeassistant.helpers.entity")
+    entity.EntityCategory = types.SimpleNamespace(DIAGNOSTIC="diagnostic")
     entity_platform = module("homeassistant.helpers.entity_platform")
     entity_platform.AddEntitiesCallback = object
 

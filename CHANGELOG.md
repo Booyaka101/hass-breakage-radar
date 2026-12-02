@@ -6,6 +6,12 @@ and `pyproject.toml` versions always agree (enforced by a test).
 
 ## Unreleased
 
+- Show what Upgrade Preview could check when some integrations or cards cannot
+  be verified locally. Public index matches are labeled separately and do not
+  clear installed-copy Repairs. (#85)
+- Check up to 600 Python files per integration and distinguish the file-count
+  limit from the per-file byte limit.
+
 ## 1.23.1 - 2026-12-02
 
 - Detect deprecated climate and water heater entity members, including the five

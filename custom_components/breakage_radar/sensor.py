@@ -8,6 +8,7 @@ from typing import Any
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
@@ -155,10 +156,26 @@ class UpgradePreviewSensor(PreviewEntity):
         for key in ("unchecked_rules", "unknown_deadlines", "later_deadlines"):
             if self._preview.get(key):
                 attributes[key] = self._preview[key]
+        if counts := self._preview.get("coverage_counts"):
+            attributes["coverage_summary"] = " · ".join(
+                f"{counts[key]} {label}" for key, label in (
+                    ("locally_checked", "checked locally"), ("partial_local", "partially checked"),
+                    ("public_index_only", "public index only"), ("not_checked", "not checked"),
+                ) if counts[key]
+            ) or "No custom integrations or cards to check"
+            attributes["coverage_state"] = self._preview["coverage_state"]
+        if not self._preview.get("last_complete_check"):
+            attributes["full_local_scan_history"] = "Not yet"
         rows = self._preview.get("unchecked_details", [])
         for number, row in enumerate(rows[:DETAIL_ROWS], 1):
             kind = " (card)" if row["kind"] == "cards" else ""
-            attributes[f"unchecked_{number}"] = f"{row['name'][:72]}{kind}: {row['reason'][:150]}"
+            evidence = {
+                "name_only": " Public index match by name only.",
+                "ambiguous": " Public index match is ambiguous.",
+                "stale": " Public index match is out of date.",
+            }.get(row["index_match"], "")
+            reason = row["reason"][:150].rstrip(".")
+            attributes[f"unchecked_{number}"] = f"{row['name'][:72]}{kind}: {reason}.{evidence}"
         if len(rows) > DETAIL_ROWS:
             attributes["additional_unchecked"] = len(rows) - DETAIL_ROWS
         return attributes
@@ -197,7 +214,7 @@ class PreviewDetailSensor(PreviewEntity):
             return None
         count = self._preview.get("blocker_count", 0)
         if not count:
-            return "0" if self._preview.get("status") == "no_known_blockers" else None
+            return "0" if self._preview.get("status") in {"no_known_blockers", "no_blockers_limited"} else None
         return str(count)
 
     @property
@@ -241,6 +258,8 @@ class LastCheckedSensor(PreviewEntity):
         super().__init__(coordinator, entry, key)
         self._attr_translation_key = key
         self._stamp_key = "last_scan" if key == "last_checked" else key
+        if key == "last_complete_check":
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def native_value(self) -> datetime | None:
