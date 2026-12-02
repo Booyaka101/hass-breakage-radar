@@ -663,9 +663,10 @@ Core's `DeprecatedEntityProperty` and `DeprecatedEntityAttr` declarations become
 Radar checks direct definitions on subclasses it can trace to that exact Home
 Assistant base, including imported base classes and mixins in the same
 integration. It reports the definition Home Assistant would pick, not every
-class that inherits it. It does not infer dynamic definitions, instance accesses,
-or inheritance through external dependencies. If an unresolved base could win
-over an inherited member, Radar does not flag that member.
+class that inherits it. It can follow explicit local generic bases and imports
+chosen by a proven `TYPE_CHECKING` branch. It does not infer dynamic definitions,
+instance accesses, or inheritance through external dependencies. If an
+unresolved base could win over an inherited member, Radar does not flag it.
 
 Core deletes a deprecation shim in the release it removes the API in, so the marker a
 rule was read from disappears at the moment the rule matters most: the API is already

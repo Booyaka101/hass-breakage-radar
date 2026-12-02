@@ -336,6 +336,116 @@ def test_project_scan_does_not_guess_between_module_and_package(member_rules):
     assert scan_sources(reversed(files), (), member_rules) == []
 
 
+def test_project_scan_uses_only_proven_runtime_branches(member_rules):
+    files = project(
+        ("example/base.py", """
+            from typing import TYPE_CHECKING as CHECK
+            if CHECK:
+                from fake import Base
+            else:
+                from homeassistant.components.climate import ClimateEntity as Base
+            if False:
+                Base = None
+        """),
+        ("example/climate.py", """
+            import typing as t
+            from .base import Base
+            if not t.TYPE_CHECKING:
+                class Legacy(Base):
+                    if t.TYPE_CHECKING:
+                        native_current_temperature = 20
+                    else:
+                        current_temperature = 19
+                class Modern(Base):
+                    if True:
+                        native_current_temperature = 20
+                    current_temperature = 19
+        """),
+    )
+    assert [(h.line, h.symbol) for h in scan_sources(files, (), member_rules)] == [
+        (8, "current_temperature")
+    ]
+
+
+def test_project_scan_does_not_fold_a_rebound_type_checking_guard(member_rules):
+    files = project(
+        ("example/climate.py", """
+            from typing import TYPE_CHECKING
+            from homeassistant.components.climate import ClimateEntity
+            TYPE_CHECKING = settings.enable_compatibility
+            class Local(ClimateEntity):
+                current_temperature = 19
+                if TYPE_CHECKING:
+                    native_current_temperature = 20
+        """),
+    )
+    assert scan_sources(files, (), member_rules) == []
+
+
+def test_project_scan_handles_local_generic_bases_and_parameterized_aliases(member_rules):
+    files = project(
+        ("example/base.py", """
+            from homeassistant.components.climate import ClimateEntity
+            from typing import Generic as G, TypeVar
+            T = TypeVar("T")
+            class Modern[T](ClimateEntity): pass
+            class Compat(ClimateEntity, G[T]): pass
+            Alias = Compat[int]
+        """),
+        ("example/climate.py", """
+            from .base import Modern, Alias
+            class First(Modern[int]):
+                current_temperature = 19
+            class Second(Alias):
+                _attr_current_temperature = 19
+            class Updated(Modern[str]):
+                current_temperature = 19
+                native_current_temperature = 20
+        """),
+    )
+    assert [(h.line, h.symbol) for h in scan_sources(files, (), member_rules)] == [
+        (3, "current_temperature"), (5, "_attr_current_temperature")
+    ]
+
+
+def test_project_scan_does_not_guess_custom_subscription_behaviour(member_rules):
+    files = project(
+        ("example/climate.py", """
+            from homeassistant.components.climate import ClimateEntity
+            from outside import Opaque
+            class Other: pass
+            class ChangesOrigin[T](ClimateEntity):
+                def __class_getitem__(cls, params):
+                    return Other
+            class Custom(ChangesOrigin[int]):
+                current_temperature = 19
+            class Unknown[T](Opaque, ClimateEntity): pass
+            class Unproven(Unknown[str]):
+                current_temperature = 19
+        """),
+    )
+    assert scan_sources(files, (), member_rules) == []
+
+
+def test_class_decorator_does_not_prove_the_exports_ancestry(member_rules):
+    files = project(
+        ("example/base.py", """
+            from homeassistant.components.climate import ClimateEntity
+            @replace_class
+            class Wrapper(ClimateEntity):
+                current_temperature = 19
+        """),
+        ("example/climate.py", """
+            from .base import Wrapper
+            class Other(Wrapper):
+                _attr_current_temperature = 21
+        """),
+    )
+    hits = scan_sources(files, (), member_rules)
+    assert [(h.file, h.symbol) for h in hits] == [
+        ("custom_components/example/base.py", "current_temperature")
+    ]
+
 def test_crawler_does_not_pull_in_mixin_from_a_separate_component(member_rules):
     files = project(
         ("auxiliary/base.py", "class Legacy:\n    current_temperature = 19"),

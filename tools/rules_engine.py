@@ -61,7 +61,7 @@ import ast
 import re
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
-from typing import Any, Collection, Iterable, Iterator
+from typing import Any, Callable, Collection, Iterable, Iterator
 
 MATCHER_TYPES = frozenset(
     {
@@ -85,7 +85,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 16
+ENGINE_VERSION = 17
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -353,7 +353,10 @@ def build_import_map(tree: ast.Module, *, top_level: bool = False) -> dict[str, 
     if not top_level:
         return _import_bindings(ast.walk(tree))
     bindings: dict[str, str] = {}
-    for stmt in tree.body:
+    def resolve(expr: ast.expr) -> str | None:
+        return resolve_imported_name(expr, bindings)
+
+    for stmt in _runtime_statements(tree.body, resolve):
         if isinstance(stmt, (ast.Import, ast.ImportFrom)):
             bindings.update(_import_bindings([stmt]))
         else:
@@ -603,6 +606,10 @@ def _class_namespace_names(node: ast.stmt) -> Iterator[str]:
         targets = node.targets if isinstance(node, ast.Assign) else [node.target]
         for target in targets:
             yield from _bound_target_names(target)
+    elif isinstance(node, ast.AugAssign):
+        yield from _bound_target_names(node.target)
+    elif isinstance(node, ast.TypeAlias):
+        yield node.name.id
     elif isinstance(node, (ast.Import, ast.ImportFrom)):
         for alias in node.names:
             if alias.name != "*":
@@ -647,12 +654,46 @@ _CONDITIONAL_SCOPE = (
 )
 
 
+def _runtime_statements(
+    statements: list[ast.stmt], resolve: Callable[[ast.expr], object],
+) -> Iterator[ast.stmt]:
+    """Flatten only branches with a provable runtime truth value."""
+    for stmt in statements:
+        if isinstance(stmt, ast.If):
+            test = stmt.test
+            negate = False
+            while isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+                negate = not negate
+                test = test.operand
+            if isinstance(test, ast.Constant) and isinstance(test.value, bool):
+                test_value = test.value
+            elif resolve(test) == "typing.TYPE_CHECKING":
+                test_value = False
+            else:
+                yield stmt
+                continue
+            yield from _runtime_statements(stmt.body if test_value != negate else stmt.orelse, resolve)
+        else:
+            yield stmt
+
+
 @dataclass(eq=False)
 class _EntityClass:
     path: str
-    bases: tuple[_EntityClass | str, ...]
+    bases: tuple[_EntityRef, ...]
     members: dict[str, int]
     uncertain: set[str]
+    generic: bool
+    custom_subscription: bool
+
+
+@dataclass(frozen=True)
+class _EntitySubscription:
+    origin: _EntityClass | str
+
+
+type _EntityRef = _EntityClass | _EntitySubscription | str
+_GENERIC_BASE = "typing.Generic"
 
 
 class _EntityMemberScan:
@@ -673,15 +714,20 @@ class _EntityMemberScan:
             for name in (*m["names"], *m["native_names"])
         }
         self.classes: list[_EntityClass] = []
-        self.modules: dict[str, dict[str, _EntityClass | str]] = {}
+        self.modules: dict[str, dict[str, _EntityRef]] = {}
 
     def collect(self, path: str, tree: ast.Module) -> None:
         parts = PurePosixPath(path).with_suffix("").parts
         package = parts[:-1]
         module = ".".join(package if parts[-1:] == ("__init__",) else parts)
-        bindings: dict[str, _EntityClass | str] = {}
+        bindings: dict[str, _EntityRef] = {}
 
-        def resolve(expr: ast.expr) -> _EntityClass | str | None:
+        def resolve(expr: ast.expr) -> _EntityRef | None:
+            if isinstance(expr, ast.Subscript) and not isinstance(expr.value, ast.Subscript):
+                origin = resolve(expr.value)
+                if isinstance(origin, (_EntityClass, str)):
+                    return _EntitySubscription(origin)
+                return None
             if (dotted := _dotted(expr)) is None:
                 return None
             head, dot, tail = dotted.partition(".")
@@ -690,7 +736,7 @@ class _EntityMemberScan:
                 return f"{bound}.{tail}" if isinstance(bound, str) else None
             return bound
 
-        for node in tree.body:
+        for node in _runtime_statements(tree.body, resolve):
             if isinstance(node, ast.ImportFrom) and node.level:
                 if node.level > len(package):
                     continue
@@ -708,10 +754,24 @@ class _EntityMemberScan:
                     for i, base in enumerate(node.bases)
                     if not (isinstance(base, ast.Name) and base.id == "object" and "object" not in bindings)
                 )
+                standard_generic = _EntitySubscription(_GENERIC_BASE) in bases
+                if node.type_params and not standard_generic:
+                    bases += (_GENERIC_BASE,)
                 members: dict[str, int] = {}
                 uncertain: set[str] = set()
-                for stmt in node.body:
+                class_imports = {name: value for name, value in bindings.items() if isinstance(value, str)}
+                special = "__class_getitem__"
+                custom_subscription = bool(node.decorator_list) or any(
+                    kw.arg in {"metaclass", None} for kw in node.keywords
+                )
+
+                def resolve_class_import(expr: ast.expr) -> str | None:
+                    return resolve_imported_name(expr, class_imports)
+
+                for stmt in _runtime_statements(node.body, resolve_class_import):
                     for name in _class_namespace_names(stmt):
+                        class_imports.pop(name, None)
+                        custom_subscription |= name == special
                         if name in self.names:
                             members[name] = stmt.lineno
                             uncertain.discard(name)
@@ -720,11 +780,25 @@ class _EntityMemberScan:
                             for name in _bound_target_names(target):
                                 members.pop(name, None)
                                 uncertain.discard(name)
+                                class_imports.pop(name, None)
+                    elif isinstance(stmt, (ast.Import, ast.ImportFrom)):
+                        class_imports.update(_import_bindings([stmt]))
                     elif isinstance(stmt, _CONDITIONAL_SCOPE):
-                        uncertain.update(self.names.intersection(_namespace_changes(stmt)))
-                cls = _EntityClass(path, bases, members, uncertain)
+                        changed = set(_namespace_changes(stmt))
+                        uncertain.update(self.names.intersection(changed))
+                        custom_subscription |= special in changed
+                        for name in changed:
+                            class_imports.pop(name, None)
+                cls = _EntityClass(
+                    path, bases, members, uncertain, bool(node.type_params) or standard_generic, custom_subscription,
+                )
                 self.classes.append(cls)
-                bindings[node.name] = cls
+                # Core sees the class before decorators run, but a decorator
+                # can replace the object subsequently exported under that name.
+                if node.decorator_list:
+                    bindings.pop(node.name, None)
+                else:
+                    bindings[node.name] = cls
             else:
                 value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
                 alias = resolve(value) if value is not None else None
@@ -745,7 +819,7 @@ class _EntityMemberScan:
         self.modules[module] = {} if module in self.modules else bindings
 
     def findings(self) -> list[Finding]:
-        def resolve(ref: _EntityClass | str) -> _EntityClass | str:
+        def resolve(ref: _EntityRef) -> _EntityClass | str:
             visiting: set[str] = set()
             while isinstance(ref, str) and ref not in visiting:
                 if ref in self.aliases:
@@ -756,6 +830,19 @@ class _EntityMemberScan:
                 if target is None:
                     break
                 ref = target
+            if isinstance(ref, _EntitySubscription):
+                origin = resolve(ref.origin)
+                if origin == _GENERIC_BASE:
+                    return _GENERIC_BASE
+                if isinstance(origin, _EntityClass) and origin.generic:
+                    parents = lineage(origin)
+                    if parents and all(
+                        not node.custom_subscription if isinstance(node, _EntityClass)
+                        else node in self.aliases or node == _GENERIC_BASE
+                        for node in parents
+                    ):
+                        return origin
+                return f"?subscription:{id(ref)}"
             return ref
 
         cache: dict[_EntityClass, tuple[_EntityClass | str, ...]] = {}
@@ -791,7 +878,7 @@ class _EntityMemberScan:
         def proven_providers(
             order: tuple[_EntityClass | str, ...], cls: _EntityClass
         ) -> set[_EntityClass]:
-            opaque = {item for item in order if isinstance(item, str)} - self.aliases.keys()
+            opaque = {item for item in order if isinstance(item, str)} - self.aliases.keys() - {_GENERIC_BASE}
             if not opaque:
                 return {item for item in order if isinstance(item, _EntityClass)}
 
@@ -832,6 +919,8 @@ class _EntityMemberScan:
                 for name in match["names"]:
                     for provider in order:
                         if isinstance(provider, str):
+                            if provider == _GENERIC_BASE:
+                                continue
                             # The core descriptor ends the search. An opaque
                             # external base anywhere before it may also shadow.
                             break
