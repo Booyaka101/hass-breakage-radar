@@ -9,6 +9,8 @@ Twelve matcher types cover every deprecation Breakage Radar currently ships:
 ``moduledef``          a module-level ``def``/``async def`` with one of ``names``
 ``classbase``          a ``class`` whose base list mentions one of ``bases``
 ``attr``               a property or ``_attr_`` assignment named in ``names``
+``entity_member``      a class member in ``names`` on a subclass of an exact
+                       imported base, unless it also provides a replacement
 ``attr_access``        reading ``something.<name>`` for a name in ``names``
 ``attr_access_typed``  ``attr_access`` restricted to receivers proved, by
                        single-file inference, to hold an object from the
@@ -66,6 +68,7 @@ MATCHER_TYPES = frozenset(
         "moduledef",
         "classbase",
         "attr",
+        "entity_member",
         "attr_access",
         "attr_access_typed",
         "container_use",
@@ -82,7 +85,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 13
+ENGINE_VERSION = 14
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -323,6 +326,13 @@ def _dotted(node: ast.expr) -> str | None:
         return None
     parts.append(current.id)
     return ".".join(reversed(parts))
+
+
+def resolve_imported_name(node: ast.expr, bindings: dict[str, str]) -> str | None:
+    if (dotted := _dotted(node)) is None:
+        return None
+    head, dot, tail = dotted.partition(".")
+    return f"{bindings[head]}{dot}{tail}" if head in bindings else None
 
 
 def build_import_map(tree: ast.Module) -> dict[str, str]:
@@ -566,6 +576,62 @@ def _assign_target_name(target: ast.expr) -> str | None:
     if isinstance(target, ast.Attribute):
         return target.attr
     return None
+
+
+def _class_namespace_names(node: ast.stmt) -> Iterator[str]:
+    """Names bound by a direct statement, not annotations or instance writes."""
+    if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+        yield node.name
+    elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        for target in targets:
+            if isinstance(target, ast.Name):
+                yield target.id
+
+
+def _match_entity_member(
+    matcher: dict[str, Any], tree: ast.Module, imports: dict[str, str]
+) -> Iterator[tuple[int, str]]:
+    names = set(matcher.get("names", ()))
+    native_names = set(matcher.get("native_names", ()))
+    bases = set(matcher.get("bases", ()))
+    if not (names and native_names and bases):
+        return
+    bindings: dict[str, str] = {}
+    local_subclasses: set[str] = set()
+
+    # Use bindings at the class definition, not the whole-file import map.
+    # A relative import, a local class or a later import cannot prove ancestry.
+    for node in tree.body:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            bound = _import_bindings([node])
+            bindings.update(bound)
+            local_subclasses.difference_update(bound)
+            continue
+        is_subclass = False
+        if isinstance(node, ast.ClassDef):
+            for base in node.bases:
+                if (isinstance(base, ast.Name) and base.id in local_subclasses) or (
+                    resolve_imported_name(base, bindings) in bases
+                ):
+                    is_subclass = True
+                    break
+            if is_subclass:
+                members = {
+                    name: stmt.lineno
+                    for stmt in node.body
+                    for name in _class_namespace_names(stmt)
+                }
+                # Core gives the replacement priority on the same provider.
+                if native_names.isdisjoint(members):
+                    for name, line in members.items():
+                        if name in names:
+                            yield line, name
+        for name in _class_namespace_names(node):
+            bindings.pop(name, None)
+            local_subclasses.discard(name)
+        if is_subclass:
+            local_subclasses.add(node.name)
 
 
 def _awaited_calls(tree: ast.Module) -> set[int]:
@@ -1576,6 +1642,7 @@ _DISPATCH = {
     "moduledef": _match_moduledef,
     "classbase": _match_classbase,
     "attr": _match_attr,
+    "entity_member": _match_entity_member,
     "attr_access": _match_attr_access,
     "attr_access_typed": _match_attr_access_typed,
     "container_use": _match_container_use,

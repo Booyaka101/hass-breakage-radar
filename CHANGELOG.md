@@ -4,6 +4,12 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## Unreleased
+
+- Detect deprecated climate and water heater entity members, including the five
+  Hubspace 8.4.0 warnings for Home Assistant 2027.11. Unrelated members with the
+  same names are not flagged. (#82)
+
 ## 1.23.0 - 2026-12-02
 
 - Add a native Upgrade Preview and Scan now button to the Breakage Radar
