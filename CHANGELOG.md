@@ -6,6 +6,8 @@ and `pyproject.toml` versions always agree (enforced by a test).
 
 ## Unreleased
 
+## 1.22.2 - 2026-12-02
+
 - Recognize guarded compatibility fallbacks for the device registry and
   Astral observer APIs without suppressing unguarded deprecated calls
   ([#76](https://github.com/Booyaka101/hass-breakage-radar/issues/76)).
