@@ -6,6 +6,8 @@ and `pyproject.toml` versions always agree (enforced by a test).
 
 ## Unreleased
 
+## 1.23.2 - 2026-12-02
+
 - Show what Upgrade Preview could check when some integrations or cards cannot
   be verified locally. Public index matches are labeled separately and do not
   clear installed-copy Repairs. (#85)
