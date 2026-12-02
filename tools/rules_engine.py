@@ -82,7 +82,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 10
+ENGINE_VERSION = 11
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -337,8 +337,12 @@ def build_import_map(tree: ast.Module) -> dict[str, str]:
     (deprecated in 2027.2) from ``entity.async_generate_entity_id`` (not
     deprecated) -- two different functions that share a name.
     """
+    return _import_bindings(ast.walk(tree))
+
+
+def _import_bindings(nodes: Iterable[ast.AST]) -> dict[str, str]:
     bindings: dict[str, str] = {}
-    for node in ast.walk(tree):
+    for node in nodes:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.asname:
@@ -438,6 +442,71 @@ def _match_moduledef(
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             if node.name in names:
                 yield node.lineno, node.name
+
+
+_ICLOUD3_YAML_NOTICE = tuple(
+    ast.dump(statement)
+    for statement in ast.parse(
+        "Gb.ha_config_platform_stmt = True if config.get('platform') == 'icloud3' else False\n"
+        "return True\n"
+    ).body
+)
+_ICLOUD3_ENTITY_CALLBACK = ast.dump(
+    ast.parse("Gb.async_add_entities_device_tracker = async_add_entities").body[0]
+)
+
+
+def _single_plain_async_def(
+    tree: ast.Module, name: str, args: tuple[str, ...]
+) -> ast.AsyncFunctionDef | None:
+    definitions = [
+        node for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name
+    ]
+    if len(definitions) != 1:
+        return None
+    node = definitions[0]
+    if (
+        not isinstance(node, ast.AsyncFunctionDef)
+        or node.decorator_list
+        or node.args.posonlyargs
+        or node.args.kwonlyargs
+        or node.args.vararg
+        or node.args.kwarg
+        or tuple(arg.arg for arg in node.args.args) != args
+    ):
+        return None
+    return node
+
+
+def _icloud3_yaml_notice_line(tree: ast.Module) -> int | None:
+    """Recognize the audited v3.8.0 YAML notice, not arbitrary dual-mode trackers."""
+    entry = _single_plain_async_def(tree, "async_setup_entry", ("hass", "entry", "async_add_entities"))
+    notice = _single_plain_async_def(
+        tree, "async_setup_scanner", ("hass", "config", "see", "discovery_info")
+    )
+    imports = _import_bindings(tree.body)
+    if (
+        entry is None
+        or notice is None
+        or imports.get("Gb") != ".global_variables.GlobalVariables"
+        or imports.get("TrackerEntity") != "homeassistant.components.device_tracker.TrackerEntity"
+        or not any(
+            isinstance(node, ast.ClassDef)
+            and any(isinstance(base, ast.Name) and base.id == "TrackerEntity" for base in node.bases)
+            for node in tree.body
+        )
+    ):
+        return None
+    body = notice.body[1:] if ast.get_docstring(notice) is not None else notice.body
+    if tuple(map(ast.dump, body)) != _ICLOUD3_YAML_NOTICE:
+        return None
+    for statement in entry.body:
+        if isinstance(statement, (ast.Return, ast.Raise)):
+            break
+        if ast.dump(statement) == _ICLOUD3_ENTITY_CALLBACK:
+            return notice.lineno
+    return None
 
 
 def _match_classbase(
@@ -1563,7 +1632,16 @@ def match_source(
         needles = _needles(matcher)
         if needles and not any(needle in source for needle in needles):
             continue
+        notice_line = (
+            _icloud3_yaml_notice_line(tree)
+            if rule.id == "legacy-device-tracker-platform"
+            and PurePosixPath(path).parts[-3:]
+            == ("custom_components", "icloud3", "device_tracker.py")
+            else None
+        )
         for line, symbol in handler(matcher, tree, imports):
+            if line == notice_line:
+                continue
             key = (rule.id, path, line)
             if key in seen:
                 continue

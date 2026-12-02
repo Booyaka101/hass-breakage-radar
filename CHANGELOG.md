@@ -6,6 +6,12 @@ and `pyproject.toml` versions always agree (enforced by a test).
 
 ## Unreleased
 
+## 1.22.1 - 2026-12-02
+
+- Stop flagging iCloud3's old YAML configuration notice as a Home Assistant
+  2027.5 blocker. Legacy tracker setup that still does work remains flagged
+  ([#75](https://github.com/Booyaka101/hass-breakage-radar/issues/75)).
+
 ## 1.22.0 - 2026-11-29
 
 Integration and card authors can gate CI on a specific Home Assistant release

@@ -243,6 +243,26 @@ def test_fail_on_never_reports_without_failing(fixtures_dir, local_rules, capsys
     assert "1 finding(s)." in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    ("fixture", "target", "expected"),
+    [
+        ("icloud3_yaml_notice", "2027.5", 0),
+        ("true_positive", "2027.4", 0),
+        ("true_positive", "2027.5", 1),
+    ],
+)
+def test_legacy_tracker_target_gate_distinguishes_yaml_notice(
+    fixtures_dir, local_rules, fixture, target, expected
+):
+    assert main([
+        str(fixtures_dir / fixture),
+        "--rules", str(local_rules),
+        "--fail-on", "target",
+        "--target-version", target,
+        "--require-complete",
+    ]) == expected
+
+
 def test_fail_on_any_is_the_default_release_gate():
     assert is_blocking("2099.1", "any", 90, date(2026, 8, 24))
 

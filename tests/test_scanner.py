@@ -101,6 +101,87 @@ def test_setup_scanner_in_the_wrong_file_is_not_a_platform(rules):
     assert [f.rule_id for f in hits] == ["legacy-device-tracker-platform"]
 
 
+@pytest.mark.parametrize(
+    ("domain", "original", "replacement", "expected"),
+    [
+        ("icloud3", "", "", []),
+        ("other", "", "", ["async_setup_scanner"]),
+        (
+            "icloud3",
+            "    return True",
+            "    await see()\n    return True",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
+            "    Gb.async_add_entities_device_tracker = async_add_entities",
+            "    pass",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
+            "def async_setup_entry(hass, entry, async_add_entities):",
+            "def async_setup_entry(hass):",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
+            "def async_setup_entry(hass, entry, async_add_entities):",
+            "def async_setup_entry(hass, entry, async_add_entities, *, legacy):",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
+            "async def async_setup_entry",
+            "@wrapper\nasync def async_setup_entry",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
+            "    pass",
+            "    pass\n\ndef async_setup_entry(hass, entry, async_add_entities):\n    pass",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
+            "    Gb.async_add_entities_device_tracker",
+            "    return False\n    Gb.async_add_entities_device_tracker",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
+            "from homeassistant.components.device_tracker import TrackerEntity",
+            "def load_base():\n    from homeassistant.components.device_tracker import TrackerEntity",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
+            "iCloud3_DeviceTracker(TrackerEntity)",
+            "iCloud3_DeviceTracker(other.TrackerEntity)",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
+            "    pass",
+            "    pass\n\ndef get_scanner(hass, config):\n    return LegacyScanner()",
+            ["get_scanner"],
+        ),
+    ],
+    ids=[
+        "notice", "other-domain", "legacy-work", "missing-modern-setup", "wrong-entry-signature",
+        "extra-required-argument", "decorated-entry", "redefined-entry", "unreachable-callback",
+        "nested-import", "lookalike-base", "second-hook",
+    ],
+)
+def test_icloud3_notice_exception_is_limited_to_the_audited_hook(
+    rules, fixtures_dir, domain, original, replacement, expected
+):
+    path = fixtures_dir / "icloud3_yaml_notice/custom_components/icloud3/device_tracker.py"
+    source = path.read_text(encoding="utf-8").replace(original, replacement)
+    hits = match_source(f"custom_components/{domain}/device_tracker.py", source, rules)
+    assert [hit.symbol for hit in hits if hit.rule_id == "legacy-device-tracker-platform"] == expected
+
+
 def test_device_scanner_subclass_is_flagged(rules):
     source = (
         "from homeassistant.components.device_tracker import DeviceScanner\n"
