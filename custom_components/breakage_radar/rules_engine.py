@@ -1618,6 +1618,14 @@ def _walk_branches(branch: ast.AST | list[ast.stmt]) -> Iterator[ast.AST]:
             pending.extend(ast.iter_child_nodes(node))
 
 
+def _branch_bindings(branch: ast.AST | list[ast.stmt]) -> Iterator[str | None]:
+    # A walrus in a comprehension can bind in the containing scope. Walking
+    # the whole branch also conservatively catches nested global/nonlocal writes.
+    roots = branch if isinstance(branch, list) else [branch]
+    for root in roots:
+        yield from map(_binding_name, ast.walk(root))
+
+
 def _has_keyword(call: ast.Call, keyword: str) -> bool:
     return any(item.arg == keyword for item in call.keywords)
 
@@ -1649,10 +1657,7 @@ def _via_device_fallback(
     ):
         return False
     # The same registry object must be used on both sides of the capability test.
-    if any(
-        _binding_name(node) == receiver.id
-        for branch in (old_branch, modern_branch) for node in _walk_branches(branch)
-    ):
+    if receiver.id in _branch_bindings(old_branch) or receiver.id in _branch_bindings(modern_branch):
         return False
     return any(
         isinstance(node, ast.Call) and _receiver_call(node, receiver.id, "async_get_or_create")
@@ -1727,11 +1732,23 @@ def _astral_fallback_flags(tree: ast.Module, bindings: dict[str, list[ast.AST]])
 def _fallback_branches(
     call: ast.Call, parents: dict[ast.AST, tuple[ast.AST, str]]
 ) -> Iterator[tuple[ast.expr, ast.AST | list[ast.stmt], ast.AST | list[ast.stmt]]]:
-    """Yield an absence branch and its opposite without crossing a scope."""
+    """Yield an absence branch or an immediate fallback after a modern return."""
     current: ast.AST = call
     while current in parents:
         parent, field = parents[current]
         if isinstance(parent, _FALLBACK_SCOPES):
+            if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)) and field == "body":
+                index = parent.body.index(current)
+                if index:
+                    guard = parent.body[index - 1]
+                    if (
+                        isinstance(guard, ast.If) and not guard.orelse
+                        and len(guard.body) == 1 and isinstance(guard.body[0], ast.Return)
+                        and not (
+                            isinstance(guard.test, ast.UnaryOp) and isinstance(guard.test.op, ast.Not)
+                        )
+                    ):
+                        yield guard.test, current, guard.body
             return
         if isinstance(parent, (ast.If, ast.IfExp)):
             test = parent.test
@@ -1846,14 +1863,17 @@ def match_source(
             == ("custom_components", "icloud3", "device_tracker.py")
             else None
         )
-        guarded_lines = (
-            _guarded_fallback_lines(tree, rule.id)
-            if (rule.id == "device-info-via-device" and "async_get_device_by_identifier" in source)
+        could_be_guarded = (
+            (rule.id == "device-info-via-device" and "async_get_device_by_identifier" in source)
             or (rule.id == "core-call-get-astral-location" and "get_astral_observer" in source)
-            else ()
         )
+        guarded_lines: set[int] | None = None
         for line, symbol in handler(matcher, tree, imports):
-            if line == notice_line or line in guarded_lines:
+            if line == notice_line:
+                continue
+            if could_be_guarded and guarded_lines is None:
+                guarded_lines = _guarded_fallback_lines(tree, rule.id)
+            if guarded_lines and line in guarded_lines:
                 continue
             key = (rule.id, path, line)
             if key in seen:
