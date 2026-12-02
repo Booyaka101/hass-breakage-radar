@@ -59,11 +59,13 @@ from tools.rules_engine import (  # noqa: E402
     VERSION_RE,
     Rule,
     base_names,
+    build_import_map,
     decorated_as_property,
     is_future,
     is_pending,
     normalise_version,
     parse_version,
+    resolve_imported_name,
 )
 
 CORE_TARBALL = "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/{ref}"
@@ -103,6 +105,11 @@ DEPRECATED_CONSTANT_CALLS = frozenset(
 )
 
 _DEPRECATED_PREFIX = "_DEPRECATED_"
+_DEPRECATION_HELPER = "homeassistant.helpers.deprecation"
+_ENTITY_MEMBER_CALLS = {
+    f"{_DEPRECATION_HELPER}.DeprecatedEntityProperty",
+    f"{_DEPRECATION_HELPER}.DeprecatedEntityAttr",
+}
 
 #: Minimum length for a *bare* auto-derived symbol to be trusted as a matcher.
 #: Short names like ``async_listen`` collide with everybody's own helpers.
@@ -910,6 +917,133 @@ def extract_deprecated_constants(
         }
 
 
+def extract_deprecated_entity_members(
+    path: str, source: bytes, unparsed: list[str] | None = None
+) -> Iterator[dict[str, Any]]:
+    """Read the descriptors registered by an entity base's subclass hook."""
+    tree = _parse_if_interesting(path, source, b"migrate_deprecated_entity_members", unparsed)
+    if tree is None:
+        return
+    imports = build_import_map(tree, top_level=True)
+    module = module_of(path)
+    for cls in tree.body:
+        if not isinstance(cls, ast.ClassDef):
+            continue
+        hook = next(
+            (
+                stmt for stmt in reversed(cls.body)
+                if isinstance(stmt, ast.FunctionDef) and stmt.name == "__init_subclass__"
+            ),
+            None,
+        )
+        if hook is None or not _registers_entity_members(cls.name, hook, imports):
+            continue
+        for stmt in cls.body:
+            if isinstance(stmt, ast.AnnAssign):
+                target = stmt.target
+            elif isinstance(stmt, ast.Assign) and len(stmt.targets) == 1:
+                target = stmt.targets[0]
+            else:
+                continue
+            if not isinstance(target, ast.Name) or not isinstance(stmt.value, ast.Call):
+                continue
+            call = stmt.value
+            func = call.func.value if isinstance(call.func, ast.Subscript) else call.func
+            callee = resolve_imported_name(func, imports)
+            if callee not in _ENTITY_MEMBER_CALLS:
+                continue
+            kwargs = {kw.arg: kw.value for kw in call.keywords}
+            replacement = _literal(call.args[0] if call.args else kwargs.get("replacement"))
+            version = _literal(
+                call.args[1] if len(call.args) > 1 else kwargs.get("breaks_in_ha_version")
+            )
+            if not replacement or not replacement.isidentifier() or not version:
+                continue
+            yield {
+                "callee": callee,
+                "version": version,
+                "symbol": target.id,
+                "module": module,
+                "base": cls.name,
+                "replacement": replacement,
+                "path": path,
+                "line": stmt.lineno,
+            }
+
+
+def _registers_entity_members(
+    base: str, hook: ast.FunctionDef, imports: dict[str, str]
+) -> bool:
+    params = hook.args.posonlyargs + hook.args.args
+    if not params:
+        return False
+    for stmt in hook.body:
+        if isinstance(stmt, (ast.Return, ast.Raise)):
+            break
+        if not isinstance(stmt, ast.Expr) or not isinstance(call := stmt.value, ast.Call):
+            continue
+        if resolve_imported_name(call.func, imports) != f"{_DEPRECATION_HELPER}.migrate_deprecated_entity_members":
+            continue
+        kwargs = {kw.arg: kw.value for kw in call.keywords}
+        child = call.args[0] if call.args else kwargs.get("cls")
+        owner = call.args[1] if len(call.args) > 1 else kwargs.get("base")
+        if isinstance(child, ast.Name) and child.id == params[0].arg:
+            if isinstance(owner, ast.Name) and owner.id == base:
+                return True
+    return False
+
+
+def _entity_package_exports(
+    path: str, source: bytes, unparsed: list[str] | None = None
+) -> Iterator[tuple[str, str]]:
+    """Find exact direct re-exports from modules within a core platform."""
+    if not path.startswith("homeassistant/components/") or path.count("/") != 3:
+        return
+    if not path.endswith("/__init__.py"):
+        return
+    tree = _parse_if_interesting(path, source, b"from ", unparsed)
+    if tree is None:
+        return
+    module = module_of(path)
+    for name, target in build_import_map(tree, top_level=True).items():
+        if target.startswith(".") and not target.startswith(".."):
+            target = f"{module}{target}"
+        if target.startswith(f"{module}.") and target.count(".") > module.count(".") + 1:
+            yield target, f"{module}.{name}"
+
+
+def _entity_member_rule(
+    record: dict[str, Any], release: str, exports: dict[str, list[str]],
+) -> dict[str, Any]:
+    module, base = record["module"], record["base"]
+    name, replacement = record["symbol"], record["replacement"]
+    canonical = f"{module}.{base}"
+    bases = [canonical, *sorted(set(exports.get(canonical, ())))]
+    native_names = [replacement]
+    if record["callee"].endswith(".DeprecatedEntityProperty"):
+        native_names.append(f"_attr_{replacement}")
+    scope = module.removeprefix("homeassistant.").removeprefix("components.")
+    rule_id = f"core-entity-member-{_slug(scope)}-{_slug(base)}-{_slug(name)}"
+    if len(rule_id) > 90:
+        rule_id = f"{rule_id[:77]}-{hashlib.sha256(rule_id.encode()).hexdigest()[:12]}"
+    return {
+        "id": rule_id,
+        "symbol": f"{base}.{name}",
+        "message": (
+            f"Defines `{name}` on a subclass of `{base}`. This stops working in "
+            f"Home Assistant {release}; use `{replacement}` instead."
+        ),
+        "match": {
+            "type": "entity_member",
+            "names": [name],
+            "bases": bases,
+            "native_names": native_names,
+        },
+        "confidence": "high",
+        "replacement": replacement,
+    }
+
+
 def _import_rule(record: dict[str, Any], release: str) -> dict[str, Any]:
     """The rule for one deprecated import, as ``build_rules`` wants it."""
     symbol = record["symbol"]
@@ -970,15 +1104,15 @@ def _issue_message(callee: str, record: dict[str, Any], release: str) -> str:
 
 
 def _rule_message(
-    imported: dict[str, Any] | None,
+    declared: dict[str, Any] | None,
     matcher: dict[str, Any] | None,
     callee: str,
     symbol: str,
     record: dict[str, Any],
     release: str,
 ) -> str:
-    if imported:
-        return imported["message"]
+    if declared:
+        return declared["message"]
     if callee in ISSUE_CALLS:
         return _issue_message(callee, record, release)
     what = record["what"]
@@ -993,6 +1127,8 @@ def build_rules(
     records: list[dict[str, Any]],
     pending_floor: str,
     discarded: list[dict[str, Any]] | None = None,
+    *,
+    entity_exports: dict[str, list[str]] | None = None,
 ) -> list[dict[str, Any]]:
     """Collapse raw call sites into deduplicated, published rules.
 
@@ -1016,12 +1152,17 @@ def build_rules(
 
         release = normalise_version(version)
         imported = _import_rule(record, release) if callee in DEPRECATED_CONSTANT_CALLS else None
+        member = (
+            _entity_member_rule(record, release, entity_exports or {})
+            if callee in _ENTITY_MEMBER_CALLS else None
+        )
+        declared = imported or member
 
-        if imported:
-            matcher = imported["match"]
-            symbol = imported["symbol"]
-            kind = "import"
-            rule_id = imported["id"]
+        if declared:
+            matcher = declared["match"]
+            symbol = declared["symbol"]
+            kind = "import" if imported else "attr"
+            rule_id = declared["id"]
         else:
             rejected: list[tuple[str, str]] = []
             matcher = (
@@ -1085,15 +1226,15 @@ def build_rules(
             id=rule_id,
             kind=kind,
             symbol=symbol,
-            message=_rule_message(imported, matcher, callee, symbol, record, release),
+            message=_rule_message(declared, matcher, callee, symbol, record, release),
             breaks_in=release,
             source=f"homeassistant/{record['path'].split('homeassistant/', 1)[-1]}:{record['line']}"
             if record["path"].startswith("homeassistant/")
             else f"{record['path']}:{record['line']}",
             origin="core-ast",
-            confidence=imported["confidence"] if imported else "medium",
+            confidence=declared["confidence"] if declared else "medium",
             match=matcher,
-            replacement=imported["replacement"] if imported else None,
+            replacement=declared["replacement"] if declared else None,
         )
         payload = rule.to_dict()
         payload["expired"] = not is_pending(release, pending_floor)
@@ -1231,20 +1372,26 @@ def main(argv: list[str] | None = None) -> int:
     unparsed: list[str] = []
     files = 0
     imports = 0
+    members = 0
+    entity_exports: dict[str, list[str]] = {}
     for path, source in iter_core_python(tarball):
         files += 1
         records.extend(extract_from_source(path, source, unparsed))
-        # Core announces removals two ways. Reading only report_usage() missed
-        # the DeprecatedAlias class entirely until the #25 log audit found a
-        # real integration warned about one.
         found = list(extract_deprecated_constants(path, source, unparsed))
         imports += len(found)
         records.extend(found)
+        found = list(extract_deprecated_entity_members(path, source, unparsed))
+        members += len(found)
+        records.extend(found)
+        for canonical, exported in _entity_package_exports(path, source, unparsed):
+            entity_exports.setdefault(canonical, []).append(exported)
     LOGGER.info(
-        "scanned %d core files, %d deprecation call sites, %d deprecated import(s)",
+        "scanned %d core files, %d deprecation call sites, %d deprecated import(s), "
+        "%d deprecated entity member(s)",
         files,
-        len(records) - imports,
+        len(records) - imports - members,
         imports,
+        members,
     )
     if unparsed:
         LOGGER.warning(
@@ -1256,7 +1403,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     discarded: list[dict[str, Any]] = []
-    rules = build_rules(records, latest.floor, discarded)
+    rules = build_rules(records, latest.floor, discarded, entity_exports=entity_exports)
     discarded.sort(
         key=lambda d: (parse_version(d["breaks_in"]), d["symbol"], d["source"])
     )

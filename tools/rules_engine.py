@@ -9,6 +9,8 @@ Twelve matcher types cover every deprecation Breakage Radar currently ships:
 ``moduledef``          a module-level ``def``/``async def`` with one of ``names``
 ``classbase``          a ``class`` whose base list mentions one of ``bases``
 ``attr``               a property or ``_attr_`` assignment named in ``names``
+``entity_member``      a class member in ``names`` on a subclass of an exact
+                       imported base, unless it also provides a replacement
 ``attr_access``        reading ``something.<name>`` for a name in ``names``
 ``attr_access_typed``  ``attr_access`` restricted to receivers proved, by
                        single-file inference, to hold an object from the
@@ -59,13 +61,14 @@ import ast
 import re
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
-from typing import Any, Collection, Iterable, Iterator
+from typing import Any, Callable, Collection, Iterable, Iterator
 
 MATCHER_TYPES = frozenset(
     {
         "moduledef",
         "classbase",
         "attr",
+        "entity_member",
         "attr_access",
         "attr_access_typed",
         "container_use",
@@ -82,7 +85,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 13
+ENGINE_VERSION = 17
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -325,7 +328,14 @@ def _dotted(node: ast.expr) -> str | None:
     return ".".join(reversed(parts))
 
 
-def build_import_map(tree: ast.Module) -> dict[str, str]:
+def resolve_imported_name(node: ast.expr, bindings: dict[str, str]) -> str | None:
+    if (dotted := _dotted(node)) is None:
+        return None
+    head, dot, tail = dotted.partition(".")
+    return f"{bindings[head]}{dot}{tail}" if head in bindings else None
+
+
+def build_import_map(tree: ast.Module, *, top_level: bool = False) -> dict[str, str]:
     """Map every locally bound name to the dotted path it refers to.
 
     ``from homeassistant.helpers.entity import async_generate_entity_id``
@@ -336,8 +346,28 @@ def build_import_map(tree: ast.Module) -> dict[str, str]:
     This is what lets a rule distinguish ``entity_registry.async_generate_entity_id``
     (deprecated in 2027.2) from ``entity.async_generate_entity_id`` (not
     deprecated) -- two different functions that share a name.
+
+    ``top_level`` limits the map to module imports and discards bindings that
+    later statements can replace. Use it when proving a module's exports.
     """
-    return _import_bindings(ast.walk(tree))
+    if not top_level:
+        return _import_bindings(ast.walk(tree))
+    bindings: dict[str, str] = {}
+    def resolve(expr: ast.expr) -> str | None:
+        return resolve_imported_name(expr, bindings)
+
+    for stmt in _runtime_statements(tree.body, resolve):
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            bindings.update(_import_bindings([stmt]))
+        else:
+            names = (
+                _namespace_changes(stmt)
+                if isinstance(stmt, (*_CONDITIONAL_SCOPE, ast.Delete, ast.AugAssign))
+                else _class_namespace_names(stmt)
+            )
+            for name in names:
+                bindings.pop(name, None)
+    return bindings
 
 
 def _import_bindings(nodes: Iterable[ast.AST]) -> dict[str, str]:
@@ -566,6 +596,350 @@ def _assign_target_name(target: ast.expr) -> str | None:
     if isinstance(target, ast.Attribute):
         return target.attr
     return None
+
+
+def _class_namespace_names(node: ast.stmt) -> Iterator[str]:
+    """Names bound by a direct statement, not annotations or instance writes."""
+    if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+        yield node.name
+    elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        for target in targets:
+            yield from _bound_target_names(target)
+    elif isinstance(node, ast.AugAssign):
+        yield from _bound_target_names(node.target)
+    elif isinstance(node, ast.TypeAlias):
+        yield node.name.id
+    elif isinstance(node, (ast.Import, ast.ImportFrom)):
+        for alias in node.names:
+            if alias.name != "*":
+                yield alias.asname or alias.name.partition(".")[0]
+
+
+def _bound_target_names(target: ast.expr) -> Iterator[str]:
+    if isinstance(target, ast.Name):
+        yield target.id
+    elif isinstance(target, (ast.Tuple, ast.List)):
+        for item in target.elts:
+            yield from _bound_target_names(item)
+    elif isinstance(target, ast.Starred):
+        yield from _bound_target_names(target.value)
+
+
+def _namespace_changes(node: ast.AST) -> Iterator[str]:
+    """Bindings possibly changed by a conditional statement in this scope."""
+    pending = [node]
+    while pending:
+        child = pending.pop()
+        if isinstance(child, ast.stmt):
+            yield from _class_namespace_names(child)
+        if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            continue
+        if isinstance(child, (ast.For, ast.AsyncFor, ast.NamedExpr, ast.AugAssign)):
+            yield from _bound_target_names(child.target)
+        elif isinstance(child, ast.Delete):
+            for target in child.targets:
+                yield from _bound_target_names(target)
+        elif isinstance(child, ast.withitem) and child.optional_vars:
+            yield from _bound_target_names(child.optional_vars)
+        elif isinstance(child, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and child.name:
+            yield child.name
+        elif isinstance(child, ast.MatchMapping) and child.rest:
+            yield child.rest
+        pending.extend(ast.iter_child_nodes(child))
+
+
+_CONDITIONAL_SCOPE = (
+    ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.TryStar, ast.With, ast.AsyncWith, ast.Match
+)
+
+
+def _runtime_statements(
+    statements: list[ast.stmt], resolve: Callable[[ast.expr], object],
+) -> Iterator[ast.stmt]:
+    """Flatten only branches with a provable runtime truth value."""
+    for stmt in statements:
+        if isinstance(stmt, ast.If):
+            test = stmt.test
+            negate = False
+            while isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+                negate = not negate
+                test = test.operand
+            if isinstance(test, ast.Constant) and isinstance(test.value, bool):
+                test_value = test.value
+            elif resolve(test) == "typing.TYPE_CHECKING":
+                test_value = False
+            else:
+                yield stmt
+                continue
+            yield from _runtime_statements(stmt.body if test_value != negate else stmt.orelse, resolve)
+        else:
+            yield stmt
+
+
+@dataclass(eq=False)
+class _EntityClass:
+    path: str
+    bases: tuple[_EntityRef, ...]
+    members: dict[str, int]
+    uncertain: set[str]
+    generic: bool
+    custom_subscription: bool
+
+
+@dataclass(frozen=True)
+class _EntitySubscription:
+    origin: _EntityClass | str
+
+
+type _EntityRef = _EntityClass | _EntitySubscription | str
+_GENERIC_BASE = "typing.Generic"
+
+
+class _EntityMemberScan:
+    """Project class bindings, without retaining trees or importing user code."""
+
+    def __init__(self, rules: list[Rule]) -> None:
+        self.rules = [
+            rule for rule in rules
+            if (match := rule.match)
+            and match.get("type") == "entity_member"
+            and all(match.get(key) for key in ("names", "native_names", "bases"))
+        ]
+        self.aliases = {
+            base: m["bases"][0] for r in self.rules if (m := r.match) for base in m["bases"]
+        }
+        self.names = {
+            name for r in self.rules if (m := r.match)
+            for name in (*m["names"], *m["native_names"])
+        }
+        self.classes: list[_EntityClass] = []
+        self.modules: dict[str, dict[str, _EntityRef]] = {}
+
+    def collect(self, path: str, tree: ast.Module) -> None:
+        parts = PurePosixPath(path).with_suffix("").parts
+        package = parts[:-1]
+        module = ".".join(package if parts[-1:] == ("__init__",) else parts)
+        bindings: dict[str, _EntityRef] = {}
+
+        def resolve(expr: ast.expr) -> _EntityRef | None:
+            if isinstance(expr, ast.Subscript) and not isinstance(expr.value, ast.Subscript):
+                origin = resolve(expr.value)
+                if isinstance(origin, (_EntityClass, str)):
+                    return _EntitySubscription(origin)
+                return None
+            if (dotted := _dotted(expr)) is None:
+                return None
+            head, dot, tail = dotted.partition(".")
+            bound = bindings.get(head)
+            if dot:
+                return f"{bound}.{tail}" if isinstance(bound, str) else None
+            return bound
+
+        for node in _runtime_statements(tree.body, resolve):
+            if isinstance(node, ast.ImportFrom) and node.level:
+                if node.level > len(package):
+                    continue
+                prefix = ".".join(package[: len(package) - node.level + 1])
+                parent = f"{prefix}.{node.module}" if node.module else prefix
+                bindings.update(
+                    (a.asname or a.name, f"{parent}.{a.name}")
+                    for a in node.names if a.name != "*"
+                )
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                bindings.update(_import_bindings([node]))
+            elif isinstance(node, ast.ClassDef):
+                bases = tuple(
+                    resolve(base) or f"?{path}:{node.lineno}:{i}"
+                    for i, base in enumerate(node.bases)
+                    if not (isinstance(base, ast.Name) and base.id == "object" and "object" not in bindings)
+                )
+                standard_generic = _EntitySubscription(_GENERIC_BASE) in bases
+                if node.type_params and not standard_generic:
+                    bases += (_GENERIC_BASE,)
+                members: dict[str, int] = {}
+                uncertain: set[str] = set()
+                class_imports = {name: value for name, value in bindings.items() if isinstance(value, str)}
+                special = "__class_getitem__"
+                custom_subscription = bool(node.decorator_list) or any(
+                    kw.arg in {"metaclass", None} for kw in node.keywords
+                )
+
+                def resolve_class_import(expr: ast.expr) -> str | None:
+                    return resolve_imported_name(expr, class_imports)
+
+                for stmt in _runtime_statements(node.body, resolve_class_import):
+                    for name in _class_namespace_names(stmt):
+                        class_imports.pop(name, None)
+                        custom_subscription |= name == special
+                        if name in self.names:
+                            members[name] = stmt.lineno
+                            uncertain.discard(name)
+                    if isinstance(stmt, ast.Delete):
+                        for target in stmt.targets:
+                            for name in _bound_target_names(target):
+                                members.pop(name, None)
+                                uncertain.discard(name)
+                                class_imports.pop(name, None)
+                    elif isinstance(stmt, (ast.Import, ast.ImportFrom)):
+                        class_imports.update(_import_bindings([stmt]))
+                    elif isinstance(stmt, _CONDITIONAL_SCOPE):
+                        changed = set(_namespace_changes(stmt))
+                        uncertain.update(self.names.intersection(changed))
+                        custom_subscription |= special in changed
+                        for name in changed:
+                            class_imports.pop(name, None)
+                cls = _EntityClass(
+                    path, bases, members, uncertain, bool(node.type_params) or standard_generic, custom_subscription,
+                )
+                self.classes.append(cls)
+                # Core sees the class before decorators run, but a decorator
+                # can replace the object subsequently exported under that name.
+                if node.decorator_list:
+                    bindings.pop(node.name, None)
+                else:
+                    bindings[node.name] = cls
+            else:
+                value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
+                alias = resolve(value) if value is not None else None
+                for name in _class_namespace_names(node):
+                    if alias is None:
+                        bindings.pop(name, None)
+                    else:
+                        bindings[name] = alias
+                if isinstance(node, ast.Delete):
+                    for target in node.targets:
+                        for name in _bound_target_names(target):
+                            bindings.pop(name, None)
+                elif isinstance(node, _CONDITIONAL_SCOPE):
+                    for name in _namespace_changes(node):
+                        bindings.pop(name, None)
+        # A module and package can map to the same dotted name. Do not select
+        # one based on traversal order.
+        self.modules[module] = {} if module in self.modules else bindings
+
+    def findings(self) -> list[Finding]:
+        def resolve(ref: _EntityRef) -> _EntityClass | str:
+            visiting: set[str] = set()
+            while isinstance(ref, str) and ref not in visiting:
+                if ref in self.aliases:
+                    return self.aliases[ref]
+                visiting.add(ref)
+                module, _, name = ref.rpartition(".")
+                target = self.modules.get(module, {}).get(name)
+                if target is None:
+                    break
+                ref = target
+            if isinstance(ref, _EntitySubscription):
+                origin = resolve(ref.origin)
+                if origin == _GENERIC_BASE:
+                    return _GENERIC_BASE
+                if isinstance(origin, _EntityClass) and origin.generic:
+                    parents = lineage(origin)
+                    if parents and all(
+                        not node.custom_subscription if isinstance(node, _EntityClass)
+                        else node in self.aliases or node == _GENERIC_BASE
+                        for node in parents
+                    ):
+                        return origin
+                return f"?subscription:{id(ref)}"
+            return ref
+
+        cache: dict[_EntityClass, tuple[_EntityClass | str, ...]] = {}
+
+        def lineage(cls: _EntityClass) -> tuple[_EntityClass | str, ...]:
+            if cls in cache:
+                return cache[cls]
+            cache[cls] = ()  # An import or inheritance cycle proves nothing.
+            bases = [resolve(base) for base in cls.bases]
+            if len(set(bases)) != len(bases):
+                return ()
+            parents = [lineage(b) if isinstance(b, _EntityClass) else (b,) for b in bases]
+            if not all(parents):
+                return ()
+            # C3, the same ordering Python uses for multiple inheritance.
+            chains = [list(chain) for chain in (*parents, bases) if chain]
+            order: list[_EntityClass | str] = [cls]
+            while chains:
+                head = next(
+                    (chain[0] for chain in chains if not any(chain[0] in other[1:] for other in chains)),
+                    None,
+                )
+                if head is None:
+                    return ()
+                order.append(head)
+                for chain in chains:
+                    if chain[0] == head:
+                        chain.pop(0)
+                chains = [chain for chain in chains if chain]
+            cache[cls] = tuple(order)
+            return cache[cls]
+
+        def proven_providers(
+            order: tuple[_EntityClass | str, ...], cls: _EntityClass
+        ) -> set[_EntityClass]:
+            opaque = {item for item in order if isinstance(item, str)} - self.aliases.keys() - {_GENERIC_BASE}
+            if not opaque:
+                return {item for item in order if isinstance(item, _EntityClass)}
+
+            # An unknown base may inherit the same mixin and move it back in
+            # the real C3 order. Only explicit ordering constraints survive
+            # adding those unknown edges.
+            before: dict[_EntityClass | str, set[_EntityClass | str]] = {}
+            for item in order:
+                if isinstance(item, _EntityClass):
+                    chain = (item, *(resolve(base) for base in item.bases))
+                    for left, right in zip(chain, chain[1:], strict=False):
+                        before.setdefault(right, set()).add(left)
+
+            sure = set(order)
+            for base in opaque:
+                precedes: set[_EntityClass | str] = set()
+                pending = list(before.get(base, ()))
+                while pending:
+                    node = pending.pop()
+                    if node not in precedes:
+                        precedes.add(node)
+                        pending.extend(before.get(node, ()))
+                sure.intersection_update(precedes)
+            return {cls} | {item for item in sure if isinstance(item, _EntityClass)}
+
+        results: dict[tuple[str, str, int], Finding] = {}
+        for cls in self.classes:
+            try:
+                order = lineage(cls)
+            except RecursionError:  # Unusually deep or malformed inheritance.
+                continue
+            providers = None
+            for rule in self.rules:
+                match = rule.match
+                base = match["bases"][0]
+                if base not in order:
+                    continue
+                for name in match["names"]:
+                    for provider in order:
+                        if isinstance(provider, str):
+                            if provider == _GENERIC_BASE:
+                                continue
+                            # The core descriptor ends the search. An opaque
+                            # external base anywhere before it may also shadow.
+                            break
+                        if name in provider.uncertain or any(
+                            n in provider.members or n in provider.uncertain
+                            for n in match["native_names"]
+                        ):
+                            break
+                        if name in provider.members:
+                            if providers is None:
+                                providers = proven_providers(order, cls)
+                            if provider in providers and _file_allowed(match, provider.path):
+                                line = provider.members[name]
+                                results[rule.id, provider.path, line] = Finding(
+                                    rule_id=rule.id, breaks_in=normalise_version(rule.breaks_in),
+                                    file=provider.path, line=line, confidence=rule.confidence, symbol=name,
+                                )
+                            break
+        return sorted(results.values(), key=lambda f: (f.file, f.line, f.rule_id))
 
 
 def _awaited_calls(tree: ast.Module) -> set[int]:
@@ -1827,7 +2201,8 @@ def _guarded_fallback_lines(tree: ast.Module, rule_id: str) -> set[int]:
 
 
 def match_source(
-    path: str, source: str | bytes, rules: Iterable[Rule], stats: ScanStats | None = None
+    path: str, source: str | bytes, rules: Iterable[Rule], stats: ScanStats | None = None,
+    *, _entity_scan: _EntityMemberScan | None = None,
 ) -> list[Finding]:
     """Parse ``source`` and return every finding for ``rules``.
 
@@ -1859,6 +2234,13 @@ def match_source(
     imports = build_import_map(tree)
     seen: set[tuple[str, str, int]] = set()
     findings: list[Finding] = []
+
+    rules = list(rules)
+    entity_scan = _entity_scan if _entity_scan is not None else _EntityMemberScan(rules)
+    if entity_scan.rules:
+        entity_scan.collect(path, tree)
+        if _entity_scan is None:
+            findings.extend(entity_scan.findings())
 
     for rule in rules:
         matcher = rule.match
@@ -1923,11 +2305,18 @@ def scan_sources(
     verdict whichever side looked at it.
     """
     rules = list(rules)
-    findings = [
-        finding
-        for path, source in python
-        for finding in match_source(path, source, rules, stats)
-    ]
+    scans: dict[str, _EntityMemberScan] = {}
+    findings: list[Finding] = []
+    for path, source in python:
+        # Cross-component dependencies may not be installed. Keep project
+        # resolution scoped to the same component in every scanner.
+        parts = path.split("/", 2)
+        scope = parts[1] if len(parts) == 3 and parts[0] == "custom_components" else ""
+        if scope not in scans:
+            scans[scope] = _EntityMemberScan(rules)
+        findings.extend(match_source(path, source, rules, stats, _entity_scan=scans[scope]))
+    for scan in scans.values():
+        findings.extend(scan.findings())
     js_findings = [
         finding
         for path, text in javascript

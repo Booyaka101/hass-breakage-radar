@@ -658,6 +658,16 @@ an exact module has no receiver to infer, so the 18-character gate does not appl
 are keyed on the deprecating module, never the symbol alone, because the same name
 imported from the replacement path is the fix rather than the problem.
 
+Core's `DeprecatedEntityProperty` and `DeprecatedEntityAttr` declarations become
+`entity_member` rules when the base class registers them in `__init_subclass__`.
+Radar checks direct definitions on subclasses it can trace to that exact Home
+Assistant base, including imported base classes and mixins in the same
+integration. It reports the definition Home Assistant would pick, not every
+class that inherits it. It can follow explicit local generic bases and imports
+chosen by a proven `TYPE_CHECKING` branch. It does not infer dynamic definitions,
+instance accesses, or inheritance through external dependencies. If an
+unresolved base could win over an inherited member, Radar does not flag it.
+
 Core deletes a deprecation shim in the release it removes the API in, so the marker a
 rule was read from disappears at the moment the rule matters most: the API is already
 gone on `dev`, and the repositories still calling it break on the release everybody is
@@ -733,6 +743,7 @@ an implausible fraction of the catalogue is visible rather than quietly taxing e
 | `moduledef` | a module-level `def`/`async def` with one of `names` |
 | `classbase` | a `class` deriving from one of `bases` |
 | `attr` | a property or `_attr_` assignment named in `names` |
+| `entity_member` | a class member in `names` on a subclass of an exact imported base in `bases`, unless the same class supplies one of the replacements in `native_names` |
 | `attr_access` | reading `something.<name>` |
 | `attr_access_typed` | reading `something.<name>` where the receiver is first proved, by single-file inference, to come from the helper module the matcher names — built for `DeviceEntry.config_entries`, whose name collides with `hass.config_entries` |
 | `container_use` | a *deprecated use* of a container attribute on a proved registry: subscription, a lookup method, or membership by device id on `registry.devices`. Iterating the very same attribute stays supported |

@@ -50,7 +50,7 @@ inputs:
   python-version:
     description: "Python used to parse your source. Newer parses more syntax."
     required: false
-    default: "3.13"
+    default: "3.14"
 
 runs:
   using: composite

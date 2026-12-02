@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-02T03:30:02Z",
+  "generated_utc": "2026-12-02T05:12:06Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.11",
   "rc_release": "2026.12",
   "pending_floor": "2026.12",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "46b1780da0a7d9f022e6ede010bc8595795e09f21fcb27b4b63af055666e9e09",
+  "core_tarball_sha256": "dd77a293cbaf2fcc3a667d4c20d4605eb683a3a3dcb208f1288900e48c20fdc6",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 172,
-    "future": 157,
-    "matchable_future": 75,
+    "total": 192,
+    "future": 177,
+    "matchable_future": 95,
     "core_files_scanned": 11262,
     "core_files_unparsed": 0,
     "markers_discarded": 2,
     "markers_discarded_pending": 2,
     "retained": 2,
-    "from_core_ast": 145,
+    "from_core_ast": 165,
     "from_manual": 27,
     "from_blog": 0
   },
@@ -2838,6 +2838,576 @@
       "expired": false
     },
     {
+      "id": "core-entity-member-climate-entity-climateentity-attr-current-temperature",
+      "kind": "attr",
+      "symbol": "ClimateEntity._attr_current_temperature",
+      "message": "Defines `_attr_current_temperature` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_current_temperature` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/climate/entity.py:317",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "_attr_native_current_temperature",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "_attr_current_temperature"
+        ],
+        "bases": [
+          "homeassistant.components.climate.entity.ClimateEntity",
+          "homeassistant.components.climate.ClimateEntity"
+        ],
+        "native_names": [
+          "_attr_native_current_temperature"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L317"
+    },
+    {
+      "id": "core-entity-member-climate-entity-climateentity-attr-target-temperature",
+      "kind": "attr",
+      "symbol": "ClimateEntity._attr_target_temperature",
+      "message": "Defines `_attr_target_temperature` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_target_temperature` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/climate/entity.py:333",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "_attr_native_target_temperature",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "_attr_target_temperature"
+        ],
+        "bases": [
+          "homeassistant.components.climate.entity.ClimateEntity",
+          "homeassistant.components.climate.ClimateEntity"
+        ],
+        "native_names": [
+          "_attr_native_target_temperature"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L333"
+    },
+    {
+      "id": "core-entity-member-climate-entity-climateentity-attr-target-temperature-high",
+      "kind": "attr",
+      "symbol": "ClimateEntity._attr_target_temperature_high",
+      "message": "Defines `_attr_target_temperature_high` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_target_temperature_high` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/climate/entity.py:357",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "_attr_native_target_temperature_high",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "_attr_target_temperature_high"
+        ],
+        "bases": [
+          "homeassistant.components.climate.entity.ClimateEntity",
+          "homeassistant.components.climate.ClimateEntity"
+        ],
+        "native_names": [
+          "_attr_native_target_temperature_high"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L357"
+    },
+    {
+      "id": "core-entity-member-climate-entity-climateentity-attr-target-temperature-low",
+      "kind": "attr",
+      "symbol": "ClimateEntity._attr_target_temperature_low",
+      "message": "Defines `_attr_target_temperature_low` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_target_temperature_low` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/climate/entity.py:376",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "_attr_native_target_temperature_low",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "_attr_target_temperature_low"
+        ],
+        "bases": [
+          "homeassistant.components.climate.entity.ClimateEntity",
+          "homeassistant.components.climate.ClimateEntity"
+        ],
+        "native_names": [
+          "_attr_native_target_temperature_low"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L376"
+    },
+    {
+      "id": "core-entity-member-climate-entity-climateentity-attr-temperature-unit",
+      "kind": "attr",
+      "symbol": "ClimateEntity._attr_temperature_unit",
+      "message": "Defines `_attr_temperature_unit` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_temperature_unit` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/climate/entity.py:276",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "_attr_native_temperature_unit",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "_attr_temperature_unit"
+        ],
+        "bases": [
+          "homeassistant.components.climate.entity.ClimateEntity",
+          "homeassistant.components.climate.ClimateEntity"
+        ],
+        "native_names": [
+          "_attr_native_temperature_unit"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L276"
+    },
+    {
+      "id": "core-entity-member-climate-entity-climateentity-current-temperature",
+      "kind": "attr",
+      "symbol": "ClimateEntity.current_temperature",
+      "message": "Defines `current_temperature` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `native_current_temperature` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/climate/entity.py:312",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "native_current_temperature",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "current_temperature"
+        ],
+        "bases": [
+          "homeassistant.components.climate.entity.ClimateEntity",
+          "homeassistant.components.climate.ClimateEntity"
+        ],
+        "native_names": [
+          "native_current_temperature",
+          "_attr_native_current_temperature"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L312"
+    },
+    {
+      "id": "core-entity-member-climate-entity-climateentity-target-temperature",
+      "kind": "attr",
+      "symbol": "ClimateEntity.target_temperature",
+      "message": "Defines `target_temperature` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `native_target_temperature` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/climate/entity.py:328",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "native_target_temperature",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "target_temperature"
+        ],
+        "bases": [
+          "homeassistant.components.climate.entity.ClimateEntity",
+          "homeassistant.components.climate.ClimateEntity"
+        ],
+        "native_names": [
+          "native_target_temperature",
+          "_attr_native_target_temperature"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L328"
+    },
+    {
+      "id": "core-entity-member-climate-entity-climateentity-target-temperature-high",
+      "kind": "attr",
+      "symbol": "ClimateEntity.target_temperature_high",
+      "message": "Defines `target_temperature_high` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `native_target_temperature_high` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/climate/entity.py:352",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "native_target_temperature_high",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "target_temperature_high"
+        ],
+        "bases": [
+          "homeassistant.components.climate.entity.ClimateEntity",
+          "homeassistant.components.climate.ClimateEntity"
+        ],
+        "native_names": [
+          "native_target_temperature_high",
+          "_attr_native_target_temperature_high"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L352"
+    },
+    {
+      "id": "core-entity-member-climate-entity-climateentity-target-temperature-low",
+      "kind": "attr",
+      "symbol": "ClimateEntity.target_temperature_low",
+      "message": "Defines `target_temperature_low` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `native_target_temperature_low` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/climate/entity.py:371",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "native_target_temperature_low",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "target_temperature_low"
+        ],
+        "bases": [
+          "homeassistant.components.climate.entity.ClimateEntity",
+          "homeassistant.components.climate.ClimateEntity"
+        ],
+        "native_names": [
+          "native_target_temperature_low",
+          "_attr_native_target_temperature_low"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L371"
+    },
+    {
+      "id": "core-entity-member-climate-entity-climateentity-temperature-unit",
+      "kind": "attr",
+      "symbol": "ClimateEntity.temperature_unit",
+      "message": "Defines `temperature_unit` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `native_temperature_unit` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/climate/entity.py:271",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "native_temperature_unit",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "temperature_unit"
+        ],
+        "bases": [
+          "homeassistant.components.climate.entity.ClimateEntity",
+          "homeassistant.components.climate.ClimateEntity"
+        ],
+        "native_names": [
+          "native_temperature_unit",
+          "_attr_native_temperature_unit"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L271"
+    },
+    {
+      "id": "core-entity-member-water-heater-entity-waterheaterentity-attr-current-temperature",
+      "kind": "attr",
+      "symbol": "WaterHeaterEntity._attr_current_temperature",
+      "message": "Defines `_attr_current_temperature` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_current_temperature` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/water_heater/entity.py:211",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "_attr_native_current_temperature",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "_attr_current_temperature"
+        ],
+        "bases": [
+          "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+          "homeassistant.components.water_heater.WaterHeaterEntity"
+        ],
+        "native_names": [
+          "_attr_native_current_temperature"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L211"
+    },
+    {
+      "id": "core-entity-member-water-heater-entity-waterheaterentity-attr-target-temperature",
+      "kind": "attr",
+      "symbol": "WaterHeaterEntity._attr_target_temperature",
+      "message": "Defines `_attr_target_temperature` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_target_temperature` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/water_heater/entity.py:227",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "_attr_native_target_temperature",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "_attr_target_temperature"
+        ],
+        "bases": [
+          "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+          "homeassistant.components.water_heater.WaterHeaterEntity"
+        ],
+        "native_names": [
+          "_attr_native_target_temperature"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L227"
+    },
+    {
+      "id": "core-entity-member-water-heater-entity-waterheaterentity-attr-target-temperature-high",
+      "kind": "attr",
+      "symbol": "WaterHeaterEntity._attr_target_temperature_high",
+      "message": "Defines `_attr_target_temperature_high` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_target_temperature_high` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/water_heater/entity.py:246",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "_attr_native_target_temperature_high",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "_attr_target_temperature_high"
+        ],
+        "bases": [
+          "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+          "homeassistant.components.water_heater.WaterHeaterEntity"
+        ],
+        "native_names": [
+          "_attr_native_target_temperature_high"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L246"
+    },
+    {
+      "id": "core-entity-member-water-heater-entity-waterheaterentity-attr-target-temperature-low",
+      "kind": "attr",
+      "symbol": "WaterHeaterEntity._attr_target_temperature_low",
+      "message": "Defines `_attr_target_temperature_low` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_target_temperature_low` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/water_heater/entity.py:265",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "_attr_native_target_temperature_low",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "_attr_target_temperature_low"
+        ],
+        "bases": [
+          "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+          "homeassistant.components.water_heater.WaterHeaterEntity"
+        ],
+        "native_names": [
+          "_attr_native_target_temperature_low"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L265"
+    },
+    {
+      "id": "core-entity-member-water-heater-entity-waterheaterentity-attr-temperature-unit",
+      "kind": "attr",
+      "symbol": "WaterHeaterEntity._attr_temperature_unit",
+      "message": "Defines `_attr_temperature_unit` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_temperature_unit` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/water_heater/entity.py:185",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "_attr_native_temperature_unit",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "_attr_temperature_unit"
+        ],
+        "bases": [
+          "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+          "homeassistant.components.water_heater.WaterHeaterEntity"
+        ],
+        "native_names": [
+          "_attr_native_temperature_unit"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L185"
+    },
+    {
+      "id": "core-entity-member-water-heater-entity-waterheaterentity-current-temperature",
+      "kind": "attr",
+      "symbol": "WaterHeaterEntity.current_temperature",
+      "message": "Defines `current_temperature` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `native_current_temperature` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/water_heater/entity.py:206",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "native_current_temperature",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "current_temperature"
+        ],
+        "bases": [
+          "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+          "homeassistant.components.water_heater.WaterHeaterEntity"
+        ],
+        "native_names": [
+          "native_current_temperature",
+          "_attr_native_current_temperature"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L206"
+    },
+    {
+      "id": "core-entity-member-water-heater-entity-waterheaterentity-target-temperature",
+      "kind": "attr",
+      "symbol": "WaterHeaterEntity.target_temperature",
+      "message": "Defines `target_temperature` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `native_target_temperature` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/water_heater/entity.py:222",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "native_target_temperature",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "target_temperature"
+        ],
+        "bases": [
+          "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+          "homeassistant.components.water_heater.WaterHeaterEntity"
+        ],
+        "native_names": [
+          "native_target_temperature",
+          "_attr_native_target_temperature"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L222"
+    },
+    {
+      "id": "core-entity-member-water-heater-entity-waterheaterentity-target-temperature-high",
+      "kind": "attr",
+      "symbol": "WaterHeaterEntity.target_temperature_high",
+      "message": "Defines `target_temperature_high` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `native_target_temperature_high` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/water_heater/entity.py:241",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "native_target_temperature_high",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "target_temperature_high"
+        ],
+        "bases": [
+          "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+          "homeassistant.components.water_heater.WaterHeaterEntity"
+        ],
+        "native_names": [
+          "native_target_temperature_high",
+          "_attr_native_target_temperature_high"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L241"
+    },
+    {
+      "id": "core-entity-member-water-heater-entity-waterheaterentity-target-temperature-low",
+      "kind": "attr",
+      "symbol": "WaterHeaterEntity.target_temperature_low",
+      "message": "Defines `target_temperature_low` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `native_target_temperature_low` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/water_heater/entity.py:260",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "native_target_temperature_low",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "target_temperature_low"
+        ],
+        "bases": [
+          "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+          "homeassistant.components.water_heater.WaterHeaterEntity"
+        ],
+        "native_names": [
+          "native_target_temperature_low",
+          "_attr_native_target_temperature_low"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L260"
+    },
+    {
+      "id": "core-entity-member-water-heater-entity-waterheaterentity-temperature-unit",
+      "kind": "attr",
+      "symbol": "WaterHeaterEntity.temperature_unit",
+      "message": "Defines `temperature_unit` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `native_temperature_unit` instead.",
+      "breaks_in": "2027.11",
+      "source": "homeassistant/components/water_heater/entity.py:180",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "native_temperature_unit",
+      "match": {
+        "type": "entity_member",
+        "names": [
+          "temperature_unit"
+        ],
+        "bases": [
+          "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+          "homeassistant.components.water_heater.WaterHeaterEntity"
+        ],
+        "native_names": [
+          "native_temperature_unit",
+          "_attr_native_temperature_unit"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L180"
+    },
+    {
       "id": "core-prose-accesses-toolresultcontent-tool-result-which-is-deprecated-use-toolresultco",
       "kind": "prose",
       "symbol": "accesses `ToolResultContent.tool_result`, which is deprecated; use `ToolResultCo...",
@@ -3262,5 +3832,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L160"
     }
   ],
-  "blog_merged_utc": "2026-12-02T03:30:02Z"
+  "blog_merged_utc": "2026-12-02T05:12:08Z"
 }
