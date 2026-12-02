@@ -126,6 +126,30 @@ def test_setup_scanner_in_the_wrong_file_is_not_a_platform(rules):
         ),
         (
             "icloud3",
+            "def async_setup_entry(hass, entry, async_add_entities):",
+            "def async_setup_entry(hass, entry, async_add_entities, *, legacy):",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
+            "async def async_setup_entry",
+            "@wrapper\nasync def async_setup_entry",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
+            "    pass",
+            "    pass\n\ndef async_setup_entry(hass, entry, async_add_entities):\n    pass",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
+            "    Gb.async_add_entities_device_tracker",
+            "    return False\n    Gb.async_add_entities_device_tracker",
+            ["async_setup_scanner"],
+        ),
+        (
+            "icloud3",
             "from homeassistant.components.device_tracker import TrackerEntity",
             "def load_base():\n    from homeassistant.components.device_tracker import TrackerEntity",
             ["async_setup_scanner"],
@@ -145,6 +169,7 @@ def test_setup_scanner_in_the_wrong_file_is_not_a_platform(rules):
     ],
     ids=[
         "notice", "other-domain", "legacy-work", "missing-modern-setup", "wrong-entry-signature",
+        "extra-required-argument", "decorated-entry", "redefined-entry", "unreachable-callback",
         "nested-import", "lookalike-base", "second-hook",
     ],
 )

@@ -456,19 +456,41 @@ _ICLOUD3_ENTITY_CALLBACK = ast.dump(
 )
 
 
+def _single_plain_async_def(
+    tree: ast.Module, name: str, args: tuple[str, ...]
+) -> ast.AsyncFunctionDef | None:
+    definitions = [
+        node for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name
+    ]
+    if len(definitions) != 1:
+        return None
+    node = definitions[0]
+    if (
+        not isinstance(node, ast.AsyncFunctionDef)
+        or node.decorator_list
+        or node.args.posonlyargs
+        or node.args.kwonlyargs
+        or node.args.vararg
+        or node.args.kwarg
+        or tuple(arg.arg for arg in node.args.args) != args
+    ):
+        return None
+    return node
+
+
 def _icloud3_yaml_notice_line(tree: ast.Module) -> int | None:
     """Recognize the audited v3.8.0 YAML notice, not arbitrary dual-mode trackers."""
+    entry = _single_plain_async_def(tree, "async_setup_entry", ("hass", "entry", "async_add_entities"))
+    notice = _single_plain_async_def(
+        tree, "async_setup_scanner", ("hass", "config", "see", "discovery_info")
+    )
     imports = _import_bindings(tree.body)
     if (
-        imports.get("Gb") != ".global_variables.GlobalVariables"
+        entry is None
+        or notice is None
+        or imports.get("Gb") != ".global_variables.GlobalVariables"
         or imports.get("TrackerEntity") != "homeassistant.components.device_tracker.TrackerEntity"
-        or not any(
-            isinstance(node, ast.AsyncFunctionDef)
-            and node.name == "async_setup_entry"
-            and [arg.arg for arg in node.args.args] == ["hass", "entry", "async_add_entities"]
-            and any(ast.dump(stmt) == _ICLOUD3_ENTITY_CALLBACK for stmt in node.body)
-            for node in tree.body
-        )
         or not any(
             isinstance(node, ast.ClassDef)
             and any(isinstance(base, ast.Name) and base.id == "TrackerEntity" for base in node.bases)
@@ -476,16 +498,14 @@ def _icloud3_yaml_notice_line(tree: ast.Module) -> int | None:
         )
     ):
         return None
-    for node in tree.body:
-        if not isinstance(node, ast.AsyncFunctionDef) or node.name != "async_setup_scanner":
-            continue
-        body = node.body[1:] if ast.get_docstring(node) is not None else node.body
-        if (
-            not node.decorator_list
-            and [arg.arg for arg in node.args.args] == ["hass", "config", "see", "discovery_info"]
-            and tuple(map(ast.dump, body)) == _ICLOUD3_YAML_NOTICE
-        ):
-            return node.lineno
+    body = notice.body[1:] if ast.get_docstring(notice) is not None else notice.body
+    if tuple(map(ast.dump, body)) != _ICLOUD3_YAML_NOTICE:
+        return None
+    for statement in entry.body:
+        if isinstance(statement, (ast.Return, ast.Raise)):
+            break
+        if ast.dump(statement) == _ICLOUD3_ENTITY_CALLBACK:
+            return notice.lineno
     return None
 
 
