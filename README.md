@@ -251,6 +251,16 @@ that a fix shipped. Each list shows up to four entries. For the full lists, use
 **Download diagnostics** on the integration page. A partial recheck keeps
 warnings it could not verify and clears independently verified fixes.
 
+#### Optional: Pin Upgrade preview to your sidebar
+
+For a verdict-first view, use the [native dashboard example](examples/upgrade-preview-dashboard.yaml).
+In **Settings → Dashboards**, add a dashboard from scratch named **Upgrade preview**
+with the URL `radar-preview` and enable **Show in sidebar**. Open it, choose
+**Edit dashboard → ⋮ → Raw configuration editor**, and paste the example into
+that new dashboard. It uses built-in cards only and leaves your existing
+dashboards and the integration's service page alone. If you renamed any
+Breakage Radar entities, update their IDs in the example before saving.
+
 `sensor.breakage_radar_affected` — the number of installed custom integrations with at
 least one finding. The full report, including every message and link, is one click away
 under **Download diagnostics** on the integration's page.

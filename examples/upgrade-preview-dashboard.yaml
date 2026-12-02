@@ -1,0 +1,109 @@
+views:
+  - title: Upgrade preview
+    path: preview
+    icon: mdi:update
+    cards:
+      - type: markdown
+        content: |
+          {% set preview = 'sensor.breakage_radar_upgrade_preview' %}
+          {% set target = states('sensor.breakage_radar_home_assistant_target') %}
+          {% set status = states(preview) %}
+          {% set step = 'sensor.breakage_radar_next_step' %}
+          {% if not has_value(step) %}
+            {% set step = 'sensor.breakage_radar_what_to_do_next' %}
+          {% endif %}
+          {% set blockers = states('sensor.breakage_radar_target_blockers') | int(0) %}
+          {% if not blockers %}
+            {% set blockers = states('sensor.breakage_radar_blockers_by_target') | int(0) %}
+          {% endif %}
+          ## {{ state_translated(preview) if has_value(preview) else 'Preview unavailable' }}
+
+          **Home Assistant target:** {{ target | e if target not in ['unknown', 'unavailable'] else 'Not set' }}
+
+          {% if states(step) == 'review_blockers' %}
+          Review the deadlines and evidence before upgrading.
+          {% elif states(step) == 'review_unchecked_files' %}
+          Review what Radar couldn't check before upgrading.
+          {% elif has_value(step) %}
+          {{ state_translated(step) }}
+          {% else %}
+          Check that Breakage Radar is installed and its entities are enabled.
+          {% endif %}
+
+          {% if status in ['action_needed', 'action_needed_incomplete', 'incomplete'] %}
+          {% if blockers %}{{ blockers }} target {{ 'blocker' if blockers == 1 else 'blockers' }} · {% endif %}[See findings](/radar-preview/findings)
+          {% elif status == 'no_known_blockers' %}
+          [Scan history and scope](/radar-preview/findings)
+          {% endif %}
+      - type: button
+        entity: button.breakage_radar_scan_now
+        name: Scan now
+        icon: mdi:refresh
+        icon_height: 24px
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.breakage_radar_scan_now
+  - title: Findings
+    path: findings
+    subview: true
+    back_path: /radar-preview/preview
+    cards:
+      - type: markdown
+        content: |
+          {% set preview = 'sensor.breakage_radar_upgrade_preview' %}
+          {% set blockers = 'sensor.breakage_radar_target_blockers' %}
+          {% if not has_value(blockers) %}
+            {% set blockers = 'sensor.breakage_radar_blockers_by_target' %}
+          {% endif %}
+          {% set status = states(preview) %}
+          {% if status in ['scanning', 'index_unavailable', 'unknown', 'unavailable'] %}
+          Findings are not available for the current check. [Return to Upgrade preview](/radar-preview/preview).
+          {% else %}
+          {% if states(blockers) | int(0) > 0 %}
+          ### Target blockers ({{ states(blockers) | int }})
+          {% for n in range(1, 5) %}
+            {% set finding = state_attr(blockers, 'blocker_' ~ n) %}
+            {% set url = state_attr(blockers, 'evidence_' ~ n) %}
+            {% if finding %}
+          <p>{{ finding | e }}{% if url and url.startswith('https://') %}<br><a href="{{ url | e }}">View evidence</a>{% endif %}</p>
+
+            {% endif %}
+          {% endfor %}
+          {% if state_attr(blockers, 'additional_blockers') %}More blockers are listed in the integration’s Download diagnostics file.{% endif %}
+          {% endif %}
+          {% if state_attr(preview, 'unchecked_1') %}
+          ### Not fully checked
+          {% for n in range(1, 5) %}
+            {% set item = state_attr(preview, 'unchecked_' ~ n) %}
+            {% if item %}
+          <p>{{ item | e }}</p>
+
+            {% endif %}
+          {% endfor %}
+          {% if state_attr(preview, 'additional_unchecked') %}More unchecked components are listed in Download diagnostics.{% endif %}
+          {% endif %}
+          {% if state_attr(preview, 'unchecked_rules') %}
+          **Unsupported rules:** {{ state_attr(preview, 'unchecked_rules') }}. Check for a Radar update.
+          {% endif %}
+          {% if state_attr(preview, 'unknown_deadlines') %}
+          **Unknown removal dates:** {{ state_attr(preview, 'unknown_deadlines') }}. [Review Repairs](/config/repairs).
+          {% endif %}
+          {% if status == 'no_known_blockers' %}
+          **No known blockers** for the selected release. This is not a guarantee that an upgrade will work.
+          {% elif states(blockers) | int(0) == 0 and not state_attr(preview, 'unchecked_1') and not state_attr(preview, 'unchecked_rules') and not state_attr(preview, 'unknown_deadlines') %}
+          No component details are available for this check. [Return to Upgrade preview](/radar-preview/preview) for the next step.
+          {% endif %}
+          {% endif %}
+      - type: entities
+        title: Scan history and scope
+        show_header_toggle: false
+        entities:
+          - entity: sensor.breakage_radar_last_checked
+            name: Last checked
+          - entity: sensor.breakage_radar_last_complete
+            name: Last complete
+          - entity: sensor.breakage_radar_affected
+            name: All deadlines
