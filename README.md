@@ -223,8 +223,10 @@ and settings are unchanged.
 
 To check an upgrade, open **Settings → Devices & services → Breakage Radar → 1 service**.
 Home Assistant calls the link **1 service**. On that page, read **Upgrade preview**
-and **Next step** alongside **Home Assistant target**, **Blockers**, and
-**Last checked**. The target defaults to the next stable release. To check a
+and **Next step** alongside **Home Assistant target** and the two counts:
+**Affected integrations** counts integrations across all deadlines, while
+**Target blockers** counts integrations and cards due by the selected release.
+The target defaults to the next stable release. To check a
 different release, open the integration's options and enter a release series
 such as `2027.5`. Clear that field to return to the automatic target. This
 doesn't change the Repairs alert window. Later deadlines still appear in
@@ -234,12 +236,17 @@ After updating a custom integration or card, press **Scan now** on the same
 service page. **No known blockers** means Radar found none for that target in
 the code and rules it checked. It does not guarantee that an upgrade will work.
 The preview distinguishes an outdated index, a failed download, and an
-incomplete scan. If your installed scanner does not support a rule published
-for the selected target, **Next step** points you to a Radar update. If
-Radar could not check some of the installed code, it points you to **Download
-diagnostics** on the integration page instead. A partial
-recheck keeps warnings for components it could not verify and clears
-independently verified fixes.
+incomplete scan. **Last checked** can advance after a partial scan. **Last
+complete** only advances when none of the known coverage gaps affect the
+preview. Both refer to the current setup and reset when the integration reloads.
+
+Select **Upgrade preview**, then open its **⋮ menu → Details** to see which
+components could not be checked and why. In **Target blockers → ⋮ → Details**,
+you can see the installed version when known, the removal deadline, and links
+to the best available evidence. A checked tag or closed report is not proof
+that a fix shipped. Each list shows up to four entries. For the full lists, use
+**Download diagnostics** on the integration page. A partial recheck keeps
+warnings it could not verify and clears independently verified fixes.
 
 `sensor.breakage_radar_affected` — the number of installed custom integrations with at
 least one finding. The full report, including every message and link, is one click away

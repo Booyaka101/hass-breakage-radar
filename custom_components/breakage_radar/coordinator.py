@@ -23,7 +23,7 @@ from .const import (
     UPDATE_INTERVAL,
 )
 from .discovery import discover_cards, discover_installed
-from .preview import build_preview, next_stable, unchecked_components
+from .preview import build_preview, next_stable, unchecked_components, unchecked_details
 from .report import build_report, validate_index
 from .scanner import scan_cards, scan_installed
 
@@ -72,6 +72,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._scan_generation = 0
         self._completed_generation = -1
         self._last_scan: datetime | None = None
+        self._last_complete_check: datetime | None = None
         self._scan_failed = False
         self._incomplete_discovery: set[str] = set()
         self._discovery_disagreements: dict[str, set[str]] = {}
@@ -168,7 +169,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             local_card_scan=self._card_scan,
             preview_target=self.preview_target or next_stable(current_version),
         )
-        report["upgrade_preview"] = build_preview(
+        preview = report["upgrade_preview"] = build_preview(
             report.pop("target_findings"),
             report["scan_coverage"],
             index_generated=report["index_generated_utc"],
@@ -177,6 +178,15 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             last_scan=self._last_scan,
             scan_failed=self._scan_failed,
         )
+        if preview["status"] in {"no_known_blockers", "action_needed"}:
+            self._last_complete_check = self._last_scan
+        preview["last_complete_check"] = (
+            self._last_complete_check.isoformat() if self._last_complete_check else None
+        )
+        preview["unchecked_details"] = unchecked_details(
+            report["scan_coverage"], report["index_generated_utc"],
+            self._discovery_disagreements, self._incomplete_discovery,
+        ) if preview["status"] != "scanning" else []
         report["repair_verification"] = {
             kind: {
                 "unchecked": sorted(

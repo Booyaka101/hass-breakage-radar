@@ -6,6 +6,7 @@ import re
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 _MONTH = r"20[0-9]{2}\.(?:[1-9]|1[0-2])"
 _RELEASE = re.compile(rf"(?P<month>{_MONTH})(?:\.[0-9]+)?(?P<pre>(?:\.?dev|a|b|rc)[0-9]+)?")
@@ -22,6 +23,7 @@ NEXT_STEPS = (
     "retry_download", "wait_for_index", "check_logs", "update_radar",
     "review_unchecked_files", "review_unknown_deadlines", "rescan",
 )
+DETAIL_ROWS = 4
 
 
 def valid_target(value: str) -> bool:
@@ -46,10 +48,15 @@ def _key(month: str) -> tuple[int, int]:
     return int(year), int(number)
 
 
+def _release_key(release: str) -> tuple[int, int] | None:
+    match = _RELEASE.fullmatch(release)
+    return _key(match["month"]) if match else None
+
+
 def deadline_in_scope(release: str, target: str) -> bool:
     """Unscheduled removals cannot be ruled out for a selected target."""
-    deadline = _RELEASE.fullmatch(release)
-    return deadline is None or _key(deadline["month"]) <= _key(target)
+    deadline = _release_key(release)
+    return deadline is None or deadline <= _key(target)
 
 
 def has_coverage_gaps(item: dict) -> bool:
@@ -67,10 +74,10 @@ def target_findings(
         limit = _key(target)
         for kind, domain, release in deadlines:
             component = kind, domain
-            deadline = _RELEASE.fullmatch(release)
-            if deadline is None:
+            month = _release_key(release)
+            if month is None:
                 unknown.add(component)
-            elif (month := _key(deadline["month"])) <= limit:
+            elif month <= limit:
                 blockers[component] = min(month, blockers.get(component, month))
             else:
                 later.add(component)
@@ -86,6 +93,68 @@ def target_findings(
         "unknown_deadlines": len(unknown),
         "later_deadlines": len(later),
     }
+
+
+def _web_link(value: Any) -> str:
+    if not isinstance(value, str) or len(value) > 512:
+        return ""
+    try:
+        url = urlsplit(value)
+        if url.scheme == "https" and url.hostname and not url.username and not url.password:
+            return value
+    except ValueError:
+        pass
+    return ""
+
+
+def blocker_details(
+    findings: Iterable[tuple[str, dict]], target: str,
+) -> list[dict[str, str]]:
+    """One entry per target blocker, prioritising its earliest removal."""
+    if not valid_target(target):
+        return []
+    ranked = {}
+    limit = _key(target)
+    for release, finding in findings:
+        month = _release_key(release)
+        if month is None or month > limit:
+            continue
+        component = finding["kind"], finding["domain"]
+        hint = finding.get("release_hint") or {}
+        upstream = finding.get("upstream_report") or {}
+        link = ""
+        evidence = ""
+        rank = 4
+        if link := _web_link(hint.get("url")):
+            evidence = f"One finding absent in checked tag {hint['tag']}; no verified fix."
+            rank = 0
+        elif link := _web_link(upstream.get("url")):
+            evidence = "Upstream report; no verified fix."
+            rank = 1
+        elif link := _web_link(finding.get("repo_url")):
+            evidence = "Project repository; no verified fix."
+            rank = 2
+        elif link := _web_link(finding.get("learn_more")):
+            evidence = "Removal notice; no verified fix."
+            rank = 3
+        else:
+            evidence = "No verified fix."
+        priority = month, rank
+        if component not in ranked or priority < ranked[component][0]:
+            ranked[component] = priority, {
+                "kind": component[0],
+                "name": component[1],
+                "deadline": f"{month[0]}.{month[1]}",
+                "installed_version": finding.get("installed_version") or "",
+                "source": finding["source"],
+                "evidence": evidence,
+                "url": link,
+            }
+    return [
+        row for _, (_, row) in sorted(
+            ranked.items(), key=lambda item: (item[1][0][0], item[0]),
+        )
+    ]
 
 
 def _current_index(generated: str, now: datetime) -> bool:
@@ -110,6 +179,43 @@ def unchecked_components(part: dict, index_generated: str) -> set[str]:
         if item["status"] not in {"clean", "affected"}
         or has_coverage_gaps(item)
     }
+
+
+def unchecked_details(
+    coverage: dict, index_generated: str, discovery_issues: dict[str, set[str]],
+    incomplete_discovery: set[str],
+) -> list[dict[str, str]]:
+    """Explain local gaps without exposing file paths in the UI."""
+    rows = []
+    for kind, part in coverage.items():
+        items = part["components"]
+        mismatches = discovery_issues.get(kind, set())
+        unchecked = unchecked_components(part, index_generated) | mismatches
+        if kind in incomplete_discovery:
+            unchecked.update(items)
+        for name in sorted(unchecked):
+            item = items.get(name, {})
+            if name in mismatches:
+                reason = "Installed inventory changed or could not be confirmed"
+            elif kind in incomplete_discovery:
+                reason = "Local scan could not verify this component"
+            elif part["index_generated_utc"] != index_generated or not part["completed_utc"]:
+                reason = "Not yet checked against this index"
+            elif item.get("skipped_minified") and not item.get("files_scanned"):
+                reason = "Only minified bundles were available to scan"
+            else:
+                gaps = [
+                    label for field, label in (
+                        ("unreadable_directories", "unreadable directories"),
+                        ("unparsed_files", "unreadable or unparseable files"),
+                        ("skipped_minified", "minified bundles skipped"),
+                        ("skipped_files", "files skipped by size limits"),
+                    ) if item.get(field)
+                ]
+                reason = ", ".join(gaps) or item.get("reason") or "No compatible rules or local result"
+                reason = reason[0].upper() + reason[1:]
+            rows.append({"kind": kind, "name": name, "reason": reason})
+    return rows
 
 
 def build_preview(

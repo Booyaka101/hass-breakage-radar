@@ -18,7 +18,13 @@ from .const import (
     MAX_DETAILS,
     SUPPORTED_SCHEMA,
 )
-from .preview import deadline_in_scope, has_coverage_gaps, target_findings, valid_target
+from .preview import (
+    blocker_details,
+    deadline_in_scope,
+    has_coverage_gaps,
+    target_findings,
+    valid_target,
+)
 from .rules_engine import (
     MATCHER_TYPES,
     clip,
@@ -233,6 +239,7 @@ def build_report(
     by_release: dict[str, list[str]] = {}
     details: list[dict[str, Any]] = []
     preview_deadlines: set[tuple[str, str, str]] = set()
+    preview_findings: list[tuple[str, dict[str, Any]]] = []
     affected: list[str] = []
     clean: list[str] = []
     unknown: list[str] = []
@@ -394,6 +401,12 @@ def build_report(
             if release_hint:
                 detail["release_hint"] = release_hint
             details.append(detail)
+            if preview_target:
+                preview_findings.append((str(rule.get("breaks_in", release)), {
+                    **detail,
+                    "repo_url": (entry or {}).get("repo_url", ""),
+                    "learn_more": rule.get("source_url") or detail["learn_more"],
+                }))
 
     for domain in sorted(installed):
         # Breakage Radar is reported on like anything else.
@@ -485,6 +498,7 @@ def build_report(
         )
 
     target = target_findings(preview_deadlines, preview_target)
+    target["blocker_details"] = blocker_details(preview_findings, preview_target)
     # Advisory-only rules do not claim to be machine-checkable. A rule
     # published as matchable but newer than this engine is a coverage gap.
     target["unchecked_rules"] = sum(

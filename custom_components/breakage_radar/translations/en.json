@@ -46,26 +46,44 @@
   "entity": {
     "sensor": {
       "target_release": {"name": "Home Assistant target"},
-      "what_needs_attention": {"name": "Blockers"},
+      "what_needs_attention": {
+        "name": "Target blockers",
+        "state_attributes": {
+          "count_scope": {"name": "What this counts"},
+          "blocker_1": {"name": "Blocker 1"},
+          "evidence_1": {"name": "Link for blocker 1"},
+          "blocker_2": {"name": "Blocker 2"},
+          "evidence_2": {"name": "Link for blocker 2"},
+          "blocker_3": {"name": "Blocker 3"},
+          "evidence_3": {"name": "Link for blocker 3"},
+          "blocker_4": {"name": "Blocker 4"},
+          "evidence_4": {"name": "Link for blocker 4"},
+          "additional_blockers": {"name": "More blockers in diagnostics"}
+        }
+      },
       "last_checked": {"name": "Last checked"},
+      "last_complete_check": {"name": "Last complete"},
       "next_step": {
         "name": "Next step",
         "state": {
           "wait_for_scan": "Wait for the scan to finish",
-          "review_blockers": "Review Repairs for blockers and updates",
+          "review_blockers": "Open Target blockers for details",
           "recheck_after_updates": "Rescan after updating integrations or cards",
           "choose_target": "Target unknown. Set a release in options",
           "retry_download": "Download failed. Check connectivity and rescan",
           "wait_for_index": "Index out of date. Try Scan now later",
           "check_logs": "Local check failed. Check Home Assistant logs",
           "update_radar": "Unsupported rule. Check for a Radar update",
-          "review_unchecked_files": "Code not fully checked. Download diagnostics",
+          "review_unchecked_files": "Open Upgrade preview for unchecked code",
           "review_unknown_deadlines": "Removal date unknown. Check Repairs",
           "rescan": "No current local check. Press Scan now"
         }
       },
       "affected": {
-        "name": "Affected integrations"
+        "name": "Affected integrations",
+        "state_attributes": {
+          "count_scope": {"name": "What this counts"}
+        }
       },
       "upgrade_preview": {
         "name": "Upgrade preview",
@@ -80,14 +98,14 @@
         },
         "state_attributes": {
           "target_release": {"name": "Home Assistant release"},
-          "blocker_count": {"name": "Integrations and cards with blockers"},
-          "blockers": {"name": "What needs attention"},
-          "other_blockers": {"name": "Additional integrations and cards with blockers"},
           "unknown_deadlines": {"name": "Integrations and cards with unknown deadlines"},
           "later_deadlines": {"name": "Integrations and cards with later deadlines"},
           "unchecked_rules": {"name": "Rules this scanner does not support for this target"},
-          "coverage_incomplete": {"name": "Some checks could not be completed"},
-          "last_scan": {"name": "Last checked"}
+          "unchecked_1": {"name": "Not checked 1"},
+          "unchecked_2": {"name": "Not checked 2"},
+          "unchecked_3": {"name": "Not checked 3"},
+          "unchecked_4": {"name": "Not checked 4"},
+          "additional_unchecked": {"name": "More unchecked components in diagnostics"}
         }
       }
     },

@@ -10,6 +10,8 @@ and `pyproject.toml` versions always agree (enforced by a test).
   service page. Preview the next stable Home Assistant release or choose a
   target without changing the Repairs alert window. See what to do next on
   the same page when a check cannot finish.
+- Separate the latest check from the last complete one, and show which
+  components could not be checked alongside target blocker evidence.
 - Keep existing Repairs open when a partial scan cannot verify the component,
   and show the installed version and next step in individual warnings.
 

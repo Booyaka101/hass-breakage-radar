@@ -19,7 +19,7 @@ from .const import (
 )
 from .coordinator import BreakageRadarCoordinator
 from .entity import RadarEntity
-from .preview import NEXT_STEPS, PREVIEW_STATES
+from .preview import DETAIL_ROWS, NEXT_STEPS, PREVIEW_STATES
 
 
 async def async_setup_entry(
@@ -35,6 +35,7 @@ async def async_setup_entry(
         PreviewDetailSensor(coordinator, entry, "target_release"),
         PreviewDetailSensor(coordinator, entry, "what_needs_attention"),
         LastCheckedSensor(coordinator, entry, "last_checked"),
+        LastCheckedSensor(coordinator, entry, "last_complete_check"),
         PreviewNextStepSensor(coordinator, entry, "next_step"),
     ])
 
@@ -88,6 +89,7 @@ class BreakageRadarSensor(RadarEntity, SensorEntity):
             for detail in data.get("details", [])[:MAX_SENSOR_FINDINGS]
         ]
         attributes: dict[str, Any] = {
+            "count_scope": "Integrations with findings across all deadlines. Cards are not counted here.",
             ATTR_SCHEDULE: data.get("schedule", []),
             ATTR_DETAILS: findings,
             ATTR_INDEX_GENERATED: data.get("index_generated_utc", ""),
@@ -147,13 +149,19 @@ class UpgradePreviewSensor(PreviewEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        attributes = {"target_release": self._preview.get("target_release")}
         if not self.coordinator.last_update_success:
-            return {
-                "target_release": self._preview.get("target_release"),
-                "last_scan": self._preview.get("last_scan"),
-                "coverage_incomplete": True,
-            }
-        return {key: value for key, value in self._preview.items() if key not in {"status", "next_step"}}
+            return attributes
+        for key in ("unchecked_rules", "unknown_deadlines", "later_deadlines"):
+            if self._preview.get(key):
+                attributes[key] = self._preview[key]
+        rows = self._preview.get("unchecked_details", [])
+        for number, row in enumerate(rows[:DETAIL_ROWS], 1):
+            kind = " (card)" if row["kind"] == "cards" else ""
+            attributes[f"unchecked_{number}"] = f"{row['name'][:72]}{kind}: {row['reason'][:150]}"
+        if len(rows) > DETAIL_ROWS:
+            attributes["additional_unchecked"] = len(rows) - DETAIL_ROWS
+        return attributes
 
 
 class PreviewNextStepSensor(PreviewEntity):
@@ -187,21 +195,49 @@ class PreviewDetailSensor(PreviewEntity):
             return self._preview.get("target_release") or None
         if not self.coordinator.last_update_success or self._preview.get("status") == "scanning":
             return None
-        blockers = self._preview.get("blockers") or []
-        if not blockers:
+        count = self._preview.get("blocker_count", 0)
+        if not count:
             return "0" if self._preview.get("status") == "no_known_blockers" else None
-        shown = ", ".join(blockers[:3])
-        extra = self._preview["blocker_count"] - min(len(blockers), 3)
-        return f"{shown} (+{extra} more)" if extra else shown
+        return str(count)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self._attr_translation_key == "target_release":
+            return None
+        attributes: dict[str, Any] = {
+            "count_scope": "Integrations and cards with findings due by the selected Home Assistant release.",
+        }
+        if not self.coordinator.last_update_success or self._preview.get("status") == "scanning":
+            return attributes
+        rows = self._preview.get("blocker_details", [])
+        for number, row in enumerate(rows[:DETAIL_ROWS], 1):
+            kind = " (card)" if row["kind"] == "card" else ""
+            version = row["installed_version"][:40] or "not detected"
+            source = " Index finding, not confirmed locally." if row["source"] == "index" else ""
+            attributes[f"blocker_{number}"] = (
+                f"{row['name'][:72]}{kind} · Installed: {version} · HA {row['deadline']}.{source} "
+                f"{row['evidence']}"
+            )
+            if row["url"]:
+                attributes[f"evidence_{number}"] = row["url"]
+        if len(rows) > DETAIL_ROWS:
+            attributes["additional_blockers"] = len(rows) - DETAIL_ROWS
+        return attributes
 
 
 class LastCheckedSensor(PreviewEntity):
     """Use Home Assistant's native local date and time rendering."""
 
-    _attr_translation_key = "last_checked"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(
+        self, coordinator: BreakageRadarCoordinator, entry: ConfigEntry, key: str
+    ) -> None:
+        super().__init__(coordinator, entry, key)
+        self._attr_translation_key = key
+        self._stamp_key = "last_scan" if key == "last_checked" else key
 
     @property
     def native_value(self) -> datetime | None:
-        stamp = self._preview.get("last_scan")
+        stamp = self._preview.get(self._stamp_key)
         return datetime.fromisoformat(stamp) if stamp else None

@@ -324,6 +324,35 @@ def test_failed_recheck_keeps_last_checked_and_recovery_advances_it(coordinator,
     asyncio.run(run())
 
 
+def test_partial_scan_advances_last_checked_but_not_last_complete(coordinator, sample_index):
+    path = Path(coordinator.hass.config.path("custom_components")) / "fixture_tracker"
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    source = path / "device_tracker.py"
+
+    async def refresh():
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+        return coordinator.data["upgrade_preview"]
+
+    async def run():
+        first = await refresh()
+        assert first["last_complete_check"] == first["last_scan"]
+        source.write_text("def incomplete(\n", encoding="utf-8")
+        partial = await refresh()
+        assert partial["last_scan"] > first["last_scan"]
+        assert partial["last_complete_check"] == first["last_complete_check"]
+        assert partial["unchecked_details"] == [{
+            "kind": "integrations", "name": "fixture_tracker",
+            "reason": "Unreadable or unparseable files",
+        }]
+        source.write_text("VALUE = 1\n", encoding="utf-8")
+        done = await refresh()
+        assert done["last_complete_check"] == done["last_scan"] > partial["last_scan"]
+        assert not done["unchecked_details"]
+
+    asyncio.run(run())
+
+
 def test_summary_drops_verified_fix_while_retaining_an_unchecked_warning(
     coordinator, sample_index,
 ):

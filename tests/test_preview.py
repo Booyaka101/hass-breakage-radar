@@ -7,9 +7,11 @@ import pytest
 
 from custom_components.breakage_radar.preview import (
     NEXT_STEPS,
+    blocker_details,
     build_preview,
     next_stable,
     target_findings,
+    unchecked_details,
     valid_target,
 )
 
@@ -102,3 +104,53 @@ def test_next_steps_are_all_translated(repo_root):
     for path in (component / "strings.json", component / "translations" / "en.json"):
         labels = json.loads(path.read_text(encoding="utf-8"))["entity"]["sensor"]["next_step"]
         assert set(labels["state"]) == set(NEXT_STEPS)
+
+
+def test_blocker_details_choose_earliest_and_prefer_checked_evidence():
+    finding = {
+        "kind": "integration", "domain": "example", "installed_version": "1.0.0",
+        "source": "local", "repo_url": "https://github.com/example/project",
+    }
+    issue = {"url": "https://github.com/example/project/issues/1", "state": "closed"}
+    hint = {"tag": "v2.0.0", "url": "https://github.com/example/project/tree/v2.0.0"}
+    details = blocker_details([
+        ("2027.2", {**finding, "release_hint": hint}),
+        ("2027.1", {**finding, "upstream_report": issue}),
+        ("2027.1", {**finding, "domain": "second", "upstream_report": issue}),
+        ("2027.1.0", {**finding, "domain": "second", "release_hint": hint}),
+        ("2027.1", {**finding, "kind": "card", "installed_version": "",
+                   "repo_url": "javascript:alert(1)"}),
+        ("2027.3", {**finding, "domain": "later"}),
+        ("TBD", {**finding, "domain": "unscheduled"}),
+    ], "2027.2")
+    assert [(row["kind"], row["name"], row["deadline"]) for row in details] == [
+        ("card", "example", "2027.1"),
+        ("integration", "example", "2027.1"),
+        ("integration", "second", "2027.1"),
+    ]
+    assert details[0]["installed_version"] == details[0]["url"] == ""
+    assert details[1]["installed_version"] == "1.0.0"
+    assert details[1]["url"] == issue["url"]
+    assert details[1]["evidence"] == "Upstream report; no verified fix."
+    assert details[2]["url"] == hint["url"]
+    assert "One finding absent" in details[2]["evidence"]
+
+
+def test_unchecked_details_distinguish_partial_matches_minified_and_discovery():
+    coverage = {
+        "integrations": {
+            "rules_matchable": 1, "completed_utc": "now", "index_generated_utc": "index",
+            "components": {"good": {"status": "clean"},
+                           "partial": {"status": "affected", "unparsed_files": 1}},
+        },
+        "cards": {
+            "rules_matchable": 1, "completed_utc": "now", "index_generated_utc": "index",
+            "components": {"example": {"status": "unknown", "skipped_minified": 2}},
+        },
+    }
+    rows = unchecked_details(coverage, "index", {"integrations": {"missing"}}, set())
+    assert {row["name"]: row["reason"] for row in rows} == {
+        "missing": "Installed inventory changed or could not be confirmed",
+        "partial": "Unreadable or unparseable files",
+        "example": "Only minified bundles were available to scan",
+    }
