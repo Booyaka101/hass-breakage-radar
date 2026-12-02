@@ -26,7 +26,7 @@ from .rules_engine import (
     load_rules,
     looks_minified_js,
     match_js_source,
-    match_source,
+    scan_sources,
 )
 
 #: Matches the crawler's VENDOR_MARKERS so both sides judge the same files.
@@ -196,16 +196,15 @@ def _scan_domain(
     keys the result by the manifest domain, which can differ in a fork.
     """
     stats = ScanStats()
-    findings: list[dict[str, Any]] = []
     counts = {"skipped_files": 0, "unreadable": 0}
 
-    for relative, source in _read_files(
-        files, max_files=max_files, max_bytes=max_bytes, counts=counts
-    ):
-        scan_path = f"custom_components/{directory_name}/{relative}"
-        findings.extend(
-            finding.to_dict() for finding in match_source(scan_path, source, rules, stats)
+    sources = (
+        (f"custom_components/{directory_name}/{relative}", source)
+        for relative, source in _read_files(
+            files, max_files=max_files, max_bytes=max_bytes, counts=counts
         )
+    )
+    findings = [finding.to_dict() for finding in scan_sources(sources, (), rules, stats)]
 
     skipped_files = counts["skipped_files"]
     unparsed = len(stats.syntax_errors) + counts["unreadable"]

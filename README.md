@@ -661,8 +661,10 @@ imported from the replacement path is the fix rather than the problem.
 Core's `DeprecatedEntityProperty` and `DeprecatedEntityAttr` declarations become
 `entity_member` rules when the base class registers them in `__init_subclass__`.
 Radar checks direct definitions on subclasses it can trace to that exact Home
-Assistant base in the same file. It does not infer dynamic definitions, instance
-accesses, or inheritance through other custom integration files.
+Assistant base, including imported base classes and mixins in the same
+integration. It reports the definition Home Assistant would pick, not every
+class that inherits it. It does not infer dynamic definitions, instance accesses,
+or inheritance through external dependencies.
 
 Core deletes a deprecation shim in the release it removes the API in, so the marker a
 rule was read from disappears at the moment the rule matters most: the API is already

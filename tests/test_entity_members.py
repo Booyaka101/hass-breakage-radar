@@ -5,7 +5,7 @@ from textwrap import dedent
 import pytest
 
 from tools.extract_rules import build_rules, extract_deprecated_entity_members
-from tools.rules_engine import load_rules, match_source, matchable_rules
+from tools.rules_engine import load_rules, match_source, matchable_rules, scan_sources
 
 CORE_PATH = "homeassistant/components/climate/entity.py"
 CORE = b"""
@@ -158,3 +158,129 @@ def test_shipped_rules_distinguish_climate_and_water_heater(shipped_rules):
         assert len(hits) == 1
         assert hits[0].breaks_in == "2027.11"
         assert f"-{domain.replace('_', '-')}-" in hits[0].rule_id
+
+
+def project(*files):
+    return [(f"custom_components/{path}", dedent(code).strip()) for path, code in files]
+
+
+def test_project_scan_follows_reexports_and_reports_the_mixin_definition(member_rules):
+    files = project(
+        ("example/climate.py", """
+            from . import Base
+            from .helpers.mixin import Legacy
+            class First(Legacy, Base): pass
+            class Second(First): pass
+            class Third(Legacy, Base): pass
+        """),
+        ("example/helpers/mixin.py", """
+            class Legacy:
+                _attr_current_temperature, number = (19, 10)
+        """),
+        ("example/__init__.py", "from .helpers.base import Parent as Base"),
+        ("example/helpers/base.py", """
+            from homeassistant.components.climate.entity import ClimateEntity as HA
+            Parent = HA
+        """),
+        ("other/__init__.py", "class Base: pass"),
+        ("other/climate.py", """
+            from . import Base
+            class Local(Base):
+                _attr_current_temperature = 20
+        """),
+    )
+    for sources in (files, reversed(files)):
+        hits = scan_sources(sources, (), member_rules)
+        assert [(h.file, h.line, h.symbol) for h in hits] == [
+            ("custom_components/example/helpers/mixin.py", 2, "_attr_current_temperature"),
+        ]
+
+
+def test_project_scan_respects_mro_and_unresolved_ancestors(member_rules):
+    bases = ("example/base.py", """
+        from homeassistant.components.climate import ClimateEntity
+        class Native:
+            _attr_native_current_temperature = 20
+        class Old:
+            _attr_current_temperature = 19
+        class Left(Native): pass
+        class Right(Old, Native): pass
+    """)
+    child_imports = """
+        from .base import ClimateEntity, Left, Right
+        from external import Opaque
+    """
+    for inheritance, legacy_wins in (
+        ("Left, Right, ClimateEntity", True),  # C3 puts Old ahead of shared Native.
+        ("Left, ClimateEntity, Right", False),  # Core descriptor precedes Old.
+        ("Opaque, Right, ClimateEntity", False),  # Opaque might provide native.
+    ):
+        sources = project(
+            bases,
+            ("example/climate.py", dedent(child_imports) + f"class Child({inheritance}): pass\n"),
+        )
+        hits = scan_sources(sources, (), member_rules)
+        assert bool(hits) == legacy_wins, (inheritance, hits)
+
+
+def test_project_scan_does_not_treat_conditional_or_cyclic_bindings_as_proof(member_rules):
+    files = project(
+        ("example/a.py", "from .b import Base"),
+        ("example/b.py", "from .a import Base"),
+        ("example/climate.py", """
+            from homeassistant.components.climate import ClimateEntity
+            from .a import Base
+            class Cyclic(Base):
+                _attr_current_temperature = 19
+            class ModernWhenSupported(ClimateEntity):
+                current_temperature = 19
+                if use_native:
+                    native_current_temperature = 20
+            if override_base:
+                from .private import ClimateEntity
+            class Unknown(ClimateEntity):
+                current_temperature = 19
+        """),
+    )
+    assert scan_sources(files, (), member_rules) == []
+
+
+def test_crawler_does_not_pull_in_mixin_from_a_separate_component(member_rules):
+    files = project(
+        ("auxiliary/base.py", "class Legacy:\n    current_temperature = 19"),
+        ("example/climate.py", """
+            from custom_components.auxiliary.base import Legacy
+            from homeassistant.components.climate import ClimateEntity
+            class Unknown(Legacy, ClimateEntity): pass
+        """),
+    )
+    assert scan_sources(files, (), member_rules) == []
+
+
+def test_installed_scan_reports_an_inherited_definition(member_rules, tmp_path):
+    from custom_components.breakage_radar.scanner import scan_installed
+
+    files = project(
+        ("example/base.py", """
+            from homeassistant.components.climate import ClimateEntity
+            class Wrapper(ClimateEntity): pass
+        """),
+        ("example/climate.py", """
+            from .base import Wrapper
+            class Thermostat(Wrapper):
+                _attr_current_temperature = 19
+        """),
+    )
+    for name, source in files:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding="utf-8")
+    installed = scan_installed(
+        str(tmp_path / "custom_components"),
+        [r.to_dict() for r in member_rules],
+        current_version="2026.11",
+    )
+    expected = scan_sources(files, (), member_rules)
+    assert expected and installed["domains"]["example"]["findings"] == [
+        hit.to_dict() for hit in expected
+    ]

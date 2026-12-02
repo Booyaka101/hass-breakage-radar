@@ -85,7 +85,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 14
+ENGINE_VERSION = 15
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -585,53 +585,221 @@ def _class_namespace_names(node: ast.stmt) -> Iterator[str]:
     elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
         targets = node.targets if isinstance(node, ast.Assign) else [node.target]
         for target in targets:
-            if isinstance(target, ast.Name):
-                yield target.id
+            yield from _bound_target_names(target)
+    elif isinstance(node, (ast.Import, ast.ImportFrom)):
+        for alias in node.names:
+            if alias.name != "*":
+                yield alias.asname or alias.name.partition(".")[0]
 
 
-def _match_entity_member(
-    matcher: dict[str, Any], tree: ast.Module, imports: dict[str, str]
-) -> Iterator[tuple[int, str]]:
-    names = set(matcher.get("names", ()))
-    native_names = set(matcher.get("native_names", ()))
-    bases = set(matcher.get("bases", ()))
-    if not (names and native_names and bases):
-        return
-    bindings: dict[str, str] = {}
-    local_subclasses: set[str] = set()
+def _bound_target_names(target: ast.expr) -> Iterator[str]:
+    if isinstance(target, ast.Name):
+        yield target.id
+    elif isinstance(target, (ast.Tuple, ast.List)):
+        for item in target.elts:
+            yield from _bound_target_names(item)
+    elif isinstance(target, ast.Starred):
+        yield from _bound_target_names(target.value)
 
-    # Use bindings at the class definition, not the whole-file import map.
-    # A relative import, a local class or a later import cannot prove ancestry.
-    for node in tree.body:
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            bound = _import_bindings([node])
-            bindings.update(bound)
-            local_subclasses.difference_update(bound)
+
+def _namespace_changes(node: ast.AST) -> Iterator[str]:
+    """Bindings possibly changed by a conditional statement in this scope."""
+    pending = [node]
+    while pending:
+        child = pending.pop()
+        if isinstance(child, ast.stmt):
+            yield from _class_namespace_names(child)
+        if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
             continue
-        is_subclass = False
-        if isinstance(node, ast.ClassDef):
-            for base in node.bases:
-                if (isinstance(base, ast.Name) and base.id in local_subclasses) or (
-                    resolve_imported_name(base, bindings) in bases
-                ):
-                    is_subclass = True
+        if isinstance(child, (ast.For, ast.AsyncFor, ast.NamedExpr, ast.AugAssign)):
+            yield from _bound_target_names(child.target)
+        elif isinstance(child, ast.Delete):
+            for target in child.targets:
+                yield from _bound_target_names(target)
+        elif isinstance(child, ast.withitem) and child.optional_vars:
+            yield from _bound_target_names(child.optional_vars)
+        elif isinstance(child, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and child.name:
+            yield child.name
+        elif isinstance(child, ast.MatchMapping) and child.rest:
+            yield child.rest
+        pending.extend(ast.iter_child_nodes(child))
+
+
+_CONDITIONAL_SCOPE = (
+    ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.TryStar, ast.With, ast.AsyncWith, ast.Match
+)
+
+
+@dataclass(eq=False)
+class _EntityClass:
+    path: str
+    bases: tuple[_EntityClass | str, ...]
+    members: dict[str, int]
+    uncertain: set[str]
+
+
+class _EntityMemberScan:
+    """Project class bindings, without retaining trees or importing user code."""
+
+    def __init__(self, rules: list[Rule]) -> None:
+        self.rules = [
+            rule for rule in rules
+            if (match := rule.match)
+            and match.get("type") == "entity_member"
+            and all(match.get(key) for key in ("names", "native_names", "bases"))
+        ]
+        self.aliases = {
+            base: m["bases"][0] for r in self.rules if (m := r.match) for base in m["bases"]
+        }
+        self.names = {
+            name for r in self.rules if (m := r.match)
+            for name in (*m["names"], *m["native_names"])
+        }
+        self.classes: list[_EntityClass] = []
+        self.modules: dict[str, dict[str, _EntityClass | str]] = {}
+
+    def collect(self, path: str, tree: ast.Module) -> None:
+        parts = PurePosixPath(path).with_suffix("").parts
+        package = parts[:-1]
+        module = ".".join(package if parts[-1:] == ("__init__",) else parts)
+        bindings: dict[str, _EntityClass | str] = {}
+
+        def resolve(expr: ast.expr) -> _EntityClass | str | None:
+            if (dotted := _dotted(expr)) is None:
+                return None
+            head, dot, tail = dotted.partition(".")
+            bound = bindings.get(head)
+            if dot:
+                return f"{bound}.{tail}" if isinstance(bound, str) else None
+            return bound
+
+        for node in tree.body:
+            if isinstance(node, ast.ImportFrom) and node.level:
+                if node.level > len(package):
+                    continue
+                prefix = ".".join(package[: len(package) - node.level + 1])
+                parent = f"{prefix}.{node.module}" if node.module else prefix
+                bindings.update(
+                    (a.asname or a.name, f"{parent}.{a.name}")
+                    for a in node.names if a.name != "*"
+                )
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                bindings.update(_import_bindings([node]))
+            elif isinstance(node, ast.ClassDef):
+                bases = tuple(
+                    resolve(base) or f"?{path}:{node.lineno}:{i}"
+                    for i, base in enumerate(node.bases)
+                    if not (isinstance(base, ast.Name) and base.id == "object" and "object" not in bindings)
+                )
+                members: dict[str, int] = {}
+                uncertain: set[str] = set()
+                for stmt in node.body:
+                    for name in _class_namespace_names(stmt):
+                        if name in self.names:
+                            members[name] = stmt.lineno
+                            uncertain.discard(name)
+                    if isinstance(stmt, ast.Delete):
+                        for target in stmt.targets:
+                            for name in _bound_target_names(target):
+                                members.pop(name, None)
+                                uncertain.discard(name)
+                    elif isinstance(stmt, _CONDITIONAL_SCOPE):
+                        uncertain.update(self.names.intersection(_namespace_changes(stmt)))
+                cls = _EntityClass(path, bases, members, uncertain)
+                self.classes.append(cls)
+                bindings[node.name] = cls
+            else:
+                value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
+                alias = resolve(value) if value is not None else None
+                for name in _class_namespace_names(node):
+                    if alias is None:
+                        bindings.pop(name, None)
+                    else:
+                        bindings[name] = alias
+                if isinstance(node, ast.Delete):
+                    for target in node.targets:
+                        for name in _bound_target_names(target):
+                            bindings.pop(name, None)
+                elif isinstance(node, _CONDITIONAL_SCOPE):
+                    for name in _namespace_changes(node):
+                        bindings.pop(name, None)
+        self.modules[module] = bindings
+
+    def findings(self) -> list[Finding]:
+        def resolve(ref: _EntityClass | str) -> _EntityClass | str:
+            visiting: set[str] = set()
+            while isinstance(ref, str) and ref not in visiting:
+                if ref in self.aliases:
+                    return self.aliases[ref]
+                visiting.add(ref)
+                module, _, name = ref.rpartition(".")
+                target = self.modules.get(module, {}).get(name)
+                if target is None:
                     break
-            if is_subclass:
-                members = {
-                    name: stmt.lineno
-                    for stmt in node.body
-                    for name in _class_namespace_names(stmt)
-                }
-                # Core gives the replacement priority on the same provider.
-                if native_names.isdisjoint(members):
-                    for name, line in members.items():
-                        if name in names:
-                            yield line, name
-        for name in _class_namespace_names(node):
-            bindings.pop(name, None)
-            local_subclasses.discard(name)
-        if is_subclass:
-            local_subclasses.add(node.name)
+                ref = target
+            return ref
+
+        cache: dict[_EntityClass, tuple[_EntityClass | str, ...]] = {}
+
+        def lineage(cls: _EntityClass) -> tuple[_EntityClass | str, ...]:
+            if cls in cache:
+                return cache[cls]
+            cache[cls] = ()  # An import or inheritance cycle proves nothing.
+            bases = [resolve(base) for base in cls.bases]
+            if len(set(bases)) != len(bases):
+                return ()
+            parents = [lineage(b) if isinstance(b, _EntityClass) else (b,) for b in bases]
+            if not all(parents):
+                return ()
+            # C3, the same ordering Python uses for multiple inheritance.
+            chains = [list(chain) for chain in (*parents, bases) if chain]
+            order: list[_EntityClass | str] = [cls]
+            while chains:
+                head = next(
+                    (chain[0] for chain in chains if not any(chain[0] in other[1:] for other in chains)),
+                    None,
+                )
+                if head is None:
+                    return ()
+                order.append(head)
+                for chain in chains:
+                    if chain[0] == head:
+                        chain.pop(0)
+                chains = [chain for chain in chains if chain]
+            cache[cls] = tuple(order)
+            return cache[cls]
+
+        results: dict[tuple[str, str, int], Finding] = {}
+        for cls in self.classes:
+            try:
+                order = lineage(cls)
+            except RecursionError:  # Unusually deep or malformed inheritance.
+                continue
+            for rule in self.rules:
+                match = rule.match
+                base = match["bases"][0]
+                if base not in order:
+                    continue
+                for name in match["names"]:
+                    for provider in order:
+                        if isinstance(provider, str):
+                            # The core descriptor ends the search. An opaque
+                            # external base anywhere before it may also shadow.
+                            break
+                        if name in provider.uncertain or any(
+                            n in provider.members or n in provider.uncertain
+                            for n in match["native_names"]
+                        ):
+                            break
+                        if name in provider.members:
+                            if _file_allowed(match, provider.path):
+                                line = provider.members[name]
+                                results[rule.id, provider.path, line] = Finding(
+                                    rule_id=rule.id, breaks_in=normalise_version(rule.breaks_in),
+                                    file=provider.path, line=line, confidence=rule.confidence, symbol=name,
+                                )
+                            break
+        return sorted(results.values(), key=lambda f: (f.file, f.line, f.rule_id))
 
 
 def _awaited_calls(tree: ast.Module) -> set[int]:
@@ -1642,7 +1810,6 @@ _DISPATCH = {
     "moduledef": _match_moduledef,
     "classbase": _match_classbase,
     "attr": _match_attr,
-    "entity_member": _match_entity_member,
     "attr_access": _match_attr_access,
     "attr_access_typed": _match_attr_access_typed,
     "container_use": _match_container_use,
@@ -1894,7 +2061,8 @@ def _guarded_fallback_lines(tree: ast.Module, rule_id: str) -> set[int]:
 
 
 def match_source(
-    path: str, source: str | bytes, rules: Iterable[Rule], stats: ScanStats | None = None
+    path: str, source: str | bytes, rules: Iterable[Rule], stats: ScanStats | None = None,
+    *, _entity_scan: _EntityMemberScan | None = None,
 ) -> list[Finding]:
     """Parse ``source`` and return every finding for ``rules``.
 
@@ -1926,6 +2094,13 @@ def match_source(
     imports = build_import_map(tree)
     seen: set[tuple[str, str, int]] = set()
     findings: list[Finding] = []
+
+    rules = list(rules)
+    entity_scan = _entity_scan if _entity_scan is not None else _EntityMemberScan(rules)
+    if entity_scan.rules:
+        entity_scan.collect(path, tree)
+        if _entity_scan is None:
+            findings.extend(entity_scan.findings())
 
     for rule in rules:
         matcher = rule.match
@@ -1990,11 +2165,18 @@ def scan_sources(
     verdict whichever side looked at it.
     """
     rules = list(rules)
-    findings = [
-        finding
-        for path, source in python
-        for finding in match_source(path, source, rules, stats)
-    ]
+    scans: dict[str, _EntityMemberScan] = {}
+    findings: list[Finding] = []
+    for path, source in python:
+        # Cross-component dependencies may not be installed. Keep project
+        # resolution scoped to the same component in every scanner.
+        parts = path.split("/", 2)
+        scope = parts[1] if len(parts) == 3 and parts[0] == "custom_components" else ""
+        if scope not in scans:
+            scans[scope] = _EntityMemberScan(rules)
+        findings.extend(match_source(path, source, rules, stats, _entity_scan=scans[scope]))
+    for scan in scans.values():
+        findings.extend(scan.findings())
     js_findings = [
         finding
         for path, text in javascript
