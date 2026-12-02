@@ -2,6 +2,17 @@
 
 **Which of my custom integrations stop working, and in which Home Assistant release?**
 
+## Watch the introduction
+
+[![Watch Byte of Geek introduce Breakage Radar on YouTube](https://i.ytimg.com/vi/8aUluWGlRpU/hqdefault.jpg)](https://www.youtube.com/watch?v=8aUluWGlRpU)
+
+[Watch the Breakage Radar walkthrough on YouTube](https://www.youtube.com/watch?v=8aUluWGlRpU).
+Thanks to [Byte of Geek](https://www.youtube.com/@Byteofgeek) for making the
+walkthrough and letting us feature it here. Check out his channel for more
+Home Assistant videos.
+
+## Why Breakage Radar exists
+
 Home Assistant announces API removals a year ahead on the developer blog and marks
 them in code with `breaks_in_ha_version=`. Core integrations get migrated.
 Custom integrations don't get those migrations. The maintainer of a community
