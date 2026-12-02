@@ -6,6 +6,8 @@ and `pyproject.toml` versions always agree (enforced by a test).
 
 ## Unreleased
 
+## 1.23.1 - 2026-12-02
+
 - Detect deprecated climate and water heater entity members, including the five
   Hubspace 8.4.0 warnings for Home Assistant 2027.11. The scanner follows
   classes and mixins within each integration without flagging unrelated
