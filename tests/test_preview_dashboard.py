@@ -124,6 +124,20 @@ def test_existing_blocker_sensor_does_not_fall_back_to_old_count(render, count):
     assert "old row" not in findings
 
 
+@pytest.mark.parametrize(("state", "step", "summary", "message"), [
+    ("stale", "rescan", "Out of date", "Local coverage is out of date"),
+    ("failed", "check_logs", "Check failed", "The local check failed"),
+])
+def test_unusable_coverage_is_distinct_from_known_blockers(render, state, step, summary, message):
+    headline, findings = render(
+        "action_needed_incomplete", step, "1",
+        attrs={"coverage_state": state, "coverage_summary": summary},
+    )
+    assert f"**Coverage:** {summary}" in headline
+    assert message in findings
+    assert "Installed: 0.2.0" in findings
+
+
 def test_dashboard_navigation_and_scan(dashboard):
     preview, findings = dashboard["views"]
     assert [preview["path"], findings["path"]] == ["preview", "findings"]

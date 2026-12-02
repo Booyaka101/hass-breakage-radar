@@ -46,6 +46,7 @@ async def async_get_config_entry_diagnostics(
             "card_unparsed_files": report.get("card_unparsed_files"),
             "card_skipped_files": report.get("card_skipped_files"),
             "skipped_minified_files": report.get("skipped_minified_files"),
+            "skipped_compressed_files": report.get("skipped_compressed_files"),
         },
         "coverage": report.get("scan_coverage"),
         "upgrade_preview": report.get("upgrade_preview"),

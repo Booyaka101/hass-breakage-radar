@@ -153,17 +153,22 @@ class UpgradePreviewSensor(PreviewEntity):
         attributes = {"target_release": self._preview.get("target_release")}
         if not self.coordinator.last_update_success:
             return attributes
+        if coverage_state := self._preview.get("coverage_state"):
+            attributes["coverage_state"] = coverage_state
         for key in ("unchecked_rules", "unknown_deadlines", "later_deadlines"):
             if self._preview.get(key):
                 attributes[key] = self._preview[key]
         if counts := self._preview.get("coverage_counts"):
-            attributes["coverage_summary"] = " · ".join(
+            summary = " · ".join(
                 f"{counts[key]} {label}" for key, label in (
                     ("locally_checked", "checked locally"), ("partial_local", "partially checked"),
                     ("public_index_only", "public index only"), ("not_checked", "not checked"),
                 ) if counts[key]
-            ) or "No custom integrations or cards to check"
-            attributes["coverage_state"] = self._preview["coverage_state"]
+            )
+            attributes["coverage_summary"] = {
+                "stale": "Out of date",
+                "failed": "Check failed",
+            }.get(coverage_state) or summary or "No custom integrations or cards to check"
         if not self._preview.get("last_complete_check"):
             attributes["full_local_scan_history"] = "Not yet"
         rows = self._preview.get("unchecked_details", [])

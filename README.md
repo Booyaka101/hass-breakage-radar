@@ -267,9 +267,11 @@ are not counted as target blockers or treated as already broken.
 
 Select **Upgrade preview**, then open its **⋮ menu → Details** to see coverage:
 checked locally, partially checked, public index only, or not checked. A
-minified card may have a public index match by repository name. This does not
-verify its installed version or bundle, and repeating the scan on the same
-files will not change that limitation. In **Target blockers → ⋮ → Details**,
+minified or compressed card bundle may have a public index match by repository
+name. This does not verify the installed version or bundle, and repeating the
+scan on the same files will not change that limitation. Card coverage describes
+files discovered under `www/community`, not the resources loaded by a dashboard.
+In **Target blockers → ⋮ → Details**,
 you can see the installed version when known, the removal deadline, and links
 to the best available evidence. A checked tag or closed report is not proof
 that a fix shipped. Each list shows up to four entries. For the full lists, use

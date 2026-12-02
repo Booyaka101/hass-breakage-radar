@@ -89,6 +89,10 @@ views:
 
           {% if status == 'index_stale' or states(step) == 'wait_for_index' %}
           The index is out of date. These findings are not a complete check.
+          {% elif state_attr(preview, 'coverage_state') == 'stale' %}
+          Local coverage is out of date. These findings are not a current check.
+          {% elif state_attr(preview, 'coverage_state') == 'failed' %}
+          The local check failed. Earlier findings may still be shown.
           {% endif %}
 
           {% if blocker_count > 0 %}

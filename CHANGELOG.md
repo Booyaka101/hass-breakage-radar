@@ -9,6 +9,8 @@ and `pyproject.toml` versions always agree (enforced by a test).
 - Show what Upgrade Preview could check when some integrations or cards cannot
   be verified locally. Public index matches are labeled separately and do not
   clear installed-copy Repairs. (#85)
+- Count compressed card bundles as unchecked, even when an uncompressed script
+  is present alongside them.
 - Check up to 600 Python files per integration and distinguish the file-count
   limit from the per-file byte limit.
 

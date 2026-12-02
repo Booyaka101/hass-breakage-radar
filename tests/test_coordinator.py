@@ -8,6 +8,7 @@ that records what was scheduled where.
 from __future__ import annotations
 
 import asyncio
+import gzip
 import json
 import shutil
 from datetime import UTC, datetime, timedelta
@@ -287,8 +288,13 @@ def test_partial_recheck_keeps_repair_until_that_component_is_verified(
     asyncio.run(run())
 
 
-def test_public_index_match_does_not_clear_card_repair(
-    coordinator, sample_index, repo_root, fixtures_dir, monkeypatch,
+@pytest.mark.parametrize(("bundle_name", "files_checked"), [
+    ("card.min.js", 0),
+    ("card.js.gz", 0),
+    ("card.js.gz", 1),
+])
+def test_unverified_card_bundle_does_not_clear_repair(
+    coordinator, sample_index, repo_root, fixtures_dir, monkeypatch, bundle_name, files_checked,
 ):
     from homeassistant import const
     from homeassistant.helpers import issue_registry as ir
@@ -320,14 +326,23 @@ def test_public_index_match_does_not_clear_card_repair(
         assert full["last_complete_check"] == full["last_scan"]
         shutil.rmtree(card)
         card.mkdir()
-        bundle = card / "card.min.js"
-        bundle.write_text("const x = 1;\n", encoding="utf-8")
+        bundle = card / bundle_name
+        source = b"const x = 1;\n"
+        bundle.write_bytes(gzip.compress(source) if bundle_name.endswith(".gz") else source)
+        script = card / "card.js"
+        if files_checked:
+            script.write_bytes(source)
         partial = await refresh()
-        assert partial["coverage_counts"]["public_index_only"] == 1
+        assert partial["status"] == "action_needed_incomplete"  # fixture_tracker is still affected
+        assert partial["coverage_counts"]["partial_local" if files_checked else "public_index_only"] == 1
+        row, = partial["unchecked_details"]
+        assert row["reason"].startswith(f"{files_checked}/{files_checked + 1} files checked.")
+        assert ("compressed bundles skipped" in row["reason"].lower()) == bundle_name.endswith(".gz")
         assert partial["last_scan"] > full["last_scan"]
         assert partial["last_complete_check"] == full["last_complete_check"]
         assert "Not yet rechecked" in ir.created[repair_key]["translation_placeholders"]["where"]
-        bundle.rename(card / "card.js")
+        bundle.unlink()
+        script.write_bytes(source)
         recovered = await refresh()
         assert repair_key not in ir.created
         assert recovered["last_complete_check"] == recovered["last_scan"] > partial["last_scan"]

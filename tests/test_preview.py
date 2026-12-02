@@ -60,16 +60,20 @@ def test_target_is_inclusive_and_kinds_are_distinct():
     ("unsupported", "incomplete", "update_radar"),
     ("known", "action_needed", "review_blockers"),
     ("known_and_partial", "action_needed_incomplete", "review_blockers"),
+    ("known_and_failed", "action_needed_incomplete", "check_logs"),
+    ("known_and_stale", "action_needed_incomplete", "wait_for_index"),
     ("invalid_target", "incomplete", "choose_target"),
 ])
 def test_coverage_and_freshness(change, expected, next_step):
     now = datetime(2026, 12, 2, tzinfo=UTC)
-    generated = (now - timedelta(days=4 if change == "old_index" else 0)).isoformat()
+    generated = (now - timedelta(days=4 if change in {"old_index", "known_and_stale"} else 0)).isoformat()
     last_scan = None if change == "no_scan" else now - timedelta(days=2 if change == "old_scan" else 0)
     deadlines = {
         "unknown_deadline": [("integration", "example", "TBD")],
         "known": [("integration", "example", "2026.12")],
         "known_and_partial": [("integration", "example", "2026.12")],
+        "known_and_failed": [("integration", "example", "2026.12")],
+        "known_and_stale": [("integration", "example", "2026.12")],
     }.get(change, [])
     preview = build_preview(
         {
@@ -93,7 +97,7 @@ def test_coverage_and_freshness(change, expected, next_step):
         now=now,
         pending=change == "pending",
         last_scan=last_scan,
-        scan_failed=change == "failed",
+        scan_failed=change in {"failed", "known_and_failed"},
     )
     assert preview["status"] == expected
     assert preview["next_step"] == next_step
@@ -101,6 +105,7 @@ def test_coverage_and_freshness(change, expected, next_step):
     assert preview["coverage_state"] == {
         "normal": "complete", "known": "complete", "invalid_target": "complete",
         "unknown_deadline": "complete", "pending": "checking", "failed": "failed",
+        "known_and_failed": "failed", "known_and_stale": "stale",
         "old_index": "stale", "old_scan": "stale", "no_scan": "stale", "different_index": "stale",
     }.get(change, "limited")
 

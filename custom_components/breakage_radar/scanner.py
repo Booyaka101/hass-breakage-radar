@@ -95,7 +95,8 @@ def _is_python(name: str) -> bool:
 def _is_card_source(name: str) -> bool:
     # A .d.ts declares the API rather than calling it, so it can only produce
     # a finding nobody can act on.
-    return name.endswith(JS_SUFFIXES) and not name.endswith(".d.ts")
+    source = name.removesuffix(".gz")
+    return source.endswith(JS_SUFFIXES) and not source.endswith(".d.ts")
 
 
 def _signature(
@@ -369,9 +370,11 @@ def _scan_card(
     findings: list[Any] = []
     counts = {"file_count_skips": 0, "file_size_skips": 0, "unreadable": 0}
     skipped_minified = 0
+    readable_files = [entry for entry in files if not entry[1].endswith(".gz")]
+    skipped_compressed = len(files) - len(readable_files)
 
     for relative, raw in _read_files(
-        files, max_files=max_files, max_bytes=max_bytes, counts=counts
+        readable_files, max_files=max_files, max_bytes=max_bytes, counts=counts
     ):
         scan_path = f"www/community/{card_name}/{relative}"
         text = raw.decode("utf-8", "replace")
@@ -389,7 +392,9 @@ def _scan_card(
     elif not rules:
         status = "unknown"
         reason = "the index shipped no card rules"
-    elif skipped_minified and not (stats.files_scanned or skipped_files or unparsed or unreadable_dirs):
+    elif skipped_minified and not (
+        stats.files_scanned or skipped_files or unparsed or unreadable_dirs or skipped_compressed
+    ):
         status = "unknown"
         reason = (
             f"only minified bundles installed ({skipped_minified} skipped); "
@@ -401,11 +406,13 @@ def _scan_card(
     elif unparsed:
         status = "unknown"
         reason = f"{unparsed} of {len(files)} card file(s) could not be read"
-    elif skipped_minified or skipped_files:
+    elif skipped_minified or skipped_compressed or skipped_files:
         status = "unknown"
         skipped = []
         if skipped_minified:
             skipped.append(f"{skipped_minified} minified")
+        if skipped_compressed:
+            skipped.append(f"{skipped_compressed} compressed")
         if skipped_files:
             skipped.append(f"{skipped_files} over the scan limits")
         reason = (
@@ -430,6 +437,7 @@ def _scan_card(
         "file_size_skips": counts["file_size_skips"],
         "source_files": len(files),
         "skipped_minified": skipped_minified,
+        "skipped_compressed": skipped_compressed,
         "cached": False,
     }
 
@@ -462,6 +470,7 @@ def scan_cards(
         "unparsed_files": 0,
         "skipped_files": 0,
         "skipped_minified": 0,
+        "skipped_compressed": 0,
     }
     cached_cards = 0
 

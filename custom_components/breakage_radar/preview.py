@@ -12,7 +12,8 @@ _MONTH = r"20[0-9]{2}\.(?:[1-9]|1[0-2])"
 _RELEASE = re.compile(rf"(?P<month>{_MONTH})(?:\.[0-9]+)?(?P<pre>(?:\.?dev|a|b|rc)[0-9]+)?")
 _INDEX_MAX_AGE = timedelta(days=3)
 _COVERAGE_GAPS = (
-    "unparsed_files", "skipped_files", "skipped_minified", "unreadable_directories",
+    "unparsed_files", "skipped_files", "skipped_minified", "skipped_compressed",
+    "unreadable_directories",
 )
 PREVIEW_STATES = (
     "scanning", "action_needed", "action_needed_incomplete", "incomplete", "no_known_blockers",
@@ -216,6 +217,7 @@ def unchecked_details(
                         ("unreadable_directories", "unreadable directories"),
                         ("unparsed_files", "unreadable or unparseable files"),
                         ("skipped_minified", "minified bundles skipped"),
+                        ("skipped_compressed", "compressed bundles skipped"),
                         ("file_count_skips", "file-count limit reached"),
                         ("file_size_skips", "individual files over the byte limit"),
                     ) if item.get(field)

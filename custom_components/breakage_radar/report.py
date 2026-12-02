@@ -145,7 +145,7 @@ def _scan_coverage(
                     field: results.get(name, {}).get(field)
                     for field in (
                         "status", "reason", "files_scanned", "unparsed_files",
-                        "skipped_files", "skipped_minified", "file_count_skips",
+                         "skipped_files", "skipped_minified", "skipped_compressed", "file_count_skips",
                         "file_size_skips", "source_files", "unreadable_directories",
                     )
                 },
@@ -575,6 +575,7 @@ def build_report(
         "card_unparsed_files": (local_card_scan or {}).get("unparsed_files", 0),
         "card_skipped_files": (local_card_scan or {}).get("skipped_files", 0),
         "skipped_minified_files": (local_card_scan or {}).get("skipped_minified", 0),
+        "skipped_compressed_files": (local_card_scan or {}).get("skipped_compressed", 0),
         "scan_coverage": {
             "integrations": _scan_coverage(
                 local_scan, "domains", installed, affected_by_domain.keys() | clean_domains,
