@@ -82,7 +82,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 12
+ENGINE_VERSION = 13
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -1609,13 +1609,26 @@ def _binding_name(node: ast.AST) -> str | None:
     return None
 
 
-def _walk_branches(branch: ast.AST | list[ast.stmt]) -> Iterator[ast.AST]:
-    pending = list(branch) if isinstance(branch, list) else [branch]
+def _modern_calls(branch: ast.AST | list[ast.stmt]) -> Iterator[ast.Call]:
+    """Find direct replacement calls, not mentions in deferred or dead code."""
+    pending = [branch]
     while pending:
         node = pending.pop()
-        yield node
-        if not isinstance(node, _FALLBACK_SCOPES):
-            pending.extend(ast.iter_child_nodes(node))
+        if isinstance(node, list):
+            for statement in node:
+                pending.append(statement)
+                if isinstance(statement, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+                    break
+        elif isinstance(node, (ast.If, ast.IfExp)):
+            if isinstance(node.test, ast.Constant):
+                pending.append(node.body if node.test.value else node.orelse)
+            else:
+                pending.extend((node.body, node.orelse))
+        elif isinstance(node, ast.Call):
+            yield node
+        elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.Expr, ast.Return, ast.Await)):
+            if node.value is not None:
+                pending.append(node.value)
 
 
 def _branch_bindings(branch: ast.AST | list[ast.stmt]) -> Iterator[str | None]:
@@ -1660,9 +1673,10 @@ def _via_device_fallback(
     if receiver.id in _branch_bindings(old_branch) or receiver.id in _branch_bindings(modern_branch):
         return False
     return any(
-        isinstance(node, ast.Call) and _receiver_call(node, receiver.id, "async_get_or_create")
-        and _has_keyword(node, "via_device_id") and not _has_keyword(node, "via_device")
-        for node in _walk_branches(modern_branch)
+        _receiver_call(node, receiver.id, "async_get_or_create")
+        and _has_keyword(node, "via_device_id")
+        and not any(keyword.arg in {None, "via_device"} for keyword in node.keywords)
+        for node in _modern_calls(modern_branch)
     )
 
 
@@ -1802,8 +1816,8 @@ def _guarded_fallback_lines(tree: ast.Module, rule_id: str) -> set[int]:
             if isinstance(test, ast.Name) and test.id in flags:
                 new_name, old_name = flags[test.id]
                 if isinstance(call.func, ast.Name) and call.func.id == old_name and any(
-                    isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                    and node.func.id == new_name for node in _walk_branches(modern)
+                    isinstance(node.func, ast.Name) and node.func.id == new_name
+                    for node in _modern_calls(modern)
                 ):
                     guarded.add(call.lineno)
                     break
@@ -1864,7 +1878,7 @@ def match_source(
             else None
         )
         could_be_guarded = (
-            (rule.id == "device-info-via-device" and "async_get_device_by_identifier" in source)
+            rule.id == "device-info-via-device"
             or (rule.id == "core-call-get-astral-location" and "get_astral_observer" in source)
         )
         guarded_lines: set[int] | None = None

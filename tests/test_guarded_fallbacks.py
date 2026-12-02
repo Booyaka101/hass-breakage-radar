@@ -52,6 +52,9 @@ def _hits(source, rule_id, rules):
     ("source", "expected"),
     [
         (_DEVICE, []),
+        (_DEVICE.replace(
+            '"async_get_device_by_identifier"', '"async_get_device_" "by_identifier"',
+        ), []),
         (f"if not {_CHECK}:\n    {_OLD_DEVICE}\nelse:\n    {_MODERN_DEVICE}\n", []),
         (f"{_MODERN_DEVICE} if {_CHECK} else {_OLD_DEVICE}", []),
         (_OLD_DEVICE, [1]),
@@ -59,6 +62,12 @@ def _hits(source, rule_id, rules):
         (_DEVICE.replace("hasattr(registry", "hasattr(other"), [5]),
         (_DEVICE.replace("    " + _OLD_DEVICE, "    " + _OLD_DEVICE.replace("registry", "other")), [5]),
         (_DEVICE.replace(_MODERN_DEVICE, "pass"), [5]),
+        (_DEVICE.replace("if parent:", "if False:"), [5]),
+        (_DEVICE.replace(_MODERN_DEVICE, f"False and {_MODERN_DEVICE}"), [5]),
+        (_DEVICE.replace(_MODERN_DEVICE, f"raise RuntimeError()\n        {_MODERN_DEVICE}"), [6]),
+        (_DEVICE.replace(
+            _MODERN_DEVICE, "registry.async_get_or_create(via_device_id=parent.id, **kwargs)",
+        ), [5]),
         (_DEVICE.replace(_MODERN_DEVICE, _OLD_DEVICE), [3, 5]),
         (_DEVICE.replace("else:\n", "else:\n    registry = other\n"), [6]),
         ("hasattr = custom_test\n" + _DEVICE, [6]),
@@ -114,6 +123,12 @@ def test_device_guard_does_not_hide_a_reachable_fallback(source, expected, shipp
         (_ASTRAL + "\nfrom unknown import *\n", [10]),
         (_ASTRAL.replace("def locate(hass):", "def locate(hass, USE_OBSERVER):"), [10]),
         (_ASTRAL.replace("    return observe", "    return fallback"), [10]),
+        (_ASTRAL.replace("observe(hass) if", "(False and observe(hass)) if"), [10]),
+        (_ASTRAL.replace(
+            "return observe(hass) if USE_OBSERVER else get_astral_location(hass)[0]",
+            "if USE_OBSERVER:\n        return None\n        observe(hass)\n"
+            "    else:\n        return get_astral_location(hass)[0]",
+        ), [14]),
         (_ASTRAL.replace(
             "return observe(hass) if USE_OBSERVER else get_astral_location(hass)[0]",
             "return (observe(hass) if USE_OBSERVER else get_astral_location(hass)[0], "
