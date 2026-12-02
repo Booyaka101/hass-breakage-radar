@@ -254,12 +254,22 @@ warnings it could not verify and clears independently verified fixes.
 #### Optional: Pin Upgrade preview to your sidebar
 
 For a verdict-first view, use the [native dashboard example](examples/upgrade-preview-dashboard.yaml).
-In **Settings → Dashboards**, add a dashboard from scratch named **Upgrade preview**
-with the URL `radar-preview` and enable **Show in sidebar**. Open it, choose
-**Edit dashboard → ⋮ → Raw configuration editor**, and paste the example into
-that new dashboard. It uses built-in cards only and leaves your existing
-dashboards and the integration's service page alone. If you renamed any
-Breakage Radar entities, update their IDs in the example before saving.
+1. As a Home Assistant administrator, go to **Settings → Dashboards** and add a
+   dashboard from scratch named **Upgrade preview**. Set its URL to
+   `radar-preview` and enable **Show in sidebar**.
+2. Open the new dashboard and choose **Edit dashboard → ⋮ → Raw configuration
+   editor**. Replace its contents with the example YAML and save. If your
+   Breakage Radar entity IDs differ, find them under **Settings → Devices &
+   services → Entities** and replace their IDs throughout the YAML. If you
+   use a different dashboard URL, replace `/radar-preview/` in the links
+   and the back path, too.
+3. Open **Upgrade preview** from the sidebar. **See findings** opens the
+   blockers and coverage gaps; **Scan history and scope** is available when
+   there are no findings to show. A failed download links back to earlier
+   warnings in **Repairs** rather than showing them as current results.
+
+The example uses built-in cards only and leaves existing dashboards and the
+integration's service page unchanged.
 
 `sensor.breakage_radar_affected` — the number of installed custom integrations with at
 least one finding. The full report, including every message and link, is one click away

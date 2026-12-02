@@ -34,7 +34,7 @@ dependencies = []
 [project.optional-dependencies]
 # PyYAML only parses action.yml in the tests. Nothing shipped imports it, so
 # the integration's "requirements": [] stays honest.
-dev = ["pytest>=7.4", "pyyaml>=6"]
+dev = ["pytest>=7.4", "pyyaml>=6", "jinja2>=3.1"]
 
 [project.urls]
 Homepage = "https://github.com/Booyaka101/hass-breakage-radar"
