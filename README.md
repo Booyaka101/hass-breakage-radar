@@ -154,9 +154,9 @@ Home Assistant [migrates your installation automatically](https://www.home-assis
 Copy `custom_components/breakage_radar/` into your Home Assistant `config/custom_components/`
 directory and restart, then add the integration from the UI.
 
-The config flow has a single confirmation step. Two settings are available afterwards
-under **Configure**: how far ahead a deadline gets its own notification, and any
-integrations you want left out of the report entirely.
+The config flow has a single confirmation step. Under **Configure** you can
+set the Repairs alert window, exclude integrations or cards, and override
+the Upgrade Preview target.
 
 ### Plan an upgrade from diagnostics
 
@@ -220,6 +220,56 @@ scan, and keeps the scan-time version label on retained findings. Alert threshol
 and settings are unchanged.
 
 ### What you get
+
+To check an upgrade, open **Settings → Devices & services → Breakage Radar → 1 service**.
+Home Assistant calls the link **1 service**. On that page, read **Upgrade preview**
+and **Next step** alongside **Home Assistant target** and the two counts:
+**Affected integrations** counts integrations across all deadlines, while
+**Target blockers** counts integrations and cards due by the selected release.
+The target defaults to the next stable release. To check a
+different release, open the integration's options and enter a release series
+such as `2027.5`. Clear that field to return to the automatic target. This
+doesn't change the Repairs alert window. Later deadlines still appear in
+**Repairs** and don't count as blockers for the selected target.
+
+After updating a custom integration or card, press **Scan now** on the same
+service page. **No known blockers** means Radar found none for that target in
+the code and rules it checked. It does not guarantee that an upgrade will work.
+The preview distinguishes an outdated index, a failed download, and an
+incomplete scan. **Last checked** can advance after a partial scan. **Last
+complete** only advances when none of the known coverage gaps affect the
+preview. Both refer to the current setup and reset when the integration reloads.
+If an installation changes during a check, run **Scan now** again before
+relying on the result. Findings without a removal date stay in Repairs but
+are not counted as target blockers or treated as already broken.
+
+Select **Upgrade preview**, then open its **⋮ menu → Details** to see which
+components could not be checked and why. In **Target blockers → ⋮ → Details**,
+you can see the installed version when known, the removal deadline, and links
+to the best available evidence. A checked tag or closed report is not proof
+that a fix shipped. Each list shows up to four entries. For the full lists, use
+**Download diagnostics** on the integration page. A partial recheck keeps
+warnings it could not verify and clears independently verified fixes.
+
+#### Optional: Pin Upgrade preview to your sidebar
+
+For a verdict-first view, use the [native dashboard example](examples/upgrade-preview-dashboard.yaml).
+1. As a Home Assistant administrator, go to **Settings → Dashboards** and add a
+   dashboard from scratch named **Upgrade preview**. Set its URL to
+   `radar-preview` and enable **Show in sidebar**.
+2. Open the new dashboard and choose **Edit dashboard → ⋮ → Raw configuration
+   editor**. Replace its contents with the example YAML and save. If your
+   Breakage Radar entity IDs differ, find them under **Settings → Devices &
+   services → Entities** and replace their IDs throughout the YAML. If you
+   use a different dashboard URL, replace `/radar-preview/` in the links
+   and the back path, too.
+3. Open **Upgrade preview** from the sidebar. **See findings** opens the
+   blockers and coverage gaps; **Scan history and scope** is available when
+   there are no findings to show. A failed download links back to earlier
+   warnings in **Repairs** rather than showing them as current results.
+
+The example uses built-in cards only and leaves existing dashboards and the
+integration's service page unchanged.
 
 `sensor.breakage_radar_affected` — the number of installed custom integrations with at
 least one finding. The full report, including every message and link, is one click away

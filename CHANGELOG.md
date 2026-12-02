@@ -4,7 +4,19 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
-## Unreleased
+## 1.23.0 - 2026-12-02
+
+- Add a native Upgrade Preview and Scan now button to the Breakage Radar
+  service page. Preview the next stable Home Assistant release or choose a
+  target without changing the Repairs alert window. See what to do next on
+  the same page when a check cannot finish.
+- Separate the latest check from the last complete one, and show which
+  components could not be checked alongside target blocker evidence.
+- Keep existing Repairs open when a partial scan cannot verify the component,
+  and show the installed version and next step in individual warnings.
+- Add an optional sidebar dashboard using built-in Home Assistant cards. It
+  puts the verdict, target, and next action first and links to blocker evidence,
+  unchecked components, and scan history.
 
 ## 1.22.2 - 2026-12-02
 

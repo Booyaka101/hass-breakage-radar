@@ -18,6 +18,13 @@ from .const import (
     MAX_DETAILS,
     SUPPORTED_SCHEMA,
 )
+from .preview import (
+    blocker_details,
+    deadline_in_scope,
+    has_coverage_gaps,
+    target_findings,
+    valid_target,
+)
 from .rules_engine import (
     MATCHER_TYPES,
     clip,
@@ -156,6 +163,7 @@ def build_report(
     ignored_domains: Iterable[str] = (),
     cards: Iterable[str] = (),
     local_card_scan: dict[str, Any] | None = None,
+    preview_target: str = "",
 ) -> dict[str, Any]:
     """Match installed custom integrations against the published index.
 
@@ -202,7 +210,8 @@ def build_report(
     card_rules_in_play = (local_card_scan or {}).get("rules_matchable", 0)
 
     def _unchecked(
-        index_findings: list[dict[str, Any]], scan: dict[str, Any] | None
+        index_findings: list[dict[str, Any]], scan: dict[str, Any] | None,
+        local: dict[str, Any], *, version_changed: bool = False,
     ) -> list[dict[str, Any]]:
         """Index findings the local scan was never able to look for.
 
@@ -216,14 +225,21 @@ def build_report(
         predates the field; there is nothing to compare against, so it keeps
         the old behaviour rather than resurrecting every index finding.
         """
+        if version_changed or has_coverage_gaps(local):
+            # A hit does not disprove other rules when source was skipped or
+            # the scanned version does not match the discovered installation.
+            found = {f.get("rule_id") for f in local.get("findings", [])}
+            return [f for f in index_findings if f.get("rule_id") not in found]
         ran = (scan or {}).get("rule_ids")
-        if not ran:
+        if ran is None:
             return []
         known = set(ran)
         return [f for f in index_findings if f.get("rule_id") not in known]
 
     by_release: dict[str, list[str]] = {}
     details: list[dict[str, Any]] = []
+    preview_deadlines: set[tuple[str, str, str]] = set()
+    preview_findings: list[tuple[str, dict[str, Any]]] = []
     affected: list[str] = []
     clean: list[str] = []
     unknown: list[str] = []
@@ -256,8 +272,8 @@ def build_report(
         return _schedule_days_until(release, today)
 
     def _when(release: str) -> str:
-        if not release:
-            return "upcoming"
+        if release_estimated_date(release) is None:
+            return "unscheduled"
         if current_version and not is_future(release, current_version):
             return "broken_now"
         days = _days_until(release)
@@ -303,6 +319,8 @@ def build_report(
             when = _when(release)
             days = _days_until(release)
             rule = rules.get(finding.get("rule_id"), {})
+            if preview_target:
+                preview_deadlines.add((kind, domain, str(rule.get("breaks_in", release))))
             symbol = rule_search_term(rule)
             upstream = (entry or {}).get("upstream") or {}
             upstream_report = (
@@ -367,7 +385,7 @@ def build_report(
                 "source": source,
                 "when": when,
                 "days_until": days,
-                "due": describe_when(release, days),
+                "due": describe_when(release, days) if when != "unscheduled" else "Removal date unknown",
                 "repository": (entry or {}).get("full_name") or release_hint.get("repository", ""),
                 "scanned_version": scanned_version,
                 "installed_version": installed_version,
@@ -383,6 +401,12 @@ def build_report(
             if release_hint:
                 detail["release_hint"] = release_hint
             details.append(detail)
+            if preview_target:
+                preview_findings.append((str(rule.get("breaks_in", release)), {
+                    **detail,
+                    "repo_url": (entry or {}).get("repo_url", ""),
+                    "learn_more": rule.get("source_url") or detail["learn_more"],
+                }))
 
     for domain in sorted(installed):
         # Breakage Radar is reported on like anything else.
@@ -392,7 +416,11 @@ def build_report(
         ]
         local = scanned_locally.get(domain)
 
-        unchecked = _unchecked(index_findings, local_scan) if local else []
+        version_changed = domain in local_versions and local_versions[domain] != installed[domain]
+        unchecked = (
+            _unchecked(index_findings, local_scan, local, version_changed=version_changed)
+            if local else []
+        )
 
         if local and local.get("status") == "affected":
             _add_details(domain, local.get("findings", []), "local", entry)
@@ -419,7 +447,7 @@ def build_report(
         ]
         local = cards_scanned_locally.get(card)
 
-        unchecked = _unchecked(index_findings, local_card_scan) if local else []
+        unchecked = _unchecked(index_findings, local_card_scan, local) if local else []
 
         if local and local.get("status") == "affected":
             _add_details(card, local.get("findings", []), "local", entry, kind="card")
@@ -459,19 +487,32 @@ def build_report(
 
     schedule = []
     for release, domains in sorted(
-        by_release.items(), key=lambda item: parse_version(item[0])
+        by_release.items(), key=lambda item: (_when(item[0]) == "unscheduled", parse_version(item[0]))
     ):
         days = _days_until(release)
+        when = _when(release)
         schedule.append(
             {
                 "release": release,
-                "due": describe_when(release, days),
+                "due": describe_when(release, days) if when != "unscheduled" else "Removal date unknown",
                 "days_until": days,
-                "when": _when(release),
+                "when": when,
                 "domains": sorted(domains),
                 "count": len(domains),
             }
         )
+
+    target = target_findings(preview_deadlines, preview_target)
+    target["blocker_details"] = blocker_details(preview_findings, preview_target)
+    # Advisory-only rules do not claim to be machine-checkable. A rule
+    # published as matchable but newer than this engine is a coverage gap.
+    target["unchecked_rules"] = sum(
+        1 for rule in rules.values()
+        if valid_target(preview_target)
+        and rule.get("matchable")
+        and (rule.get("match") or {}).get("type") not in MATCHER_TYPES
+        and deadline_in_scope(str(rule.get("breaks_in", "")), preview_target)
+    ) if installed or installed_cards else 0
 
     return {
         "affected_count": len(affected),
@@ -479,6 +520,7 @@ def build_report(
         "details": details[:MAX_DETAILS],
         "details_truncated": truncated,
         "total_findings": len(details),
+        "target_findings": target,
         "installed_count": len(installed),
         "clean_domains": clean,
         "not_in_index": unknown,
@@ -521,8 +563,8 @@ def build_report(
         "index_generated_utc": index.get("generated_utc", ""),
         "index_core_version": index.get("core_version", ""),
         "index_schema": index.get("schema"),
-        "earliest_release": (
-            min(by_release, key=parse_version) if by_release else None
+        "earliest_release": next(
+            (group["release"] for group in schedule if group["when"] != "unscheduled"), None,
         ),
     }
 

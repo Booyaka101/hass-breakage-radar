@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
     ATTR_DETAILS,
@@ -17,9 +16,10 @@ from .const import (
     ATTR_SCHEDULE,
     DOMAIN,
     MAX_SENSOR_FINDINGS,
-    NAME,
 )
 from .coordinator import BreakageRadarCoordinator
+from .entity import RadarEntity
+from .preview import DETAIL_ROWS, NEXT_STEPS, PREVIEW_STATES
 
 
 async def async_setup_entry(
@@ -27,15 +27,22 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up the single Breakage Radar sensor."""
+    """Set up the existing count and the target-specific preview."""
     coordinator: BreakageRadarCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([BreakageRadarSensor(coordinator, entry)])
+    async_add_entities([
+        BreakageRadarSensor(coordinator, entry),
+        UpgradePreviewSensor(coordinator, entry, "upgrade_preview"),
+        PreviewDetailSensor(coordinator, entry, "target_release"),
+        PreviewDetailSensor(coordinator, entry, "what_needs_attention"),
+        LastCheckedSensor(coordinator, entry, "last_checked"),
+        LastCheckedSensor(coordinator, entry, "last_complete_check"),
+        PreviewNextStepSensor(coordinator, entry, "next_step"),
+    ])
 
 
-class BreakageRadarSensor(CoordinatorEntity[BreakageRadarCoordinator], SensorEntity):
+class BreakageRadarSensor(RadarEntity, SensorEntity):
     """Number of installed custom integrations with at least one finding."""
 
-    _attr_has_entity_name = True
     _attr_translation_key = "affected"
     _attr_icon = "mdi:radar"
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -44,17 +51,8 @@ class BreakageRadarSensor(CoordinatorEntity[BreakageRadarCoordinator], SensorEnt
     def __init__(
         self, coordinator: BreakageRadarCoordinator, entry: ConfigEntry | None = None
     ) -> None:
-        super().__init__(coordinator)
-        unique_suffix = entry.entry_id if entry else "default"
-        self._attr_unique_id = f"{DOMAIN}_{unique_suffix}_affected"
+        super().__init__(coordinator, entry, "affected")
         self.entity_id = f"sensor.{DOMAIN}_affected"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, unique_suffix)},
-            name=NAME,
-            manufacturer="Breakage Radar",
-            entry_type=DeviceEntryType.SERVICE,
-            configuration_url="https://booyaka101.github.io/hass-breakage-radar/",
-        )
 
     @property
     def native_value(self) -> int | None:
@@ -91,6 +89,7 @@ class BreakageRadarSensor(CoordinatorEntity[BreakageRadarCoordinator], SensorEnt
             for detail in data.get("details", [])[:MAX_SENSOR_FINDINGS]
         ]
         attributes: dict[str, Any] = {
+            "count_scope": "Integrations with findings across all deadlines. Cards are not counted here.",
             ATTR_SCHEDULE: data.get("schedule", []),
             ATTR_DETAILS: findings,
             ATTR_INDEX_GENERATED: data.get("index_generated_utc", ""),
@@ -120,3 +119,130 @@ class BreakageRadarSensor(CoordinatorEntity[BreakageRadarCoordinator], SensorEnt
         if self.coordinator.last_error:
             attributes["last_error"] = self.coordinator.last_error
         return attributes
+
+
+class PreviewEntity(RadarEntity, SensorEntity):
+    """Keep the preview visible even when the index cannot be fetched."""
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def _preview(self) -> dict[str, Any]:
+        return (self.coordinator.data or {}).get("upgrade_preview", {})
+
+
+class UpgradePreviewSensor(PreviewEntity):
+    """Result of checking known removals against a target HA release."""
+
+    _attr_translation_key = "upgrade_preview"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(PREVIEW_STATES)
+    _attr_icon = "mdi:update"
+
+    @property
+    def native_value(self) -> str:
+        if not self.coordinator.last_update_success:
+            return "index_unavailable"
+        return self._preview.get("status", "scanning")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attributes = {"target_release": self._preview.get("target_release")}
+        if not self.coordinator.last_update_success:
+            return attributes
+        for key in ("unchecked_rules", "unknown_deadlines", "later_deadlines"):
+            if self._preview.get(key):
+                attributes[key] = self._preview[key]
+        rows = self._preview.get("unchecked_details", [])
+        for number, row in enumerate(rows[:DETAIL_ROWS], 1):
+            kind = " (card)" if row["kind"] == "cards" else ""
+            attributes[f"unchecked_{number}"] = f"{row['name'][:72]}{kind}: {row['reason'][:150]}"
+        if len(rows) > DETAIL_ROWS:
+            attributes["additional_unchecked"] = len(rows) - DETAIL_ROWS
+        return attributes
+
+
+class PreviewNextStepSensor(PreviewEntity):
+    """Place actionable guidance alongside the verdict on the service page."""
+
+    _attr_translation_key = "next_step"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(NEXT_STEPS)
+    _attr_icon = "mdi:arrow-right-circle-outline"
+
+    @property
+    def native_value(self) -> str:
+        if not self.coordinator.last_update_success:
+            return "retry_download"
+        return self._preview.get("next_step", "wait_for_scan")
+
+
+class PreviewDetailSensor(PreviewEntity):
+    """Show essential preview details natively on the service page."""
+
+    def __init__(
+        self, coordinator: BreakageRadarCoordinator, entry: ConfigEntry, key: str
+    ) -> None:
+        super().__init__(coordinator, entry, key)
+        self._attr_translation_key = key
+        self._attr_icon = "mdi:calendar-month" if key == "target_release" else "mdi:clipboard-list-outline"
+
+    @property
+    def native_value(self) -> str | None:
+        if self._attr_translation_key == "target_release":
+            return self._preview.get("target_release") or None
+        if not self.coordinator.last_update_success or self._preview.get("status") == "scanning":
+            return None
+        count = self._preview.get("blocker_count", 0)
+        if not count:
+            return "0" if self._preview.get("status") == "no_known_blockers" else None
+        return str(count)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self._attr_translation_key == "target_release":
+            return None
+        attributes: dict[str, Any] = {
+            "count_scope": "Integrations and cards with findings due by the selected Home Assistant release.",
+        }
+        if not self.coordinator.last_update_success or self._preview.get("status") == "scanning":
+            return attributes
+        rows = self._preview.get("blocker_details", [])
+        for number, row in enumerate(rows[:DETAIL_ROWS], 1):
+            kind = " (card)" if row["kind"] == "card" else ""
+            version = row["installed_version"][:40] or "not detected"
+            source = ""
+            if row["source"] == "index":
+                source = " Index finding, not confirmed locally."
+            elif row["kind"] == "integration" and row["scanned_version"] != row["installed_version"]:
+                scanned = row["scanned_version"][:40] or "unknown version"
+                source = f" Scanned: {scanned}."
+            attributes[f"blocker_{number}"] = (
+                f"{row['name'][:72]}{kind} · Installed: {version} · HA {row['deadline']}.{source} "
+                f"{row['evidence']}"
+            )
+            if row["url"]:
+                attributes[f"evidence_{number}"] = row["url"]
+        if len(rows) > DETAIL_ROWS:
+            attributes["additional_blockers"] = len(rows) - DETAIL_ROWS
+        return attributes
+
+
+class LastCheckedSensor(PreviewEntity):
+    """Use Home Assistant's native local date and time rendering."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(
+        self, coordinator: BreakageRadarCoordinator, entry: ConfigEntry, key: str
+    ) -> None:
+        super().__init__(coordinator, entry, key)
+        self._attr_translation_key = key
+        self._stamp_key = "last_scan" if key == "last_checked" else key
+
+    @property
+    def native_value(self) -> datetime | None:
+        stamp = self._preview.get(self._stamp_key)
+        return datetime.fromisoformat(stamp) if stamp else None

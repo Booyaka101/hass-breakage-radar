@@ -35,17 +35,7 @@ def discover_installed(custom_components_dir: str) -> dict[str, str]:
         except OSError:
             continue
 
-        domain = entry.name
-        version = ""
-        manifest_path = os.path.join(entry.path, "manifest.json")
-        try:
-            with open(manifest_path, encoding="utf-8") as handle:
-                manifest = json.load(handle)
-            if isinstance(manifest, dict):
-                domain = manifest.get("domain") or entry.name
-                version = str(manifest.get("version") or "")
-        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
-            pass
+        domain, version = _manifest_identity(entry.path, entry.name)
         installed[domain] = version
     return installed
 
@@ -70,13 +60,17 @@ def discover_cards(community_dir: str) -> list[str]:
     return cards
 
 
-def _manifest_domain(directory: str, fallback: str) -> str:
-    """The domain a component declares, falling back to its directory name."""
+def _manifest_identity(directory: str, fallback: str) -> tuple[str, str]:
+    """The manifest domain and version, with the folder as a domain fallback."""
     try:
         with open(os.path.join(directory, "manifest.json"), encoding="utf-8") as handle:
             manifest = json.load(handle)
-        if isinstance(manifest, dict) and manifest.get("domain"):
-            return str(manifest["domain"])
+        if isinstance(manifest, dict):
+            domain = manifest.get("domain")
+            return (
+                domain if isinstance(domain, str) and domain else fallback,
+                str(manifest.get("version") or ""),
+            )
     except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         pass
-    return fallback
+    return fallback, ""

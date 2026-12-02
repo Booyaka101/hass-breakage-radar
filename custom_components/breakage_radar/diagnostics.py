@@ -48,6 +48,7 @@ async def async_get_config_entry_diagnostics(
             "skipped_minified_files": report.get("skipped_minified_files"),
         },
         "coverage": report.get("scan_coverage"),
+        "upgrade_preview": report.get("upgrade_preview"),
         "health": {
             "index_update_success": getattr(coordinator, "last_update_success", None),
             "index_error": getattr(coordinator, "last_error", None),

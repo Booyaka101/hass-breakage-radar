@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - run: python -m pip install --disable-pip-version-check --quiet pytest pyyaml
+      - run: python -m pip install --disable-pip-version-check --quiet pytest pyyaml jinja2
       - run: python -m pytest
 
   action:

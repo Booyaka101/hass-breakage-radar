@@ -127,6 +127,7 @@ def _install_homeassistant_stubs() -> None:
             def __init__(self, schema, default=None, description=None):
                 self.schema = schema
                 self.default = default
+                self.description = description
 
             def __hash__(self):
                 return hash(self.schema)
@@ -146,6 +147,7 @@ def _install_homeassistant_stubs() -> None:
 
     class Platform:  # noqa: D101
         SENSOR = "sensor"
+        BUTTON = "button"
 
     const.Platform = Platform
     const.CONF_HOST = "host"
@@ -161,8 +163,16 @@ def _install_homeassistant_stubs() -> None:
     class SensorStateClass:  # noqa: D101
         MEASUREMENT = "measurement"
 
+    class SensorDeviceClass:  # noqa: D101
+        ENUM = "enum"
+        TIMESTAMP = "timestamp"
+
     sensor_mod.SensorEntity = SensorEntity
     sensor_mod.SensorStateClass = SensorStateClass
+    sensor_mod.SensorDeviceClass = SensorDeviceClass
+
+    button_mod = module("homeassistant.components.button")
+    button_mod.ButtonEntity = type("ButtonEntity", (), {})
 
     device_tracker_mod = module("homeassistant.components.device_tracker")
 
@@ -251,7 +261,13 @@ def _install_homeassistant_stubs() -> None:
     issue_registry.async_delete_issue = async_delete_issue
 
     def async_get(hass):  # noqa: D103 - mirrors ir.async_get(hass).issues
-        return types.SimpleNamespace(issues=issue_registry.created)
+        def get_issue(domain, issue_id):
+            values = issue_registry.created.get((domain, issue_id))
+            if values is None:
+                return None
+            return types.SimpleNamespace(**({"data": None} | values))
+
+        return types.SimpleNamespace(issues=issue_registry.created, async_get_issue=get_issue)
 
     issue_registry.async_get = async_get
 

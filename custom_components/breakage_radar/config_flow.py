@@ -23,10 +23,12 @@ from .const import (
     ALERT_WINDOW_DAYS,
     CONF_ALERT_WINDOW_DAYS,
     CONF_IGNORED_DOMAINS,
+    CONF_PREVIEW_TARGET,
     DOMAIN,
     INDEX_URL,
     NAME,
 )
+from .preview import valid_target
 
 
 class BreakageRadarConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -78,15 +80,22 @@ class BreakageRadarOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(
-                data={
-                    CONF_ALERT_WINDOW_DAYS: int(user_input[CONF_ALERT_WINDOW_DAYS]),
-                    CONF_IGNORED_DOMAINS: user_input.get(CONF_IGNORED_DOMAINS) or [],
-                }
-            )
+            target = user_input.get(CONF_PREVIEW_TARGET, "").strip()
+            if target and not valid_target(target):
+                errors[CONF_PREVIEW_TARGET] = "invalid_preview_target"
+            else:
+                return self.async_create_entry(
+                    data={
+                        CONF_ALERT_WINDOW_DAYS: int(user_input[CONF_ALERT_WINDOW_DAYS]),
+                        CONF_IGNORED_DOMAINS: user_input.get(CONF_IGNORED_DOMAINS) or [],
+                        **({CONF_PREVIEW_TARGET: target} if target else {}),
+                    }
+                )
 
-        current = self.config_entry.options.get(
+        values = self.config_entry.options if user_input is None else user_input
+        current = values.get(
             CONF_ALERT_WINDOW_DAYS, ALERT_WINDOW_DAYS
         )
         schema = vol.Schema(
@@ -102,7 +111,7 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                 ),
                 vol.Optional(
                     CONF_IGNORED_DOMAINS,
-                    default=self.config_entry.options.get(CONF_IGNORED_DOMAINS)
+                    default=values.get(CONF_IGNORED_DOMAINS)
                     or [],
                 ): SelectSelector(
                     SelectSelectorConfig(
@@ -116,6 +125,12 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                         mode=SelectSelectorMode.DROPDOWN,
                     )
                 ),
+                vol.Optional(
+                    CONF_PREVIEW_TARGET,
+                    # A cleared field may be omitted. A schema default would
+                    # silently restore the old target on submit.
+                    description={"suggested_value": values.get(CONF_PREVIEW_TARGET, "")},
+                ): str,
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
