@@ -154,9 +154,9 @@ Home Assistant [migrates your installation automatically](https://www.home-assis
 Copy `custom_components/breakage_radar/` into your Home Assistant `config/custom_components/`
 directory and restart, then add the integration from the UI.
 
-The config flow has a single confirmation step. Two settings are available afterwards
-under **Configure**: how far ahead a deadline gets its own notification, and any
-integrations you want left out of the report entirely.
+The config flow has a single confirmation step. Under **Configure** you can
+set the Repairs alert window, exclude integrations or cards, and override
+the Upgrade Preview target.
 
 ### Plan an upgrade from diagnostics
 
