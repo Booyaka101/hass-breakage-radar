@@ -226,6 +226,16 @@ Home Assistant calls the link **1 service**. On that page, read **Upgrade previe
 and **Next step** alongside **Home Assistant target** and the two counts:
 **Affected integrations** counts integrations across all deadlines, while
 **Target blockers** counts integrations and cards due by the selected release.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Booyaka101/hass-breakage-radar/main/images/upgrade-preview-service.png"
+       alt="Breakage Radar service page showing Scan now, Home Assistant 2026.12 as the target, and one target blocker"
+       width="760">
+</p>
+
+In this test setup, two integrations have findings, but only one blocks the
+selected release.
+
 The target defaults to the next stable release. To check a
 different release, open the integration's options and enter a release series
 such as `2027.5`. Clear that field to return to the automatic target. This
@@ -254,6 +264,16 @@ warnings it could not verify and clears independently verified fixes.
 #### Optional: Pin Upgrade preview to your sidebar
 
 For a verdict-first view, use the [native dashboard example](examples/upgrade-preview-dashboard.yaml).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Booyaka101/hass-breakage-radar/main/images/upgrade-preview-dashboard-mobile.png"
+       alt="Optional mobile dashboard showing one known blocker, an incomplete scan, a See findings link, and a Scan now button"
+       width="390">
+</p>
+
+The mobile example shows a partial check: Radar found one target blocker and
+could not check all installed code.
+
 1. As a Home Assistant administrator, go to **Settings → Dashboards** and add a
    dashboard from scratch named **Upgrade preview**. Set its URL to
    `radar-preview` and enable **Show in sidebar**.
