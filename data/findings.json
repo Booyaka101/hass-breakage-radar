@@ -16667,7 +16667,7 @@
       "version": "v1.0.4",
       "ref": "refs/tags/v1.0.4",
       "status": "scanned",
-      "scanned_utc": "2026-11-12T03:22:36Z",
+      "scanned_utc": "2026-12-02T06:17:40Z",
       "files_scanned": 3,
       "syntax_errors": 0,
       "skipped_minified": 0,
@@ -16676,7 +16676,11 @@
       "findings": [],
       "domains": [
         "wallpanel_media_player"
-      ]
+      ],
+      "release_scan": {
+        "version": "1.0.4",
+        "rules_hash": "519b17e1719739fb"
+      }
     },
     "RobHofmann/HomeAssistant-GreeClimateComponent": {
       "domain": "gree",
@@ -16746,16 +16750,105 @@
       "version": "0.2.4",
       "ref": "refs/tags/0.2.4",
       "status": "scanned",
-      "scanned_utc": "2026-11-12T03:22:36Z",
+      "scanned_utc": "2026-12-02T06:17:40Z",
       "files_scanned": 13,
       "syntax_errors": 0,
       "skipped_minified": 0,
       "skipped_vendor": 0,
-      "stargazers_count": 139,
-      "findings": [],
+      "stargazers_count": 140,
+      "findings": [
+        {
+          "rule_id": "core-entity-member-climate-entity-climateentity-temperature-unit",
+          "breaks_in": "2027.11",
+          "file": "custom_components/flair/climate.py",
+          "line": 142,
+          "confidence": "high"
+        },
+        {
+          "rule_id": "core-entity-member-climate-entity-climateentity-target-temperature",
+          "breaks_in": "2027.11",
+          "file": "custom_components/flair/climate.py",
+          "line": 151,
+          "confidence": "high"
+        },
+        {
+          "rule_id": "core-entity-member-climate-entity-climateentity-target-temperature-low",
+          "breaks_in": "2027.11",
+          "file": "custom_components/flair/climate.py",
+          "line": 167,
+          "confidence": "high"
+        },
+        {
+          "rule_id": "core-entity-member-climate-entity-climateentity-target-temperature-high",
+          "breaks_in": "2027.11",
+          "file": "custom_components/flair/climate.py",
+          "line": 176,
+          "confidence": "high"
+        },
+        {
+          "rule_id": "core-entity-member-climate-entity-climateentity-temperature-unit",
+          "breaks_in": "2027.11",
+          "file": "custom_components/flair/climate.py",
+          "line": 352,
+          "confidence": "high"
+        },
+        {
+          "rule_id": "core-entity-member-climate-entity-climateentity-current-temperature",
+          "breaks_in": "2027.11",
+          "file": "custom_components/flair/climate.py",
+          "line": 375,
+          "confidence": "high"
+        },
+        {
+          "rule_id": "core-entity-member-climate-entity-climateentity-target-temperature",
+          "breaks_in": "2027.11",
+          "file": "custom_components/flair/climate.py",
+          "line": 381,
+          "confidence": "high"
+        },
+        {
+          "rule_id": "core-entity-member-climate-entity-climateentity-temperature-unit",
+          "breaks_in": "2027.11",
+          "file": "custom_components/flair/climate.py",
+          "line": 551,
+          "confidence": "high"
+        },
+        {
+          "rule_id": "core-entity-member-climate-entity-climateentity-current-temperature",
+          "breaks_in": "2027.11",
+          "file": "custom_components/flair/climate.py",
+          "line": 725,
+          "confidence": "high"
+        },
+        {
+          "rule_id": "core-entity-member-climate-entity-climateentity-target-temperature",
+          "breaks_in": "2027.11",
+          "file": "custom_components/flair/climate.py",
+          "line": 736,
+          "confidence": "high"
+        }
+      ],
       "domains": [
         "flair"
-      ]
+      ],
+      "release_scan": {
+        "version": "0.2.4",
+        "rules_hash": "519b17e1719739fb"
+      },
+      "upstream": {
+        "archived": false,
+        "issues_enabled": true,
+        "report": {
+          "number": 117,
+          "url": "https://github.com/RobertD502/home-assistant-flair/issues/117",
+          "state": "closed",
+          "title": "Deprecated Monitors Swap for Native Monitors Instead",
+          "reactions": 0,
+          "state_reason": "completed"
+        },
+        "symbol": "temperature_unit",
+        "checked_utc": "2026-12-02T06:17:44Z"
+      }
     },
     "RobertD502/home-assistant-iocare": {
       "domain": "coway",
@@ -16780,7 +16873,7 @@
       "version": "0.1.14",
       "ref": "refs/tags/0.1.14",
       "status": "scanned",
-      "scanned_utc": "2026-11-12T03:22:36Z",
+      "scanned_utc": "2026-12-02T06:17:40Z",
       "files_scanned": 16,
       "syntax_errors": 0,
       "skipped_minified": 0,
@@ -16789,7 +16882,11 @@
       "findings": [],
       "domains": [
         "petkit"
-      ]
+      ],
+      "release_scan": {
+        "version": "0.1.14",
+        "rules_hash": "519b17e1719739fb"
+      }
     },
     "RogerSelwyn/AICO_HomeLINK": {
       "domain": "homelink",
@@ -16880,16 +16977,20 @@
       "version": "v1.14.0",
       "ref": "refs/tags/v1.14.0",
       "status": "scanned",
-      "scanned_utc": "2026-11-13T03:21:57Z",
+      "scanned_utc": "2026-12-02T06:17:40Z",
       "files_scanned": 32,
       "syntax_errors": 0,
       "skipped_minified": 0,
       "skipped_vendor": 0,
-      "stargazers_count": 97,
+      "stargazers_count": 99,
       "findings": [],
       "domains": [
         "ms365_calendar"
-      ]
+      ],
+      "release_scan": {
+        "version": "v1.14.0",
+        "rules_hash": "519b17e1719739fb"
+      }
     },
     "RogerSelwyn/MS365-Mail": {
       "domain": "ms365_mail",
@@ -16914,7 +17015,7 @@
       "version": "v1.14.0",
       "ref": "refs/tags/v1.14.0",
       "status": "scanned",
-      "scanned_utc": "2026-11-13T03:21:57Z",
+      "scanned_utc": "2026-12-02T06:17:41Z",
       "files_scanned": 24,
       "syntax_errors": 0,
       "skipped_minified": 0,
@@ -16923,7 +17024,11 @@
       "findings": [],
       "domains": [
         "ms365_teams"
-      ]
+      ],
+      "release_scan": {
+        "version": "v1.14.0",
+        "rules_hash": "519b17e1719739fb"
+      }
     },
     "RogerSelwyn/MS365-ToDo": {
       "domain": "ms365_todo",
@@ -84623,7 +84728,7 @@
       "version": "v0.9.0",
       "ref": "refs/tags/v0.9.0",
       "status": "scanned",
-      "scanned_utc": "2026-11-13T03:21:57Z",
+      "scanned_utc": "2026-12-02T06:17:40Z",
       "files_scanned": 2,
       "syntax_errors": 0,
       "skipped_minified": 0,
@@ -84632,7 +84737,11 @@
       "findings": [],
       "domains": [
         "generic_hygrostat"
-      ]
+      ],
+      "release_scan": {
+        "version": "0.9.0",
+        "rules_hash": "519b17e1719739fb"
+      }
     },
     "DiscountDarcy/ha-renpho-health": {
       "domain": "renpho_health",
@@ -84640,16 +84749,20 @@
       "version": "v0.4.6",
       "ref": "refs/tags/v0.4.6",
       "status": "scanned",
-      "scanned_utc": "2026-11-13T03:21:57Z",
+      "scanned_utc": "2026-12-02T06:17:40Z",
       "files_scanned": 6,
       "syntax_errors": 0,
       "skipped_minified": 0,
       "skipped_vendor": 0,
-      "stargazers_count": 0,
+      "stargazers_count": 1,
       "findings": [],
       "domains": [
         "renpho_health"
-      ]
+      ],
+      "release_scan": {
+        "version": "0.4.6",
+        "rules_hash": "519b17e1719739fb"
+      }
     },
     "KipK/equinox": {
       "domain": "",
@@ -84685,12 +84798,12 @@
       "version": "2026.10.15.36",
       "ref": "refs/tags/2026.10.15.36",
       "status": "scanned",
-      "scanned_utc": "2026-11-13T03:21:57Z",
+      "scanned_utc": "2026-12-02T06:17:40Z",
       "files_scanned": 1,
       "syntax_errors": 0,
       "skipped_minified": 0,
       "skipped_vendor": 0,
-      "stargazers_count": 2,
+      "stargazers_count": 3,
       "findings": []
     },
     "MacSiem/ha-network-map": {
@@ -84699,7 +84812,7 @@
       "version": "v5.1.0",
       "ref": "refs/tags/v5.1.0",
       "status": "scanned",
-      "scanned_utc": "2026-11-13T03:21:57Z",
+      "scanned_utc": "2026-12-02T06:17:40Z",
       "files_scanned": 9,
       "syntax_errors": 0,
       "skipped_minified": 0,
@@ -84717,6 +84830,10 @@
       "domains": [
         "ha_network_map"
       ],
+      "release_scan": {
+        "version": "5.1.0",
+        "rules_hash": "519b17e1719739fb"
+      },
       "upstream": {
         "archived": false,
         "issues_enabled": true,
@@ -137280,7 +137397,7 @@
       "version": "v0.1.2",
       "ref": "refs/tags/v0.1.2",
       "status": "scanned",
-      "scanned_utc": "2026-11-13T03:21:57Z",
+      "scanned_utc": "2026-12-02T06:17:40Z",
       "files_scanned": 31,
       "syntax_errors": 0,
       "skipped_minified": 0,
@@ -137289,7 +137406,11 @@
       "findings": [],
       "domains": [
         "octopus_media"
-      ]
+      ],
+      "release_scan": {
+        "version": "0.1.2",
+        "rules_hash": "519b17e1719739fb"
+      }
     },
     "VicRaster/moisture-loop": {
       "domain": "moisture_loop",
@@ -164451,7 +164572,7 @@
       }
     }
   },
-  "updated_utc": "2026-12-02T03:34:13Z",
-  "rules_hash": "33cbbc955f405593",
+  "updated_utc": "2026-12-02T06:17:44Z",
+  "rules_hash": "519b17e1719739fb",
   "core_version": "2027.1"
 }

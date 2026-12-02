@@ -1,24 +1,24 @@
 {
  "schema": 1,
- "generated_utc": "2026-12-02T03:34:13Z",
+ "generated_utc": "2026-12-02T06:17:44Z",
  "index_url": "https://booyaka101.github.io/hass-breakage-radar/index.json",
  "core_version": "2027.1",
  "latest_release": "2026.11",
  "rc_release": "2026.12",
  "pending_floor": "2026.12",
- "pending_floor_source": "pypi",
- "core_tarball_sha256": "46b1780da0a7d9f022e6ede010bc8595795e09f21fcb27b4b63af055666e9e09",
+ "pending_floor_source": "cache",
+ "core_tarball_sha256": "4d2cfb992276b9539d07e4003a9cad6f02cf2e59d28321d3002daa995148321e",
  "catalog_source": "https://data-v2.hacs.xyz/integration/data.json",
  "coverage": {
   "catalog_total": 7528,
   "repos_scanned": 7528,
   "repos_delisted": 143,
-  "repos_affected": 1408,
-  "repos_clean": 6211,
+  "repos_affected": 1409,
+  "repos_clean": 6210,
   "repos_unreachable": 52,
-  "findings_total": 3003,
-  "rules_published": 157,
-  "rules_matchable": 75,
+  "findings_total": 3013,
+  "rules_published": 177,
+  "rules_matchable": 95,
   "markers_discarded": 2,
   "discarded_symbols": [
    "InfraredEntity",
@@ -30,8 +30,8 @@
    "integration": {
     "catalog": 6158,
     "scanned": 6158,
-    "affected": 1398,
-    "clean": 4843,
+    "affected": 1399,
+    "clean": 4842,
     "unreachable": 37
    },
    "plugin": {
@@ -1675,6 +1675,9 @@
    "zoneflow",
    "zyxel_router"
   ],
+  "2027.11": [
+   "flair"
+  ],
   "2027.12": [
    "ab_ble_gateway",
    "adjustable_bed",
@@ -1839,6 +1842,10 @@
   "2027.10": {
    "release_date": "2027-10-06",
    "days_until": 308
+  },
+  "2027.11": {
+   "release_date": "2027-11-03",
+   "days_until": 336
   },
   "2027.12": {
    "release_date": "2027-12-01",
@@ -4640,6 +4647,616 @@
    "expired": false,
    "hits": 1,
    "repos_hit": 1
+  },
+  {
+   "id": "core-entity-member-climate-entity-climateentity-attr-current-temperature",
+   "kind": "attr",
+   "symbol": "ClimateEntity._attr_current_temperature",
+   "message": "Defines `_attr_current_temperature` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_current_temperature` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/climate/entity.py:317",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "_attr_native_current_temperature",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "_attr_current_temperature"
+    ],
+    "bases": [
+     "homeassistant.components.climate.entity.ClimateEntity",
+     "homeassistant.components.climate.ClimateEntity"
+    ],
+    "native_names": [
+     "_attr_native_current_temperature"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L317",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-climate-entity-climateentity-attr-target-temperature",
+   "kind": "attr",
+   "symbol": "ClimateEntity._attr_target_temperature",
+   "message": "Defines `_attr_target_temperature` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_target_temperature` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/climate/entity.py:333",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "_attr_native_target_temperature",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "_attr_target_temperature"
+    ],
+    "bases": [
+     "homeassistant.components.climate.entity.ClimateEntity",
+     "homeassistant.components.climate.ClimateEntity"
+    ],
+    "native_names": [
+     "_attr_native_target_temperature"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L333",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-climate-entity-climateentity-attr-target-temperature-high",
+   "kind": "attr",
+   "symbol": "ClimateEntity._attr_target_temperature_high",
+   "message": "Defines `_attr_target_temperature_high` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_target_temperature_high` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/climate/entity.py:357",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "_attr_native_target_temperature_high",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "_attr_target_temperature_high"
+    ],
+    "bases": [
+     "homeassistant.components.climate.entity.ClimateEntity",
+     "homeassistant.components.climate.ClimateEntity"
+    ],
+    "native_names": [
+     "_attr_native_target_temperature_high"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L357",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-climate-entity-climateentity-attr-target-temperature-low",
+   "kind": "attr",
+   "symbol": "ClimateEntity._attr_target_temperature_low",
+   "message": "Defines `_attr_target_temperature_low` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_target_temperature_low` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/climate/entity.py:376",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "_attr_native_target_temperature_low",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "_attr_target_temperature_low"
+    ],
+    "bases": [
+     "homeassistant.components.climate.entity.ClimateEntity",
+     "homeassistant.components.climate.ClimateEntity"
+    ],
+    "native_names": [
+     "_attr_native_target_temperature_low"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L376",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-climate-entity-climateentity-attr-temperature-unit",
+   "kind": "attr",
+   "symbol": "ClimateEntity._attr_temperature_unit",
+   "message": "Defines `_attr_temperature_unit` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_temperature_unit` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/climate/entity.py:276",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "_attr_native_temperature_unit",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "_attr_temperature_unit"
+    ],
+    "bases": [
+     "homeassistant.components.climate.entity.ClimateEntity",
+     "homeassistant.components.climate.ClimateEntity"
+    ],
+    "native_names": [
+     "_attr_native_temperature_unit"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L276",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-climate-entity-climateentity-current-temperature",
+   "kind": "attr",
+   "symbol": "ClimateEntity.current_temperature",
+   "message": "Defines `current_temperature` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `native_current_temperature` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/climate/entity.py:312",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "native_current_temperature",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "current_temperature"
+    ],
+    "bases": [
+     "homeassistant.components.climate.entity.ClimateEntity",
+     "homeassistant.components.climate.ClimateEntity"
+    ],
+    "native_names": [
+     "native_current_temperature",
+     "_attr_native_current_temperature"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L312",
+   "hits": 2,
+   "repos_hit": 1
+  },
+  {
+   "id": "core-entity-member-climate-entity-climateentity-target-temperature",
+   "kind": "attr",
+   "symbol": "ClimateEntity.target_temperature",
+   "message": "Defines `target_temperature` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `native_target_temperature` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/climate/entity.py:328",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "native_target_temperature",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "target_temperature"
+    ],
+    "bases": [
+     "homeassistant.components.climate.entity.ClimateEntity",
+     "homeassistant.components.climate.ClimateEntity"
+    ],
+    "native_names": [
+     "native_target_temperature",
+     "_attr_native_target_temperature"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L328",
+   "hits": 3,
+   "repos_hit": 1
+  },
+  {
+   "id": "core-entity-member-climate-entity-climateentity-target-temperature-high",
+   "kind": "attr",
+   "symbol": "ClimateEntity.target_temperature_high",
+   "message": "Defines `target_temperature_high` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `native_target_temperature_high` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/climate/entity.py:352",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "native_target_temperature_high",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "target_temperature_high"
+    ],
+    "bases": [
+     "homeassistant.components.climate.entity.ClimateEntity",
+     "homeassistant.components.climate.ClimateEntity"
+    ],
+    "native_names": [
+     "native_target_temperature_high",
+     "_attr_native_target_temperature_high"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L352",
+   "hits": 1,
+   "repos_hit": 1
+  },
+  {
+   "id": "core-entity-member-climate-entity-climateentity-target-temperature-low",
+   "kind": "attr",
+   "symbol": "ClimateEntity.target_temperature_low",
+   "message": "Defines `target_temperature_low` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `native_target_temperature_low` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/climate/entity.py:371",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "native_target_temperature_low",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "target_temperature_low"
+    ],
+    "bases": [
+     "homeassistant.components.climate.entity.ClimateEntity",
+     "homeassistant.components.climate.ClimateEntity"
+    ],
+    "native_names": [
+     "native_target_temperature_low",
+     "_attr_native_target_temperature_low"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L371",
+   "hits": 1,
+   "repos_hit": 1
+  },
+  {
+   "id": "core-entity-member-climate-entity-climateentity-temperature-unit",
+   "kind": "attr",
+   "symbol": "ClimateEntity.temperature_unit",
+   "message": "Defines `temperature_unit` on a subclass of `ClimateEntity`. This stops working in Home Assistant 2027.11; use `native_temperature_unit` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/climate/entity.py:271",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "native_temperature_unit",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "temperature_unit"
+    ],
+    "bases": [
+     "homeassistant.components.climate.entity.ClimateEntity",
+     "homeassistant.components.climate.ClimateEntity"
+    ],
+    "native_names": [
+     "native_temperature_unit",
+     "_attr_native_temperature_unit"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/entity.py#L271",
+   "hits": 3,
+   "repos_hit": 1
+  },
+  {
+   "id": "core-entity-member-water-heater-entity-waterheaterentity-attr-current-temperature",
+   "kind": "attr",
+   "symbol": "WaterHeaterEntity._attr_current_temperature",
+   "message": "Defines `_attr_current_temperature` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_current_temperature` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/water_heater/entity.py:211",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "_attr_native_current_temperature",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "_attr_current_temperature"
+    ],
+    "bases": [
+     "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+     "homeassistant.components.water_heater.WaterHeaterEntity"
+    ],
+    "native_names": [
+     "_attr_native_current_temperature"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L211",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-water-heater-entity-waterheaterentity-attr-target-temperature",
+   "kind": "attr",
+   "symbol": "WaterHeaterEntity._attr_target_temperature",
+   "message": "Defines `_attr_target_temperature` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_target_temperature` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/water_heater/entity.py:227",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "_attr_native_target_temperature",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "_attr_target_temperature"
+    ],
+    "bases": [
+     "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+     "homeassistant.components.water_heater.WaterHeaterEntity"
+    ],
+    "native_names": [
+     "_attr_native_target_temperature"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L227",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-water-heater-entity-waterheaterentity-attr-target-temperature-high",
+   "kind": "attr",
+   "symbol": "WaterHeaterEntity._attr_target_temperature_high",
+   "message": "Defines `_attr_target_temperature_high` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_target_temperature_high` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/water_heater/entity.py:246",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "_attr_native_target_temperature_high",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "_attr_target_temperature_high"
+    ],
+    "bases": [
+     "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+     "homeassistant.components.water_heater.WaterHeaterEntity"
+    ],
+    "native_names": [
+     "_attr_native_target_temperature_high"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L246",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-water-heater-entity-waterheaterentity-attr-target-temperature-low",
+   "kind": "attr",
+   "symbol": "WaterHeaterEntity._attr_target_temperature_low",
+   "message": "Defines `_attr_target_temperature_low` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_target_temperature_low` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/water_heater/entity.py:265",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "_attr_native_target_temperature_low",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "_attr_target_temperature_low"
+    ],
+    "bases": [
+     "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+     "homeassistant.components.water_heater.WaterHeaterEntity"
+    ],
+    "native_names": [
+     "_attr_native_target_temperature_low"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L265",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-water-heater-entity-waterheaterentity-attr-temperature-unit",
+   "kind": "attr",
+   "symbol": "WaterHeaterEntity._attr_temperature_unit",
+   "message": "Defines `_attr_temperature_unit` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `_attr_native_temperature_unit` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/water_heater/entity.py:185",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "_attr_native_temperature_unit",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "_attr_temperature_unit"
+    ],
+    "bases": [
+     "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+     "homeassistant.components.water_heater.WaterHeaterEntity"
+    ],
+    "native_names": [
+     "_attr_native_temperature_unit"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L185",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-water-heater-entity-waterheaterentity-current-temperature",
+   "kind": "attr",
+   "symbol": "WaterHeaterEntity.current_temperature",
+   "message": "Defines `current_temperature` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `native_current_temperature` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/water_heater/entity.py:206",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "native_current_temperature",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "current_temperature"
+    ],
+    "bases": [
+     "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+     "homeassistant.components.water_heater.WaterHeaterEntity"
+    ],
+    "native_names": [
+     "native_current_temperature",
+     "_attr_native_current_temperature"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L206",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-water-heater-entity-waterheaterentity-target-temperature",
+   "kind": "attr",
+   "symbol": "WaterHeaterEntity.target_temperature",
+   "message": "Defines `target_temperature` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `native_target_temperature` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/water_heater/entity.py:222",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "native_target_temperature",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "target_temperature"
+    ],
+    "bases": [
+     "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+     "homeassistant.components.water_heater.WaterHeaterEntity"
+    ],
+    "native_names": [
+     "native_target_temperature",
+     "_attr_native_target_temperature"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L222",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-water-heater-entity-waterheaterentity-target-temperature-high",
+   "kind": "attr",
+   "symbol": "WaterHeaterEntity.target_temperature_high",
+   "message": "Defines `target_temperature_high` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `native_target_temperature_high` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/water_heater/entity.py:241",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "native_target_temperature_high",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "target_temperature_high"
+    ],
+    "bases": [
+     "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+     "homeassistant.components.water_heater.WaterHeaterEntity"
+    ],
+    "native_names": [
+     "native_target_temperature_high",
+     "_attr_native_target_temperature_high"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L241",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-water-heater-entity-waterheaterentity-target-temperature-low",
+   "kind": "attr",
+   "symbol": "WaterHeaterEntity.target_temperature_low",
+   "message": "Defines `target_temperature_low` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `native_target_temperature_low` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/water_heater/entity.py:260",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "native_target_temperature_low",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "target_temperature_low"
+    ],
+    "bases": [
+     "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+     "homeassistant.components.water_heater.WaterHeaterEntity"
+    ],
+    "native_names": [
+     "native_target_temperature_low",
+     "_attr_native_target_temperature_low"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L260",
+   "hits": 0,
+   "repos_hit": 0
+  },
+  {
+   "id": "core-entity-member-water-heater-entity-waterheaterentity-temperature-unit",
+   "kind": "attr",
+   "symbol": "WaterHeaterEntity.temperature_unit",
+   "message": "Defines `temperature_unit` on a subclass of `WaterHeaterEntity`. This stops working in Home Assistant 2027.11; use `native_temperature_unit` instead.",
+   "breaks_in": "2027.11",
+   "source": "homeassistant/components/water_heater/entity.py:180",
+   "origin": "core-ast",
+   "confidence": "high",
+   "matchable": true,
+   "replacement": "native_temperature_unit",
+   "match": {
+    "type": "entity_member",
+    "names": [
+     "temperature_unit"
+    ],
+    "bases": [
+     "homeassistant.components.water_heater.entity.WaterHeaterEntity",
+     "homeassistant.components.water_heater.WaterHeaterEntity"
+    ],
+    "native_names": [
+     "native_temperature_unit",
+     "_attr_native_temperature_unit"
+    ]
+   },
+   "expired": false,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/water_heater/entity.py#L180",
+   "hits": 0,
+   "repos_hit": 0
   },
   {
    "id": "core-prose-accesses-toolresultcontent-tool-result-which-is-deprecated-use-toolresultco",
@@ -11191,7 +11808,7 @@
    ],
    "version": "3.1.0",
    "ref": "refs/tags/3.1.0",
-   "stargazers_count": 578,
+   "stargazers_count": 580,
    "repo_url": "https://github.com/rroller/dahua",
    "scanned_utc": "2026-11-21T03:23:28Z",
    "earliest_breaks_in": "2027.8",
@@ -12454,7 +13071,7 @@
    ],
    "version": "v2026.11.3",
    "ref": "refs/tags/v2026.11.3",
-   "stargazers_count": 253,
+   "stargazers_count": 256,
    "repo_url": "https://github.com/dvd-dev/hilo",
    "scanned_utc": "2026-11-26T03:23:29Z",
    "earliest_breaks_in": "2027.8",
@@ -15833,6 +16450,44 @@
    }
   },
   {
+   "full_name": "kayl-codes/homeassistant-truenas",
+   "category": "integration",
+   "domain": "truenas_ce",
+   "domains": [
+    "truenas_ce"
+   ],
+   "version": "v2.13.2",
+   "ref": "refs/tags/v2.13.2",
+   "stargazers_count": 65,
+   "repo_url": "https://github.com/kayl-codes/homeassistant-truenas",
+   "scanned_utc": "2026-11-20T03:23:19Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/truenas_ce/entity.py",
+     "line": 159,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/truenas_ce/entity.py",
+     "line": 220,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-27T03:27:36Z"
+   }
+  },
+  {
    "full_name": "mendebur-lemur/lemur-home-dashboard",
    "category": "integration",
    "domain": "lemur_home_dashboard",
@@ -16034,44 +16689,6 @@
     "issues_enabled": true,
     "symbol": "via_device",
     "checked_utc": "2026-11-28T03:29:41Z"
-   }
-  },
-  {
-   "full_name": "kayl-codes/homeassistant-truenas",
-   "category": "integration",
-   "domain": "truenas_ce",
-   "domains": [
-    "truenas_ce"
-   ],
-   "version": "v2.13.2",
-   "ref": "refs/tags/v2.13.2",
-   "stargazers_count": 64,
-   "repo_url": "https://github.com/kayl-codes/homeassistant-truenas",
-   "scanned_utc": "2026-11-20T03:23:19Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/truenas_ce/entity.py",
-     "line": 159,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/truenas_ce/entity.py",
-     "line": 220,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-27T03:27:36Z"
    }
   },
   {
@@ -19117,6 +19734,58 @@
    }
   },
   {
+   "full_name": "SoftwareSchmied/ha-bosch-buderus-heating",
+   "category": "integration",
+   "domain": "bosch_buderus_heating",
+   "domains": [
+    "bosch_buderus_heating"
+   ],
+   "version": "v0.9.1",
+   "ref": "refs/tags/v0.9.1",
+   "stargazers_count": 31,
+   "repo_url": "https://github.com/SoftwareSchmied/ha-bosch-buderus-heating",
+   "scanned_utc": "2026-11-19T03:23:08Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/bosch_buderus_heating/ha_compat.py",
+     "line": 60,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/bosch_buderus_heating/ha_compat.py",
+     "line": 76,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/bosch_buderus_heating/ha_compat.py",
+     "line": 61,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/bosch_buderus_heating/ha_compat.py",
+     "line": 77,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-26T03:26:29Z"
+   }
+  },
+  {
    "full_name": "absent42/Aqara-LANLink",
    "category": "integration",
    "domain": "aqara_lanlink",
@@ -19386,58 +20055,6 @@
     "issues_enabled": true,
     "symbol": "async_get_device",
     "checked_utc": "2026-11-28T03:37:00Z"
-   }
-  },
-  {
-   "full_name": "SoftwareSchmied/ha-bosch-buderus-heating",
-   "category": "integration",
-   "domain": "bosch_buderus_heating",
-   "domains": [
-    "bosch_buderus_heating"
-   ],
-   "version": "v0.9.1",
-   "ref": "refs/tags/v0.9.1",
-   "stargazers_count": 29,
-   "repo_url": "https://github.com/SoftwareSchmied/ha-bosch-buderus-heating",
-   "scanned_utc": "2026-11-19T03:23:08Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/bosch_buderus_heating/ha_compat.py",
-     "line": 60,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/bosch_buderus_heating/ha_compat.py",
-     "line": 76,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/bosch_buderus_heating/ha_compat.py",
-     "line": 61,
-     "confidence": "high"
-    },
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/bosch_buderus_heating/ha_compat.py",
-     "line": 77,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-26T03:26:29Z"
    }
   },
   {
@@ -26460,6 +27077,37 @@
    }
   },
   {
+   "full_name": "FaserF/ha-lidl",
+   "category": "integration",
+   "domain": "lidl",
+   "domains": [
+    "lidl"
+   ],
+   "version": "v1.3.1",
+   "ref": "refs/tags/v1.3.1",
+   "stargazers_count": 9,
+   "repo_url": "https://github.com/FaserF/ha-lidl",
+   "scanned_utc": "2026-11-26T03:23:27Z",
+   "earliest_breaks_in": "2027.8",
+   "release_date": "2027-08-04",
+   "days_until": 245,
+   "findings": [
+    {
+     "rule_id": "device-registry-async-get-device",
+     "breaks_in": "2027.8",
+     "file": "custom_components/lidl/__init__.py",
+     "line": 247,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "async_get_device",
+    "checked_utc": "2026-11-28T03:30:20Z"
+   }
+  },
+  {
    "full_name": "githuber110/ranzenpost",
    "category": "integration",
    "domain": "ranzenpost",
@@ -28238,37 +28886,6 @@
     "issues_enabled": true,
     "symbol": "via_device",
     "checked_utc": "2026-11-29T03:30:27Z"
-   }
-  },
-  {
-   "full_name": "FaserF/ha-lidl",
-   "category": "integration",
-   "domain": "lidl",
-   "domains": [
-    "lidl"
-   ],
-   "version": "v1.3.1",
-   "ref": "refs/tags/v1.3.1",
-   "stargazers_count": 7,
-   "repo_url": "https://github.com/FaserF/ha-lidl",
-   "scanned_utc": "2026-11-26T03:23:27Z",
-   "earliest_breaks_in": "2027.8",
-   "release_date": "2027-08-04",
-   "days_until": 245,
-   "findings": [
-    {
-     "rule_id": "device-registry-async-get-device",
-     "breaks_in": "2027.8",
-     "file": "custom_components/lidl/__init__.py",
-     "line": 247,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "async_get_device",
-    "checked_utc": "2026-11-28T03:30:20Z"
    }
   },
   {
@@ -49545,7 +50162,7 @@
    "ref": "refs/tags/v5.1.0",
    "stargazers_count": 8,
    "repo_url": "https://github.com/MacSiem/ha-network-map",
-   "scanned_utc": "2026-11-13T03:21:57Z",
+   "scanned_utc": "2026-12-02T06:17:40Z",
    "earliest_breaks_in": "2027.9",
    "release_date": "2027-09-01",
    "days_until": 273,
@@ -52714,6 +53331,37 @@
    }
   },
   {
+   "full_name": "alexlenk/ecowitt_local",
+   "category": "integration",
+   "domain": "ecowitt_local",
+   "domains": [
+    "ecowitt_local"
+   ],
+   "version": "v1.11.2",
+   "ref": "refs/tags/v1.11.2",
+   "stargazers_count": 69,
+   "repo_url": "https://github.com/alexlenk/ecowitt_local",
+   "scanned_utc": "2026-11-24T03:24:13Z",
+   "earliest_breaks_in": "2027.10",
+   "release_date": "2027-10-06",
+   "days_until": 308,
+   "findings": [
+    {
+     "rule_id": "device-entry-config-entries",
+     "breaks_in": "2027.10",
+     "file": "custom_components/ecowitt_local/device_compat.py",
+     "line": 110,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "symbol": "config_entries",
+    "checked_utc": "2026-12-01T03:37:49Z"
+   }
+  },
+  {
    "full_name": "cavefire/Bose-Homeassistant",
    "category": "integration",
    "domain": "bose",
@@ -52763,37 +53411,6 @@
     "issues_enabled": true,
     "symbol": "primary_config_entry",
     "checked_utc": "2026-12-01T03:38:53Z"
-   }
-  },
-  {
-   "full_name": "alexlenk/ecowitt_local",
-   "category": "integration",
-   "domain": "ecowitt_local",
-   "domains": [
-    "ecowitt_local"
-   ],
-   "version": "v1.11.2",
-   "ref": "refs/tags/v1.11.2",
-   "stargazers_count": 68,
-   "repo_url": "https://github.com/alexlenk/ecowitt_local",
-   "scanned_utc": "2026-11-24T03:24:13Z",
-   "earliest_breaks_in": "2027.10",
-   "release_date": "2027-10-06",
-   "days_until": 308,
-   "findings": [
-    {
-     "rule_id": "device-entry-config-entries",
-     "breaks_in": "2027.10",
-     "file": "custom_components/ecowitt_local/device_compat.py",
-     "line": 110,
-     "confidence": "high"
-    }
-   ],
-   "upstream": {
-    "archived": false,
-    "issues_enabled": true,
-    "symbol": "config_entries",
-    "checked_utc": "2026-12-01T03:37:49Z"
    }
   },
   {
@@ -57549,6 +58166,108 @@
    }
   },
   {
+   "full_name": "RobertD502/home-assistant-flair",
+   "category": "integration",
+   "domain": "flair",
+   "domains": [
+    "flair"
+   ],
+   "version": "0.2.4",
+   "ref": "refs/tags/0.2.4",
+   "stargazers_count": 140,
+   "repo_url": "https://github.com/RobertD502/home-assistant-flair",
+   "scanned_utc": "2026-12-02T06:17:40Z",
+   "earliest_breaks_in": "2027.11",
+   "release_date": "2027-11-03",
+   "days_until": 336,
+   "findings": [
+    {
+     "rule_id": "core-entity-member-climate-entity-climateentity-temperature-unit",
+     "breaks_in": "2027.11",
+     "file": "custom_components/flair/climate.py",
+     "line": 142,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-entity-member-climate-entity-climateentity-target-temperature",
+     "breaks_in": "2027.11",
+     "file": "custom_components/flair/climate.py",
+     "line": 151,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-entity-member-climate-entity-climateentity-target-temperature-low",
+     "breaks_in": "2027.11",
+     "file": "custom_components/flair/climate.py",
+     "line": 167,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-entity-member-climate-entity-climateentity-target-temperature-high",
+     "breaks_in": "2027.11",
+     "file": "custom_components/flair/climate.py",
+     "line": 176,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-entity-member-climate-entity-climateentity-temperature-unit",
+     "breaks_in": "2027.11",
+     "file": "custom_components/flair/climate.py",
+     "line": 352,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-entity-member-climate-entity-climateentity-current-temperature",
+     "breaks_in": "2027.11",
+     "file": "custom_components/flair/climate.py",
+     "line": 375,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-entity-member-climate-entity-climateentity-target-temperature",
+     "breaks_in": "2027.11",
+     "file": "custom_components/flair/climate.py",
+     "line": 381,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-entity-member-climate-entity-climateentity-temperature-unit",
+     "breaks_in": "2027.11",
+     "file": "custom_components/flair/climate.py",
+     "line": 551,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-entity-member-climate-entity-climateentity-current-temperature",
+     "breaks_in": "2027.11",
+     "file": "custom_components/flair/climate.py",
+     "line": 725,
+     "confidence": "high"
+    },
+    {
+     "rule_id": "core-entity-member-climate-entity-climateentity-target-temperature",
+     "breaks_in": "2027.11",
+     "file": "custom_components/flair/climate.py",
+     "line": 736,
+     "confidence": "high"
+    }
+   ],
+   "upstream": {
+    "archived": false,
+    "issues_enabled": true,
+    "report": {
+     "number": 117,
+     "url": "https://github.com/RobertD502/home-assistant-flair/issues/117",
+     "state": "closed",
+     "title": "Deprecated Monitors Swap for Native Monitors Instead",
+     "reactions": 0,
+     "state_reason": "completed"
+    },
+    "symbol": "temperature_unit",
+    "checked_utc": "2026-12-02T06:17:44Z"
+   }
+  },
+  {
    "full_name": "marq24/ha-fordpass",
    "category": "integration",
    "domain": "fordpass",
@@ -60671,895 +61390,35 @@
   }
  ],
  "release_scans": {
-  "solcast_solar": [
-   "BJReplay/ha-solcast-solar",
-   "v4.6.4",
-   "4.6.3"
+  "renpho_health": [
+   "DiscountDarcy/ha-renpho-health",
+   "v0.4.6",
+   "0.4.6"
   ],
-  "qingpingiot": [
-   "ClearGrass/ha-qingpingiot",
-   "QingingHACS1.0.5",
-   "1.0.1"
+  "ha_network_map": [
+   "MacSiem/ha-network-map",
+   "v5.1.0",
+   "5.1.0"
   ],
-  "keymaster": [
-   "FutureTense/keymaster",
-   "v0.6.5",
-   "v0.0.0"
-  ],
-  "govee_ble_hci": [
-   "Home-Is-Where-You-Hang-Your-Hack/sensor.goveetemp_bt_hci",
-   "v0.10.3",
-   "0.10.3"
-  ],
-  "hav_og_vind": [
-   "Howard0000/home-assistant-hav-og-vind",
-   "v0.1.1",
-   "0.1.1"
-  ],
-  "norsk_tidevann": [
-   "Howard0000/home-assistant-norsk-tidevann",
-   "v1.1.1",
-   "1.1.1"
-  ],
-  "ventoptimization": [
-   "HrGaertner/HA-vent-optimization",
-   "0.8",
-   "0.8"
-  ],
-  "home_performance": [
-   "Hugofromfrance/home_performance",
-   "v1.4.2",
-   "1.4.2"
-  ],
-  "bwt_cosmy": [
-   "Hyrla/integration_bwt_cosmy_ha",
-   "0.1.7",
-   "0.1.7"
-  ],
-  "sleep_as_android_mqtt": [
-   "IATkachenko/HA-SleepAsAndroid",
-   "v3.0.2",
-   "3.0.2"
-  ],
-  "yandex_weather": [
-   "IATkachenko/HA-YandexWeather",
-   "v4.0.12",
-   "4.0.12"
-  ],
-  "starlingbank_enhanced": [
-   "ILoveMyProjects/StarlingBankEnhanced",
-   "v1.0.1",
-   "1.0.1"
-  ],
-  "anycubic_cloud_connect": [
-   "IceSlam/ha-anycubic-cloud-connect",
-   "v0.2.3",
-   "0.2.3"
-  ],
-  "diematic_3_c230_eco": [
-   "IgnacioHR/de-dietrich-c230-ha",
-   "v1.1.0",
-   "1.1.0"
-  ],
-  "npm_switches": [
-   "InTheDaylight14/nginx-proxy-manager-switches",
-   "v2.2.0",
-   "2.1.0"
-  ],
-  "ir_light": [
-   "Infinitte/HA-IR-Light",
-   "0.2.5",
-   "0.2.5"
-  ],
-  "mysmartwindow": [
-   "IoTFenster/MySmartWindow",
-   "v1.0.5",
-   "1.0.4"
-  ],
-  "freeds": [
-   "IvanSanchez/homeassistant-freeds",
-   "v0.14.2",
-   "0.14.2"
-  ],
-  "ipcom": [
-   "J-Delsinne/AnB_Rimex-HomeAnyWhere-HA-Integration",
-   "v3.1.3-Beta",
-   "3.2.0"
-  ],
-  "flagdays_dk": [
-   "J-Lindvig/Flagdays_DK",
-   "v3.3",
-   "3.3"
-  ],
-  "fuelprices_dk": [
-   "J-Lindvig/Fuelprices_DK",
-   "v1.8",
-   "1.8"
-  ],
-  "airvpn": [
-   "J-shw/ha-airvpn",
-   "v2.0.0",
-   "2.0.0"
-  ],
-  "mycloud": [
-   "J-shw/ha-mycloud",
-   "v1.2.5",
-   "1.2.5"
-  ],
-  "microart": [
-   "Jabber-se/ha-microart",
-   "v0.2.1",
-   "0.2.1"
-  ],
-  "entsoe": [
-   "JaccoR/hass-entso-e",
-   "v0.7.5",
-   "0.7.5"
-  ],
-  "emergencyapi": [
-   "JackDempsey9/homeassistant-emergencyapi",
+  "wallpanel_media_player": [
+   "Riscue/ha-wallpanel-media-player",
    "v1.0.4",
    "1.0.4"
   ],
-  "notion_todo": [
-   "JanGiese/notion_todo",
-   "1.1.1",
-   "0.0.2"
-  ],
-  "beny_wifi": [
-   "Jarauvi/beny_wifi",
-   "1.3.0",
-   "1.3.0"
-  ],
-  "nhl_api": [
-   "JayBlackedOut/hass-nhlapi",
-   "v1.2.0",
-   "1.2.0"
-  ],
-  "star_rennes": [
-   "Jems22/ha_star_rennes",
-   "1.1.0",
-   "v1.1.0"
-  ],
-  "azrouter": [
-   "Jenik5/azrouter",
-   "2026.05.13.1",
-   "2026.05.13.1"
-  ],
-  "ista_online": [
-   "JeppeLeth/hass-ista-online",
-   "0.1.3",
-   "0.1.3"
-  ],
-  "veolia": [
-   "Jezza34000/homeassistant_veolia",
-   "v2.0.2",
-   "2.0.1"
-  ],
-  "weback_vacuum": [
-   "Jezza34000/homeassistant_weback_component",
-   "v1.0.11",
-   "1.0.9"
-  ],
-  "gumax_rf": [
-   "JimKoene/gumax-rf",
-   "2026.07.26",
-   "2026.5.20"
-  ],
-  "curgasnatural": [
-   "JoaoPedroBelo/curgasnatural-ha",
-   "v0.2.2",
-   "0.2.2"
-  ],
-  "homevolt_local": [
-   "JohNan/homeassistant-homevolt-local",
-   "v2.0.0",
-   "0.0.0"
-  ],
-  "aldi_talk": [
-   "JonasJoKuJonas/homeassistant-AldiTalk",
-   "v1.1.3",
-   "v0.0.0"
-  ],
-  "trias": [
-   "JonasJoKuJonas/homeassistant-trias",
-   "v1.0.1",
-   "v0.0.0"
-  ],
-  "eloverblik": [
-   "JonasPed/homeassistant-eloverblik",
-   "v0.6.2",
-   "0.6.2"
-  ],
-  "nice_bidiwifi": [
-   "Jordi-14/homeassistant_nice",
-   "v0.8.0",
-   "0.8.0"
-  ],
-  "fusionsolarplus": [
-   "JortvanSchijndel/FusionSolarPlus",
-   "v2.3.6",
-   "2.3.6"
-  ],
-  "atrea": [
-   "JurajNyiri/HomeAssistant-Atrea",
-   "6.2.0",
-   "6.2.0"
-  ],
-  "tavos_water_outage": [
-   "JurajNyiri/HomeAssistant-Tavos",
-   "1.1.5",
-   "1.1.1"
-  ],
-  "qbittorrent_alternative_speed": [
-   "JurajNyiri/HomeAssistant-qBitTorrentAlternativeSpeed",
-   "1.3.4",
-   "1.3.2"
-  ],
-  "philips_airplus": [
-   "Ka3seBr0t/HA_Philips_Air_Plus",
-   "v0.3.2",
-   "0.3.2"
-  ],
-  "pollenvarsel_naaf_yr": [
-   "Kahera/HA_pollen_forecast",
-   "v2026.11.0",
-   "2026.6.0"
-  ],
-  "zte_router": [
-   "Kajkac/ZTE-MC-Home-assistant-repo",
-   "1.0.55",
-   "1.0.55"
-  ],
-  "skolmat": [
-   "Kaptensanders/skolmat",
-   "v3.2.0",
-   "3.2.0"
-  ],
-  "vklass": [
-   "Kaptensanders/vklass",
-   "v1.0.0",
-   "1.0.0"
-  ],
-  "vtherm_hysteresis": [
-   "KipK/vtherm_hysteresis",
-   "0.3.1",
-   "0.0.0"
-  ],
-  "switchbotremote": [
-   "KiraPC/ha-switchbot-remote",
-   "1.3.7",
-   "1.3.7"
-  ],
-  "senertec": [
-   "Kleinrotti/hass-senertec",
-   "1.0.8",
-   "0.0.0"
-  ],
-  "budgetbakers_wallet": [
-   "Koky05/ha-budgetbakers-wallet",
-   "v1.1.0",
-   "1.1.0"
-  ],
-  "ytube_music_player": [
-   "KoljaWindeler/ytube_music_player",
-   "20260816.01",
-   "20260816.01"
-  ],
-  "blynk": [
-   "Korkuttum/blynk",
-   "v2.1.0",
-   "2.1.0"
-  ],
-  "tuya_body_fat_scale": [
-   "Korkuttum/tuya_body_fat_scale",
-   "v2.0.2",
-   "2.0.2"
-  ],
-  "tuya_heat_pump": [
-   "Korkuttum/tuya_heat_pump",
-   "v2.6.6",
-   "2.6.6"
-  ],
-  "tuya_scale": [
-   "Korkuttum/tuya_scale",
-   "v1.1.0",
-   "1.1.0"
-  ],
-  "evcm": [
-   "KriVaTri/EVCM",
-   "v1.4.15",
-   "1.4.15"
-  ],
-  "solardelta": [
-   "KriVaTri/SolarDelta",
-   "v1.1.1",
-   "1.1.1"
-  ],
-  "norway_electricity": [
-   "Kvikku/ElectricityPriceAddon",
-   "v1.2.0",
-   "1.2.0"
-  ],
-  "solvis_control": [
-   "LarsK1/hass_solvis_control",
-   "v2.1.3",
-   "2.1.3"
-  ],
-  "solar_shade": [
-   "LawPaul/HA_Solar_Shade",
-   "v1.2.0",
-   "1.2.0"
-  ],
-  "ffes_sauna": [
-   "LeszekWroblowski/ffes_sauna__modbus_home_assistant",
-   "v1.0.11",
-   "1.0.11"
-  ],
-  "rce_pse": [
-   "Lewa-Reka/ha-rce-pse",
-   "v2.1.0",
-   "11.22.33"
-  ],
-  "pv_history_forecast": [
-   "LiBe-net/ha_pv_history_forecast",
-   "v0.3.6",
-   "0.3.5"
-  ],
-  "apparent_temperature": [
-   "Limych/ha-apparent-temperature",
-   "1.1.1",
-   "1.1.1"
-  ],
-  "average": [
-   "Limych/ha-average",
-   "2.4.0",
-   "2.4.0"
-  ],
-  "beward": [
-   "Limych/ha-beward",
-   "1.1.30",
-   "1.1.30"
-  ],
-  "car_wash": [
-   "Limych/ha-car_wash",
-   "1.5.8",
-   "1.5.8"
-  ],
-  "gismeteo": [
-   "Limych/ha-gismeteo",
-   "3.1.0",
-   "3.1.0"
-  ],
-  "iaquk": [
-   "Limych/ha-iaquk",
-   "1.6.10",
-   "1.6.10"
-  ],
-  "jq300": [
-   "Limych/ha-jq300",
-   "0.10.6",
-   "0.10.6"
-  ],
-  "narodmon": [
-   "Limych/ha-narodmon",
-   "2.2.3",
-   "2.2.3"
-  ],
-  "snowtire": [
-   "Limych/ha-snowtire",
-   "1.6.0",
-   "1.6.0"
-  ],
-  "tor_check": [
-   "Limych/ha-tor_check",
-   "0.2.0",
-   "0.2.0"
-  ],
-  "locknalert_mqtt": [
-   "LocknAlert-Pty-LTD/locknalert_mqtt",
-   "0.1.0",
-   "0.1.0"
-  ],
-  "ecotrend_ista": [
-   "Ludy87/ecotrend-ista",
-   "v3.4.0",
-   "v3.4.0"
-  ],
-  "ipv64": [
-   "Ludy87/ipv64",
-   "2.1.2",
-   "2.1.2"
-  ],
-  "new_bestway_spa": [
-   "M1R4G376/New_bestway_spa",
-   "v1.5.2",
-   "1.5.2"
-  ],
-  "chameleon": [
-   "MKSG-MugunthKumar/ha-chameleon",
-   "v3.1.0",
-   "3.1.0"
-  ],
-  "landroid_cloud": [
-   "MTrab/landroid_cloud",
-   "v7.2.0",
-   "7.2.0"
-  ],
-  "tapcocktail": [
-   "MVtag/TapCocktail",
-   "v2.7.0",
-   "2.7.0"
-  ],
-  "hass_gira_iot_api": [
-   "MadOne/hass_gira_iot_api",
-   "0.1.2",
-   "0.1.1"
-  ],
-  "ha_easgen": [
-   "Makr91/ha_easgen",
-   "v0.1.35",
-   "0.1.35"
-  ],
-  "amazon_cloudwatch": [
-   "Mallonbacka/custom-component-cloudwatch",
-   "v1.2.0",
-   "1.1.0"
-  ],
-  "digitransit": [
-   "Mallonbacka/custom-component-digitransit",
-   "v0.9.0",
-   "0.1.0"
-  ],
-  "inverter_controller": [
-   "MarcelWepper/Inverter-Controller",
-   "v.1.1.0",
-   "1.0.0"
-  ],
-  "danelfin": [
-   "MarcinSachs/danelfin-ha",
-   "v1.0.3",
-   "1.0.3"
-  ],
-  "mqtt_device_sync": [
-   "MarkAtwood/ha-mqtt-device-sync",
-   "v0.2.0",
-   "0.2.0"
-  ],
-  "heizoel24mex": [
-   "MartinStoffel/heizoel24mex",
-   "v0.3.0",
-   "0.3.0"
-  ],
-  "mailcow_ha_custom": [
-   "Master13011/Mailcow-HA",
-   "2.1.0",
-   "2.0.3"
-  ],
-  "vacances_scolaires": [
-   "Master13011/vacances-scolaire-HA",
-   "3.0.0",
-   "2.0.6"
-  ],
-  "digitalstrom": [
-   "Mat931/digitalstrom-homeassistant",
-   "v0.0.13",
-   "0.0.13"
-  ],
-  "bookstack": [
-   "MattFryer/hass-bookstack",
-   "1.4.1",
-   "1.4.1"
-  ],
-  "blinds_controller": [
-   "MatthewOnTour/BUT_blinds_time_control",
-   "v0.1.1",
-   "1.0.0"
-  ],
-  "tiko": [
-   "Maxou44/ha-tiko-component",
-   "v1.5",
-   "1.4"
-  ],
-  "mopeka_ha": [
-   "MedVedZot/mopeka-ha",
-   "v1.2.5",
-   "1.2.5"
-  ],
-  "flowerhub": [
-   "MichaelPihlblad/flowerhub_homeassistant_integration",
-   "v1.2.2",
-   "1.2.2"
-  ],
-  "venta": [
-   "Michsior14/ha-venta",
-   "v0.11.5",
-   "0.11.5"
-  ],
-  "mocreo": [
-   "MicroNateId/mocreo",
-   "v2.0.11",
-   "2.0.11"
-  ],
-  "basestation": [
-   "MineTech13/homeassistant-basestation",
-   "v2.2.0",
-   "2.2.0"
-  ],
-  "vaillant_vsmart": [
-   "MislavMandaric/home-assistant-vaillant-vsmart",
-   "v0.11.2",
-   "0.11.2"
-  ],
-  "airbnk_ble": [
-   "Moballo-LLC/airbnk-ble",
-   "v2.2.2",
-   "2.2.2"
-  ],
-  "monitormysolar": [
-   "Monitor-My-Solar/monitormysolar",
-   "4.0.7.2P",
-   "4.0.7.2"
-  ],
-  "esa_nask": [
-   "Mr-Groch/HA-ESA-NASK-Air-Quality",
-   "1.0.5",
-   "1.0.4"
-  ],
-  "philips_ambilight_hue": [
-   "Mr-Groch/ambihue",
-   "1.0.3",
-   "1.0.3"
-  ],
-  "juwel_helialux": [
-   "MrSleeps/Juwel-HeliaLux-Home-Assistant-Custom-Component",
-   "2.0.8",
-   "2.0.7"
-  ],
-  "free_sleep": [
-   "Mrtenz/hass-free-sleep",
-   "v0.7.0",
-   "0.7.0"
-  ],
-  "ha_kostal_piko_solar_monitor": [
-   "Multigestern/Kostal-Piko-Solar-Monitor",
-   "v1.1.1",
-   "1.1.1"
-  ],
-  "southpool": [
-   "MysteriousWolf/southpool-hass",
-   "26.2",
-   "0.2.0"
-  ],
-  "kef_connector": [
-   "N0ciple/hass-kef-connector",
-   "1.0.1",
-   "1.0.1"
-  ],
-  "haggle": [
-   "NaanyaBiz/haggle",
-   "v0.5.0",
-   "0.5.0"
-  ],
-  "vogels_motion_mount_ble": [
-   "Nailik/vogels_motion_mount_ble",
-   "v0.1.8",
-   "0.1.8"
-  ],
-  "best_bottrop_garbage_collection": [
-   "Nazze/ha_best_bottrop_garbage_collection",
-   "v0.60",
-   "0.60"
-  ],
-  "chuango_alarm": [
-   "NemoN/ha-chuango-ov300",
-   "0.5.3",
-   "0.5.3"
-  ],
-  "nemon_intex_swg": [
-   "NemoN/ha-intex-swg",
-   "1.4.0",
-   "1.4.0"
-  ],
-  "vikunja_voice_assistant": [
-   "NeoHuncho/vikunja-voice-assistant",
-   "v2.0.3",
-   "2.0.2"
-  ],
-  "impc_energy": [
-   "NiaoBlush/impc_energy",
-   "v1.2.0",
-   "1.2.0"
-  ],
-  "swatch": [
-   "NickM-27/swatch-hass-integration",
-   "1.1.4",
-   "1.1.4"
-  ],
-  "ble_adv": [
-   "NicoIIT/ha-ble-adv",
-   "v2.2.0",
-   "0.0.0"
-  ],
-  "vibbo": [
-   "NicolasBonduel/hass-vibbo-feed",
-   "v1.1.0",
-   "1.1.0"
-  ],
-  "grad_vol": [
-   "NinDTendo/homeassistant_gradual_volume_control",
-   "2.0.1",
-   "2.0.1"
-  ],
-  "tobi": [
-   "NinDTendo/tobi",
-   "v0.0.2",
-   "0.0.2"
-  ],
-  "ather": [
-   "NoobPratik/ather-home-assistant",
-   "v1.2.0",
-   "1.2.0"
-  ],
-  "weishaupt_modbus": [
-   "OStrama/weishaupt_modbus",
-   "1.0.19",
-   "1.0.19"
-  ],
-  "open_epaper_link": [
-   "OpenEPaperLink/Home_Assistant_Integration",
-   "3.0.0",
-   "3.0.0"
-  ],
-  "fra_betriebsrichtung": [
-   "Orishas/fra_betriebsrichtung",
-   "v0.6.2",
-   "0.6.2"
-  ],
-  "libreview": [
-   "PTST/LibreView-HomeAssistant",
-   "v1.1.9",
-   "1.1.9"
-  ],
-  "profilux_mini": [
-   "PascalGohl/ha-profilux-mini",
-   "1.0.0",
-   "1.0.0"
-  ],
-  "bluetti_bt": [
-   "Patrick762/hassio-bluetti-bt",
-   "0.2.3",
-   "0.2.2"
-  ],
-  "solvis_modbus": [
-   "Patrick762/hassio-solvis-modbus",
-   "0.1.1",
-   "0.1.1"
-  ],
-  "streamdeck": [
-   "Patrick762/hassio-streamdeck",
-   "0.0.8",
-   "0.0.8"
-  ],
-  "ovapi": [
-   "Paul-dH/Home-Assisant-Sensor-OvApi",
-   "v1.4.3",
-   "1.4.3"
-  ],
-  "padavan_tracker": [
-   "PaulAnnekov/home-assistant-padavan-tracker",
-   "1.0.2",
-   "1.0.2"
-  ],
-  "esphome_smart_updater": [
-   "PaulBiod/ha-esphome-smart-updater",
-   "v1.1.1",
-   "1.1.1"
-  ],
-  "unban_ip": [
-   "PavelD/ha-unban_ip",
-   "v1.4.2",
-   "1.4.2"
-  ],
-  "immergas": [
-   "PeppeWH/ha-immergas",
-   "v.1.0.4",
-   "1.0.5"
-  ],
-  "adam_audio": [
-   "Perhan35/hass-adam-audio-control",
-   "v0.5.0",
-   "0.5.0"
-  ],
-  "bluesky_feed": [
-   "PersephoneKarnstein/ha-bluesky-feed",
-   "v1.1.0",
-   "1.1.0"
-  ],
-  "estrannaise": [
-   "PersephoneKarnstein/ha-estrannaise",
-   "v4.0.0",
-   "4.0.0"
-  ],
-  "seedtime": [
-   "PersephoneKarnstein/ha-seedtime",
-   "v0.1.1",
-   "0.1.0"
-  ],
-  "lennoxs30": [
-   "PeteRager/lennoxs30",
-   "2026.11.0",
-   "2026.11.0"
-  ],
-  "advanced_snapshot": [
-   "Phil7989/advanced_snapshot",
-   "2026.01.12",
-   "2026.1.8"
-  ],
-  "shark_flex_breeze": [
-   "PilotJ357/shark-flex-breeze-ha",
-   "v0.1.2",
-   "0.1.2"
-  ],
-  "sessy": [
-   "PimDoos/ha-sessy",
-   "v1.0.6",
-   "1.0.6"
-  ],
-  "kia_connect": [
-   "PimDoos/kia_connect",
-   "v0.1.7",
-   "0.1.7"
-  ],
-  "onesmartcontrol": [
-   "PimDoos/onesmartcontrolha",
-   "v0.4.8",
-   "0.4.8"
-  ],
-  "ocado": [
-   "PineappleEmperor/ocado-ha",
-   "v2.0.1",
-   "2.0.1"
-  ],
-  "settleup": [
-   "PineappleEmperor/settleup-ha",
-   "v1.2.2",
-   "1.2.2"
-  ],
-  "antistorm": [
-   "PiotrMachowski/Home-Assistant-custom-components-Antistorm",
-   "v2.0.0",
-   "v2.0.0"
-  ],
-  "burze_dzis_net": [
-   "PiotrMachowski/Home-Assistant-custom-components-Burze.dzis.net",
-   "v2.0.1",
-   "v2.0.1"
-  ],
-  "custom_templates": [
-   "PiotrMachowski/Home-Assistant-custom-components-Custom-Templates",
-   "v1.5.0",
-   "v1.4.1"
-  ],
-  "gne_pv_monitoring": [
-   "PiotrMachowski/Home-Assistant-custom-components-GNE-PV-Monitoring",
-   "v1.0.5",
-   "v0.0.0"
-  ],
-  "looko2": [
-   "PiotrMachowski/Home-Assistant-custom-components-Looko2",
-   "v2.0.0",
-   "v0.0.0"
-  ],
-  "rozkladzik": [
-   "PiotrMachowski/Home-Assistant-custom-components-Rozkladzik",
-   "v1.1.5",
-   "v1.1.5"
-  ],
-  "saver": [
-   "PiotrMachowski/Home-Assistant-custom-components-Saver",
-   "v3.0.1",
-   "v0.0.0-dev"
-  ],
-  "tauron_amiplus": [
-   "PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus",
-   "v2.7.3",
-   "v0.0.0"
-  ],
-  "xiaomi_cloud_map_extractor": [
-   "PiotrMachowski/Home-Assistant-custom-components-Xiaomi-Cloud-Map-Extractor",
-   "v2.2.5",
-   "v0.0.0"
-  ],
-  "impk": [
-   "PiotrMachowski/Home-Assistant-custom-components-iMPK",
-   "v1.1.5",
-   "v1.1.5"
-  ],
-  "pirateweather": [
-   "Pirate-Weather/pirate-weather-ha",
-   "v1.9.5",
-   "1.9.5"
-  ],
-  "nsw_beachwatch": [
-   "PlanetCitizen1829381/ha-nsw-beachwatch",
-   "v1.2.3",
-   "1.2.3"
-  ],
-  "evcnet": [
-   "Platzii/homeassistant-evcnet",
-   "v1.1.0",
-   "1.1.0"
-  ],
-  "solamagic": [
-   "Pocke01/homeassistant-solamagic",
-   "v0.6.1",
-   "0.6.1"
-  ],
-  "picotts_remote": [
-   "Poeschl/Remote-PicoTTS",
-   "1.0.1",
-   "1.0.1"
-  ],
-  "glance_clock": [
-   "PorlyBe/glance_clock_ha",
-   "v1.2.0",
-   "1.2.0"
-  ],
-  "sharesight": [
-   "Poshy163/HomeAssistant-Sharesight",
-   "v1.4.0",
-   "1.4.0"
-  ],
-  "ooler": [
-   "PostLogical/ooler",
-   "2026.4.1",
-   "2026.4.1"
-  ],
-  "freebox_player": [
-   "Pouzor/freebox_player",
-   "1.1.0",
-   "1.1.0"
-  ],
-  "prayzone": [
-   "PrayerZone/prayer-times-home-assistant",
-   "v0.4.0",
-   "0.4.0"
-  ],
-  "solaredgeoptimizers": [
-   "ProudElm/solaredgeoptimizers",
-   "v1.2.4",
-   "1.2.2"
-  ],
-  "green_shift": [
-   "RafaelNTeixeira/GreenShift",
-   "v1.0.7",
-   "1.0.0"
-  ],
-  "bm6": [
-   "Rafciq/BM6",
-   "v1.0.3",
-   "1.0.3"
-  ],
-  "moving_intelligence": [
-   "Raznor09/moving_intelligence",
-   "v1.0.2",
-   "1.0.0"
-  ],
-  "rezti_matter_knoblink": [
-   "ReZ-TI/rezti_matter_knoblink",
-   "v0.1.0",
-   "0.1.0"
-  ],
-  "refoss_lan": [
-   "Refoss/refoss-homeassistant",
-   "v1.0.5",
-   "1.0.5"
-  ],
-  "mysmartbike": [
-   "ReneNulschDE/ha-mysmartbike",
-   "v0.7.0",
-   "0.8.0"
+  "flair": [
+   "RobertD502/home-assistant-flair",
+   "0.2.4",
+   "0.2.4"
+  ],
+  "ms365_calendar": [
+   "RogerSelwyn/MS365-Calendar",
+   "v1.14.0",
+   "v1.14.0"
+  ],
+  "ms365_teams": [
+   "RogerSelwyn/MS365-Teams",
+   "v1.14.0",
+   "v1.14.0"
   ]
  },
  "clean_domains": [
@@ -62974,7 +62833,6 @@
   "fkf_garbage_collection",
   "flagdage_dk",
   "flagdays_dk",
-  "flair",
   "flameconnect",
   "flamerite",
   "flappie",
