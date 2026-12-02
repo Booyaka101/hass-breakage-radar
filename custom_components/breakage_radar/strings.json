@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Breakage Radar",
-        "description": "Home Assistant announces API removals about a year ahead. Custom integrations often don't get updated in time, and the warning only ever reaches your log file.\n\nBreakage Radar checks the custom integrations installed here against a public index of those removals, and against your own installed code, so you find out before an upgrade breaks something.\n\nThe index is downloaded from {index_url} every 12 hours. Nothing is uploaded and no account is needed."
+        "description": "Breakage Radar checks your installed custom integrations and cards for Home Assistant API removals.\n\n**After setup:** Go to **Settings → Devices & services → Breakage Radar → 1 service**. The service page shows **Upgrade preview**, your target release, and **Next step**. Press **Scan now** to recheck.\n\nThe index is downloaded from {index_url} every 12 hours. Nothing is uploaded and no account is needed."
       }
     },
     "abort": {
@@ -15,7 +15,7 @@
     "step": {
       "init": {
         "title": "Breakage Radar options",
-        "description": "An integration breaking inside the alert window gets its own notification. Everything further out is listed together in one summary, so a deadline a year away doesn't sit in your notifications for months.",
+        "description": "Set a preview target or change how early you get separate Repairs alerts. To see the result, open **1 service** on the Breakage Radar integration page.",
         "data": {
           "alert_window_days": "Alert me this far ahead",
           "ignored_domains": "Integrations and cards to leave out",
@@ -48,6 +48,22 @@
       "target_release": {"name": "Home Assistant target"},
       "what_needs_attention": {"name": "Blockers"},
       "last_checked": {"name": "Last checked"},
+      "next_step": {
+        "name": "Next step",
+        "state": {
+          "wait_for_scan": "Wait for the scan to finish",
+          "review_blockers": "Review Repairs for blockers and updates",
+          "recheck_after_updates": "Rescan after updating integrations or cards",
+          "choose_target": "Target unknown. Set a release in options",
+          "retry_download": "Download failed. Check connectivity and rescan",
+          "wait_for_index": "Index out of date. Try Scan now later",
+          "check_logs": "Local check failed. Check Home Assistant logs",
+          "update_radar": "Unsupported rule. Check for a Radar update",
+          "review_unchecked_files": "Code not fully checked. Download diagnostics",
+          "review_unknown_deadlines": "Removal date unknown. Check Repairs",
+          "rescan": "No current local check. Press Scan now"
+        }
+      },
       "affected": {
         "name": "Affected integrations"
       },

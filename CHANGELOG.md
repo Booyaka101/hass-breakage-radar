@@ -8,7 +8,8 @@ and `pyproject.toml` versions always agree (enforced by a test).
 
 - Add a native Upgrade Preview and Scan now button to the Breakage Radar
   service page. Preview the next stable Home Assistant release or choose a
-  target without changing the Repairs alert window.
+  target without changing the Repairs alert window. See what to do next on
+  the same page when a check cannot finish.
 - Keep existing Repairs open when a partial scan cannot verify the component,
   and show the installed version and next step in individual warnings.
 

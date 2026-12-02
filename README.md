@@ -222,8 +222,9 @@ and settings are unchanged.
 ### What you get
 
 To check an upgrade, open **Settings → Devices & services → Breakage Radar → 1 service**.
-The service page shows **Home Assistant target**, **Upgrade preview**, **Blockers**,
-and **Last checked**. The target defaults to the next stable release. To check a
+Home Assistant calls the link **1 service**. On that page, read **Upgrade preview**
+and **Next step** alongside **Home Assistant target**, **Blockers**, and
+**Last checked**. The target defaults to the next stable release. To check a
 different release, open the integration's options and enter a release series
 such as `2027.5`. Clear that field to return to the automatic target. This
 doesn't change the Repairs alert window. Later deadlines still appear in
@@ -234,7 +235,9 @@ service page. **No known blockers** means Radar found none for that target in
 the code and rules it checked. It does not guarantee that an upgrade will work.
 The preview distinguishes an outdated index, a failed download, and an
 incomplete scan. If your installed scanner does not support a rule published
-for the selected target, the preview reports incomplete coverage. A partial
+for the selected target, **Next step** points you to a Radar update. If
+Radar could not check some of the installed code, it points you to **Download
+diagnostics** on the integration page instead. A partial
 recheck keeps warnings for components it could not verify and clears
 independently verified fixes.
 

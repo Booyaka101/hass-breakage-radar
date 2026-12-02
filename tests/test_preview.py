@@ -1,10 +1,12 @@
 """Target boundaries and the difference between a clean and an incomplete check."""
 
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from custom_components.breakage_radar.preview import (
+    NEXT_STEPS,
     build_preview,
     next_stable,
     target_findings,
@@ -43,28 +45,35 @@ def test_target_is_inclusive_and_kinds_are_distinct():
     assert report["unknown_deadlines"] == 1
 
 
-@pytest.mark.parametrize(("change", "expected"), [
-    ("normal", "no_known_blockers"),
-    ("pending", "scanning"),
-    ("old_index", "index_stale"),
-    ("different_index", "incomplete"),
-    ("old_scan", "incomplete"),
-    ("no_scan", "incomplete"),
-    ("failed", "incomplete"),
-    ("partial", "incomplete"),
-    ("unknown_deadline", "incomplete"),
-    ("known_and_partial", "action_needed_incomplete"),
+@pytest.mark.parametrize(("change", "expected", "next_step"), [
+    ("normal", "no_known_blockers", "recheck_after_updates"),
+    ("pending", "scanning", "wait_for_scan"),
+    ("old_index", "index_stale", "wait_for_index"),
+    ("different_index", "incomplete", "rescan"),
+    ("old_scan", "incomplete", "rescan"),
+    ("no_scan", "incomplete", "rescan"),
+    ("failed", "incomplete", "check_logs"),
+    ("partial", "incomplete", "review_unchecked_files"),
+    ("unknown_deadline", "incomplete", "review_unknown_deadlines"),
+    ("unsupported", "incomplete", "update_radar"),
+    ("known", "action_needed", "review_blockers"),
+    ("known_and_partial", "action_needed_incomplete", "review_unchecked_files"),
+    ("invalid_target", "incomplete", "choose_target"),
 ])
-def test_coverage_and_freshness(change, expected):
+def test_coverage_and_freshness(change, expected, next_step):
     now = datetime(2026, 12, 2, tzinfo=UTC)
     generated = (now - timedelta(days=4 if change == "old_index" else 0)).isoformat()
     last_scan = None if change == "no_scan" else now - timedelta(days=2 if change == "old_scan" else 0)
     deadlines = {
         "unknown_deadline": [("integration", "example", "TBD")],
+        "known": [("integration", "example", "2026.12")],
         "known_and_partial": [("integration", "example", "2026.12")],
     }.get(change, [])
     preview = build_preview(
-        target_findings(deadlines, "2026.12"),
+        {
+            **target_findings(deadlines, "" if change == "invalid_target" else "2026.12"),
+            "unchecked_rules": int(change == "unsupported"),
+        },
         {"integrations": {
             "rules_matchable": 1,
             "completed_utc": now.isoformat(),
@@ -84,4 +93,12 @@ def test_coverage_and_freshness(change, expected):
         scan_failed=change == "failed",
     )
     assert preview["status"] == expected
-    assert preview["coverage_incomplete"] == (change not in {"normal", "pending"})
+    assert preview["next_step"] == next_step
+    assert preview["coverage_incomplete"] == (change not in {"normal", "known", "pending"})
+
+
+def test_next_steps_are_all_translated(repo_root):
+    component = repo_root / "custom_components" / "breakage_radar"
+    for path in (component / "strings.json", component / "translations" / "en.json"):
+        labels = json.loads(path.read_text(encoding="utf-8"))["entity"]["sensor"]["next_step"]
+        assert set(labels["state"]) == set(NEXT_STEPS)

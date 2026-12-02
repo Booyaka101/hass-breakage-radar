@@ -17,6 +17,11 @@ PREVIEW_STATES = (
     "scanning", "action_needed", "action_needed_incomplete", "incomplete", "no_known_blockers",
     "index_stale", "index_unavailable",
 )
+NEXT_STEPS = (
+    "wait_for_scan", "review_blockers", "recheck_after_updates", "choose_target",
+    "retry_download", "wait_for_index", "check_logs", "update_radar",
+    "review_unchecked_files", "review_unknown_deadlines", "rescan",
+)
 
 
 def valid_target(value: str) -> bool:
@@ -119,13 +124,20 @@ def build_preview(
 ) -> dict[str, Any]:
     """A known blocker stays visible even when other coverage is incomplete."""
     index_stale = not _current_index(index_generated, now)
-    incomplete = (
-        not target_report["target_release"] or index_stale
-        or last_scan is None or now - last_scan > timedelta(days=1)
-        or scan_failed or bool(target_report["unknown_deadlines"])
-        or bool(target_report.get("unchecked_rules"))
-        or any(unchecked_components(part, index_generated) for part in coverage.values())
-    )
+    # Show the first actionable reason without hiding the verdict or blockers.
+    reason = next((reason for applies, reason in (
+        (not target_report["target_release"], "choose_target"),
+        (index_stale, "wait_for_index"),
+        (scan_failed, "check_logs"),
+        (target_report.get("unchecked_rules"), "update_radar"),
+        (last_scan is None or now - last_scan > timedelta(days=1)
+         or any(part["components"] and part["index_generated_utc"] != index_generated
+                for part in coverage.values()), "rescan"),
+        (any(unchecked_components(part, index_generated) for part in coverage.values()),
+         "review_unchecked_files"),
+        (target_report["unknown_deadlines"], "review_unknown_deadlines"),
+    ) if applies), None)
+    incomplete = reason is not None
     if pending:
         status = "scanning"
     elif target_report["blocker_count"]:
@@ -140,6 +152,10 @@ def build_preview(
     return {
         **target_report,
         "status": status,
+        "next_step": (
+            "wait_for_scan" if pending else reason
+            or ("review_blockers" if target_report["blocker_count"] else "recheck_after_updates")
+        ),
         "coverage_incomplete": incomplete,
         "index_stale": index_stale,
         "last_scan": last_scan.isoformat() if last_scan else None,

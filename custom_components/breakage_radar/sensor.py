@@ -19,7 +19,7 @@ from .const import (
 )
 from .coordinator import BreakageRadarCoordinator
 from .entity import RadarEntity
-from .preview import PREVIEW_STATES
+from .preview import NEXT_STEPS, PREVIEW_STATES
 
 
 async def async_setup_entry(
@@ -35,6 +35,7 @@ async def async_setup_entry(
         PreviewDetailSensor(coordinator, entry, "target_release"),
         PreviewDetailSensor(coordinator, entry, "what_needs_attention"),
         LastCheckedSensor(coordinator, entry, "last_checked"),
+        PreviewNextStepSensor(coordinator, entry, "next_step"),
     ])
 
 
@@ -152,7 +153,22 @@ class UpgradePreviewSensor(PreviewEntity):
                 "last_scan": self._preview.get("last_scan"),
                 "coverage_incomplete": True,
             }
-        return {key: value for key, value in self._preview.items() if key != "status"}
+        return {key: value for key, value in self._preview.items() if key not in {"status", "next_step"}}
+
+
+class PreviewNextStepSensor(PreviewEntity):
+    """Place actionable guidance alongside the verdict on the service page."""
+
+    _attr_translation_key = "next_step"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(NEXT_STEPS)
+    _attr_icon = "mdi:arrow-right-circle-outline"
+
+    @property
+    def native_value(self) -> str:
+        if not self.coordinator.last_update_success:
+            return "retry_download"
+        return self._preview.get("next_step", "wait_for_scan")
 
 
 class PreviewDetailSensor(PreviewEntity):
