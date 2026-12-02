@@ -177,6 +177,7 @@ class UpgradePreviewSensor(PreviewEntity):
             evidence = {
                 "name_only": " Public index match by name only.",
                 "ambiguous": " Public index match is ambiguous.",
+                "zero_files": " The public index checked no files for this name.",
                 "stale": " Public index match is out of date.",
             }.get(row["index_match"], "")
             reason = row["reason"][:150].rstrip(".")

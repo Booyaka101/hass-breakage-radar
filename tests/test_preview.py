@@ -192,6 +192,9 @@ def test_public_index_coverage_never_counts_as_a_full_local_scan():
     assert preview["coverage_counts"] == {
         "locally_checked": 1, "partial_local": 1, "public_index_only": 1, "not_checked": 2,
     }
+    assert [row["name"] for row in preview["unchecked_details"]] == [
+        "ambiguous", "missing", "partial", "indexed",
+    ]
     rows = {row["name"]: row for row in preview["unchecked_details"]}
     assert rows["partial"]["reason"] == (
         "3/6 files checked. File-count limit reached, individual files over the byte limit"

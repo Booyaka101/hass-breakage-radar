@@ -269,7 +269,8 @@ Select **Upgrade preview**, then open its **⋮ menu → Details** to see covera
 checked locally, partially checked, public index only, or not checked. A
 minified or compressed card bundle may have a public index match by repository
 name. This does not verify the installed version or bundle, and repeating the
-scan on the same files will not change that limitation. Card coverage describes
+scan on the same files will not change that limitation. If the public index
+reports that it checked zero files, the card stays unchecked. Card coverage describes
 files discovered under `www/community`, not the resources loaded by a dashboard.
 In **Target blockers → ⋮ → Details**,
 you can see the installed version when known, the removal deadline, and links

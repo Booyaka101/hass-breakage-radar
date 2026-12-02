@@ -25,6 +25,7 @@ NEXT_STEPS = (
     "review_unchecked_files", "review_unknown_deadlines", "rescan", "inventory_changed",
 )
 DETAIL_ROWS = 4
+_GAP_ORDER = {"not_checked": 0, "partial_local": 1, "public_index_only": 2}
 
 
 def valid_target(value: str) -> bool:
@@ -236,7 +237,7 @@ def unchecked_details(
                 state = "public_index_only"
             rows.append({"kind": kind, "name": name, "state": state, "reason": reason,
                          "index_match": "stale" if index_stale and index_match == "name_only" else index_match})
-    return rows
+    return sorted(rows, key=lambda row: _GAP_ORDER[row["state"]])
 
 
 def build_preview(

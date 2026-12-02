@@ -177,6 +177,7 @@ def build_payload(
     integrations: list[dict[str, Any]] = []
     clean_domains: list[str] = []
     clean_cards: list[str] = []
+    zero_file_card_scans: set[str] = set()
     card_repos: dict[str, set[str]] = collections.defaultdict(set)
     unreachable: list[str] = []
     rule_hits: collections.Counter[str] = collections.Counter()
@@ -251,7 +252,10 @@ def build_payload(
             elif category == "plugin":
                 # Cards have no domain; the installed-card lookup joins on the
                 # repository basename, which is the directory HACS installs to.
-                clean_cards.append(full_name.rsplit("/", 1)[-1].lower())
+                basename = full_name.rsplit("/", 1)[-1].lower()
+                clean_cards.append(basename)
+                if record.get("files_scanned") == 0:
+                    zero_file_card_scans.add(basename)
             continue
 
         counts["affected"] += 1
@@ -377,6 +381,7 @@ def build_payload(
         **({"release_scans": current_release_scans} if current_release_scans else {}),
         "clean_domains": sorted(set(clean_domains)),
         "clean_cards": sorted(set(clean_cards)),
+        "zero_file_card_scans": sorted(zero_file_card_scans),
         "ambiguous_card_names": sorted(name for name, repos in card_repos.items() if len(repos) > 1),
         "unreachable_domains": sorted(set(unreachable)),
     }

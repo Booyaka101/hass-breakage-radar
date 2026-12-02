@@ -350,6 +350,39 @@ def test_unverified_card_bundle_does_not_clear_repair(
     asyncio.run(run())
 
 
+@pytest.mark.parametrize("zero_files", [False, True])
+def test_minified_card_requires_usable_public_index_evidence(
+    coordinator, sample_index, repo_root, zero_files,
+):
+    coordinator.ignored_domains = ("fixture_tracker",)
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    manual = json.loads((repo_root / "data/manual_rules.json").read_text(encoding="utf-8"))
+    rule = next(rule for rule in manual["rules"] if (rule.get("match") or {}).get("type") == "js")
+    sample_index["rules"].append({**rule, "matchable": True})
+    sample_index["clean_cards"] = ["bundle-card"]
+    if zero_files:
+        sample_index["zero_file_card_scans"] = ["bundle-card"]
+    card = Path(coordinator.hass.config.path("www/community")) / "bundle-card"
+    card.mkdir(parents=True)
+    (card / "card.min.js").write_text("const x = 1;\n", encoding="utf-8")
+
+    async def run():
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+        return coordinator.data
+
+    report = asyncio.run(run())
+    preview = report["upgrade_preview"]
+    row, = preview["unchecked_details"]
+    assert (row["state"], row["index_match"], preview["status"]) == (
+        ("not_checked", "zero_files", "incomplete") if zero_files
+        else ("public_index_only", "name_only", "no_blockers_limited")
+    )
+    assert preview["last_scan"] is not None
+    assert preview["last_complete_check"] is None
+    assert report["repair_verification"]["cards"]["unchecked"] == ["bundle-card"]
+
+
 def test_a_failed_scan_keeps_the_index_results(coordinator, monkeypatch):
     monkeypatch.setattr(coordinator, "_scan_local", lambda *args: None)
 

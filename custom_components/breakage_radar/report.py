@@ -124,9 +124,15 @@ def _index_by_card(index: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return mapping
 
 
+def _index_names(index: dict, key: str) -> set[str]:
+    names = index.get(key)
+    return {name for name in names if isinstance(name, str)} if isinstance(names, list) else set()
+
+
 def _scan_coverage(
     scan: dict[str, Any] | None, key: str, names: Iterable[str],
     index_matches: set[str], ambiguous_matches: set[str] = frozenset(),
+    zero_file_matches: set[str] = frozenset(),
 ) -> dict[str, Any]:
     """Export local coverage without copying findings or installed source."""
     results = (scan or {}).get(key, {})
@@ -151,6 +157,7 @@ def _scan_coverage(
                 },
                 "index_match": (
                     "ambiguous" if name.lower() in ambiguous_matches
+                    else "zero_files" if name.lower() in zero_file_matches
                     else "name_only" if name.lower() in index_matches else "none"
                 ),
             }
@@ -210,11 +217,9 @@ def build_report(
     release_scans = index.get("release_scans")
     if not isinstance(release_scans, dict):
         release_scans = {}
-    index_clean_cards = set(index.get("clean_cards") or [])
-    card_collisions = index.get("ambiguous_card_names")
-    ambiguous_cards = {
-        name for name in card_collisions if isinstance(name, str)
-    } if isinstance(card_collisions, list) else set()
+    index_clean_cards = _index_names(index, "clean_cards")
+    ambiguous_cards = _index_names(index, "ambiguous_card_names")
+    zero_file_cards = (_index_names(index, "zero_file_card_scans") & index_clean_cards) - affected_by_card.keys()
     seen_cards: set[str] = set()
     for entry in index.get("integrations", []):
         if isinstance(entry, dict) and entry.get("category") == "plugin":
@@ -583,6 +588,7 @@ def build_report(
             "cards": _scan_coverage(
                 local_card_scan, "cards", installed_cards,
                 affected_by_card.keys() | index_clean_cards, ambiguous_cards,
+                zero_file_cards,
             ),
         },
         "installed_versions": installed,

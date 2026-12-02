@@ -11,6 +11,8 @@ and `pyproject.toml` versions always agree (enforced by a test).
   clear installed-copy Repairs. (#85)
 - Count compressed card bundles as unchecked, even when an uncompressed script
   is present alongside them.
+- Keep cards unchecked when their public index entry reports zero files scanned,
+  and list the biggest coverage gaps first.
 - Check up to 600 Python files per integration and distinguish the file-count
   limit from the per-file byte limit.
 
