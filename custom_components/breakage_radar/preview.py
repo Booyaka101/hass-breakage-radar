@@ -41,6 +41,16 @@ def _key(month: str) -> tuple[int, int]:
     return int(year), int(number)
 
 
+def deadline_in_scope(release: str, target: str) -> bool:
+    """Unscheduled removals cannot be ruled out for a selected target."""
+    deadline = _RELEASE.fullmatch(release)
+    return deadline is None or _key(deadline["month"]) <= _key(target)
+
+
+def has_coverage_gaps(item: dict) -> bool:
+    return any(item.get(field) for field in _COVERAGE_GAPS)
+
+
 def target_findings(
     deadlines: Iterable[tuple[str, str, str]], target: str
 ) -> dict[str, Any]:
@@ -93,7 +103,7 @@ def unchecked_components(part: dict, index_generated: str) -> set[str]:
     return {
         name for name, item in items.items()
         if item["status"] not in {"clean", "affected"}
-        or any(item[field] for field in _COVERAGE_GAPS)
+        or has_coverage_gaps(item)
     }
 
 
@@ -113,6 +123,7 @@ def build_preview(
         not target_report["target_release"] or index_stale
         or last_scan is None or now - last_scan > timedelta(days=1)
         or scan_failed or bool(target_report["unknown_deadlines"])
+        or bool(target_report.get("unchecked_rules"))
         or any(unchecked_components(part, index_generated) for part in coverage.values())
     )
     if pending:

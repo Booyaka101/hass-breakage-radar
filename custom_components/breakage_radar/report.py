@@ -18,7 +18,7 @@ from .const import (
     MAX_DETAILS,
     SUPPORTED_SCHEMA,
 )
-from .preview import target_findings
+from .preview import deadline_in_scope, has_coverage_gaps, target_findings, valid_target
 from .rules_engine import (
     MATCHER_TYPES,
     clip,
@@ -204,7 +204,8 @@ def build_report(
     card_rules_in_play = (local_card_scan or {}).get("rules_matchable", 0)
 
     def _unchecked(
-        index_findings: list[dict[str, Any]], scan: dict[str, Any] | None
+        index_findings: list[dict[str, Any]], scan: dict[str, Any] | None,
+        local: dict[str, Any],
     ) -> list[dict[str, Any]]:
         """Index findings the local scan was never able to look for.
 
@@ -218,8 +219,13 @@ def build_report(
         predates the field; there is nothing to compare against, so it keeps
         the old behaviour rather than resurrecting every index finding.
         """
+        if has_coverage_gaps(local):
+            # A hit proves presence of its rule, not absence of other rules
+            # in files we failed to check.
+            found = {f.get("rule_id") for f in local.get("findings", [])}
+            return [f for f in index_findings if f.get("rule_id") not in found]
         ran = (scan or {}).get("rule_ids")
-        if not ran:
+        if ran is None:
             return []
         known = set(ran)
         return [f for f in index_findings if f.get("rule_id") not in known]
@@ -397,7 +403,7 @@ def build_report(
         ]
         local = scanned_locally.get(domain)
 
-        unchecked = _unchecked(index_findings, local_scan) if local else []
+        unchecked = _unchecked(index_findings, local_scan, local) if local else []
 
         if local and local.get("status") == "affected":
             _add_details(domain, local.get("findings", []), "local", entry)
@@ -424,7 +430,7 @@ def build_report(
         ]
         local = cards_scanned_locally.get(card)
 
-        unchecked = _unchecked(index_findings, local_card_scan) if local else []
+        unchecked = _unchecked(index_findings, local_card_scan, local) if local else []
 
         if local and local.get("status") == "affected":
             _add_details(card, local.get("findings", []), "local", entry, kind="card")
@@ -478,13 +484,24 @@ def build_report(
             }
         )
 
+    target = target_findings(preview_deadlines, preview_target)
+    # Advisory-only rules do not claim to be machine-checkable. A rule
+    # published as matchable but newer than this engine is a coverage gap.
+    target["unchecked_rules"] = sum(
+        1 for rule in rules.values()
+        if valid_target(preview_target)
+        and rule.get("matchable")
+        and (rule.get("match") or {}).get("type") not in MATCHER_TYPES
+        and deadline_in_scope(str(rule.get("breaks_in", "")), preview_target)
+    ) if installed or installed_cards else 0
+
     return {
         "affected_count": len(affected),
         "affected_domains": affected,
         "details": details[:MAX_DETAILS],
         "details_truncated": truncated,
         "total_findings": len(details),
-        "target_findings": target_findings(preview_deadlines, preview_target),
+        "target_findings": target,
         "installed_count": len(installed),
         "clean_domains": clean,
         "not_in_index": unknown,

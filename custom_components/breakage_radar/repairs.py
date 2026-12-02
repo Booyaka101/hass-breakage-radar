@@ -200,10 +200,7 @@ def _unverified(report: dict, kind: str, name: str) -> bool:
     part = report.get("repair_verification", {}).get(kind, {})
     if name in report.get("ignored_domains", ()):
         return False
-    checked_names = report.get("scan_coverage", {}).get(kind, {}).get("components", {})
-    if name not in checked_names:
-        return part.get("discovery_incomplete", False)
-    return name in part.get("unchecked", ())
+    return name in part.get("unchecked", ()) or part.get("discovery_incomplete", False)
 
 
 def _with_scan_note(previous: str) -> str:
@@ -220,8 +217,7 @@ def _retain_issue(hass: HomeAssistant, issue_id: str, issue) -> None:
     if issue is None or issue.severity is None or issue.translation_key is None:
         return
     placeholders = dict(issue.translation_placeholders or {})
-    field = "resolution_summary" if issue_id == ISSUE_ID else "where"
-    placeholders[field] = _with_scan_note(placeholders.get(field, ""))
+    placeholders["where"] = _with_scan_note(placeholders.get("where", ""))
     ir.async_create_issue(
         hass,
         DOMAIN,
@@ -352,6 +348,7 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
         for kind, names in (("integrations", summarised), ("cards", summarised_cards))
         for name in names
     }
+    retained = []
     if report.get("repair_verification") and (registry := ir.async_get(hass)):
         previous = registry.async_get_issue(DOMAIN, ISSUE_ID)
         if previous and previous.data:
@@ -363,9 +360,9 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
                 if _unverified(report, kind, name) and not any(
                     name in report.get(bucket, {}) for bucket in own_alerts
                 ):
-                    _retain_issue(hass, ISSUE_ID, previous)
-                    return
-    if not everything:
+                    retained.append((kind, name))
+                    members[member] = 1
+    if not members:
         ir.async_delete_issue(hass, DOMAIN, ISSUE_ID)
         return
 
@@ -377,16 +374,24 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
     ]
     first = remaining[0] if remaining else None
 
-    if summarised and summarised_cards:
+    integration_count = sum(member.startswith("integrations:") for member in members)
+    card_count = len(members) - integration_count
+    if integration_count and card_count:
         noun = "integrations and cards"
-    elif summarised_cards:
-        noun = plural(len(summarised_cards), "Lovelace card")
+    elif card_count:
+        noun = plural(card_count, "Lovelace card")
     else:
-        noun = plural(len(summarised), "integration")
+        noun = plural(integration_count, "integration")
 
     resolutions = _summary_resolutions(report, set(summarised), set(summarised_cards))
     if any(_unverified(report, *member.split(":", 1)) for member in members):
         resolutions = _with_scan_note(resolutions)
+    if retained:
+        names = ", ".join(
+            name.translate(_MARKDOWN_ESCAPES) + (" (card)" if kind == "cards" else "")
+            for kind, name in sorted(retained)
+        )
+        resolutions += f"\n\n**Previous warnings awaiting a recheck:** {names}."
     ir.async_create_issue(
         hass,
         DOMAIN,
@@ -395,11 +400,11 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
         is_persistent=False,
         severity=ir.IssueSeverity.WARNING,
         data=members,
-        translation_key="integrations_affected",
+        translation_key="integrations_affected_incomplete" if retained else "integrations_affected",
         translation_placeholders={
-            "count": str(len(everything)),
+            "count": str(len(members)),
             "noun": noun,
-            "verb": "uses" if len(everything) == 1 else "use",
+            "verb": "uses" if len(members) == 1 else "use",
             "earliest": first["release"] if first else "a future release",
             "earliest_due": first["due"] if first else "",
             "schedule": format_schedule(schedule, only=everything),

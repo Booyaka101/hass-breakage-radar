@@ -69,8 +69,9 @@
           "other_blockers": {"name": "Additional integrations and cards with blockers"},
           "unknown_deadlines": {"name": "Integrations and cards with unknown deadlines"},
           "later_deadlines": {"name": "Integrations and cards with later deadlines"},
+          "unchecked_rules": {"name": "Rules this scanner does not support for this target"},
           "coverage_incomplete": {"name": "Some checks could not be completed"},
-          "last_scan": {"name": "Last scan attempt (UTC)"}
+          "last_scan": {"name": "Last checked"}
         }
       }
     },
@@ -84,6 +85,10 @@
     "integrations_affected": {
       "title": "{count} custom {noun} will break in a future release",
       "description": "{count} installed custom {noun} {verb} Home Assistant APIs that are scheduled for removal. The first deadline in this summary is {earliest_due}.\n\n**What breaks, and when**\n\n{schedule}{resolution_summary}\n\nCheck the affected repositories for updates. To change when findings get their own notification (currently {window} days before the deadline), open this integration's options.\n\nFor scan results and source locations, use **Download diagnostics** on the integration's page.\n\n[Look up any integration on the public board]({board_url})"
+    },
+    "integrations_affected_incomplete": {
+      "title": "{count} custom {noun}: upgrade warnings to review",
+      "description": "{schedule}{resolution_summary}\n\nReview the currently reported deadlines and recheck the previous warnings before upgrading.\n\n[Look up any integration on the public board]({board_url})"
     },
     "integration_imminent": {
       "title": "{domain}: API removal in Home Assistant {release}",

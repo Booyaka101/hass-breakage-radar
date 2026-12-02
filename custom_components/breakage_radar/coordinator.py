@@ -74,6 +74,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_scan: datetime | None = None
         self._scan_failed = False
         self._incomplete_discovery: set[str] = set()
+        self._discovery_disagreements: dict[str, set[str]] = {}
 
     async def _fetch_index(self) -> dict[str, Any]:
         session = async_get_clientsession(self.hass)
@@ -179,9 +180,12 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         report["repair_verification"] = {
             kind: {
                 "unchecked": sorted(
-                    part["components"]
-                    if kind in self._incomplete_discovery or report["upgrade_preview"]["index_stale"]
-                    else unchecked_components(part, report["index_generated_utc"])
+                    (
+                        set(part["components"])
+                        if report["upgrade_preview"]["index_stale"]
+                        else unchecked_components(part, report["index_generated_utc"])
+                    )
+                    | self._discovery_disagreements.get(kind, set())
                 ),
                 "discovery_incomplete": kind in self._incomplete_discovery,
             }
@@ -254,21 +258,22 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "index_generated_utc": index.get("generated_utc"),
                     "discovered_versions": discovered_versions,
                 }
-            self._scan_failed = (
-                scan is None or card_scan is None
-                or scan.get("discovery_incomplete", False)
-                or card_scan.get("discovery_incomplete", False)
-                or scan.get("domains", {}).keys() != discovered_versions.keys()
-                or card_scan.get("cards", {}).keys() != discovered_cards
-            )
             self._incomplete_discovery = {
                 kind
                 for kind, result in (("integrations", scan), ("cards", card_scan))
                 if result is None or result.get("discovery_incomplete")
             }
+            self._discovery_disagreements = {
+                "integrations": (scan or {}).get("domains", {}).keys() ^ discovered_versions.keys(),
+                "cards": (card_scan or {}).get("cards", {}).keys() ^ discovered_cards,
+            }
+            self._scan_failed = bool(
+                self._incomplete_discovery or any(self._discovery_disagreements.values())
+            )
             if self._index is index and self._scan_generation == generation:
                 self._completed_generation = generation
-                self._last_scan = datetime.now(UTC)
+                if not self._scan_failed and self.last_error is None:
+                    self._last_scan = datetime.now(UTC)
             # Publishing scan results marks the coordinator healthy in HA.
             # Retain the scan, but only a successful fetch may clear this failure.
             if self.last_error is not None:

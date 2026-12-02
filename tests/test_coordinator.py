@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -142,6 +142,106 @@ def test_scan_button_rechecks_installed_update(coordinator, monkeypatch, sample_
     asyncio.run(run())
 
 
+@pytest.mark.parametrize(("deadline", "status", "missing"), [
+    ("2027.5", "incomplete", 1),
+    ("2027.6", "no_known_blockers", 0),
+    ("TBD", "incomplete", 1),
+])
+def test_preview_discloses_unsupported_rules(coordinator, sample_index, deadline, status, missing):
+    coordinator.preview_target = "2027.5"
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    sample_index["integrations"] = []
+    sample_index["rules"].append({
+        "id": "future-matcher", "kind": "call", "symbol": "example",
+        "breaks_in": deadline, "matchable": True, "match": {"type": "future_matcher"},
+    })
+    path = Path(coordinator.hass.config.path("custom_components"))
+    (path / "fixture_tracker" / "device_tracker.py").write_text("VALUE = 1\n", encoding="utf-8")
+
+    async def run():
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+
+    asyncio.run(run())
+    preview = coordinator.data["upgrade_preview"]
+    assert preview["status"] == status
+    assert preview["unchecked_rules"] == missing
+
+
+def test_partial_local_hit_does_not_hide_a_different_index_blocker(coordinator, sample_index):
+    coordinator.preview_target = "2027.5"
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    sample_index["rules"].append({
+        "id": "earlier", "kind": "call", "symbol": "earlier_api", "breaks_in": "2027.4",
+        "matchable": True, "match": {"type": "call", "names": ["earlier_api"]},
+    })
+    sample_index["rules"][0]["breaks_in"] = "2027.6"
+    sample_index["integrations"][0]["findings"] = [
+        {"rule_id": "earlier", "breaks_in": "2027.4", "file": "unreadable.py", "line": 1},
+        {**sample_index["integrations"][0]["findings"][0], "breaks_in": "2027.6"},
+    ]
+    path = Path(coordinator.hass.config.path("custom_components")) / "fixture_tracker"
+    unreadable = path / "unreadable.py"
+    unreadable.write_text("def incomplete(\n", encoding="utf-8")
+
+    async def refresh():
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+
+    async def run():
+        await refresh()
+        report = coordinator.data
+        assert report["upgrade_preview"]["status"] == "action_needed_incomplete"
+        assert [(d["breaks_in"], d["source"]) for d in report["details"]] == [
+            ("2027.4", "index"), ("2027.6", "local"),
+        ]
+
+        unreadable.write_text("VALUE = 1\n", encoding="utf-8")
+        await refresh()
+        report = coordinator.data
+        assert report["upgrade_preview"]["status"] == "no_known_blockers"
+        assert [(d["breaks_in"], d["source"]) for d in report["details"]] == [
+            ("2027.6", "local"),
+        ]
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("index_age_days", [0, 5])
+def test_discovery_disagreement_cannot_clear_a_repair(
+    coordinator, sample_index, monkeypatch, index_age_days,
+):
+    from homeassistant.helpers import issue_registry as ir
+
+    if not hasattr(ir, "created"):
+        pytest.skip("requires the lightweight issue registry")
+    ir.created.clear()
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    components = Path(coordinator.hass.config.path("custom_components"))
+    key = (DOMAIN, ISSUE_ID)
+
+    async def refresh():
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+        async_sync_issue(None, coordinator.data)
+
+    async def run():
+        await refresh()
+        assert key in ir.created
+        sample_index["generated_utc"] = (datetime.now(UTC) - timedelta(days=index_age_days)).isoformat()
+        with monkeypatch.context() as patch:
+            patch.setattr("custom_components.breakage_radar.coordinator.discover_installed", lambda _: {})
+            await refresh()
+        expected_status = "index_stale" if index_age_days else "incomplete"
+        assert coordinator.data["upgrade_preview"]["status"] == expected_status
+        assert "Not yet rechecked" in ir.created[key]["translation_placeholders"]["resolution_summary"]
+        shutil.rmtree(components / "fixture_tracker")
+        await refresh()
+        assert key not in ir.created
+
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize(("running", "issue_id", "note_field"), [
     ("2026.11", ISSUE_ID, "resolution_summary"),
     ("2027.5", "broken_now_fixture_tracker", "where"),
@@ -203,6 +303,63 @@ def test_a_failed_scan_keeps_the_index_results(coordinator, monkeypatch):
     assert coordinator.data["details"] == report["details"]
     assert coordinator.data["upgrade_preview"]["status"] != "scanning"
     assert coordinator.data["upgrade_preview"]["coverage_incomplete"]
+    assert coordinator.data["upgrade_preview"]["last_scan"] is None
+
+
+def test_failed_recheck_keeps_last_checked_and_recovery_advances_it(coordinator, monkeypatch):
+    async def refresh():
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+        return coordinator.data["upgrade_preview"]["last_scan"]
+
+    async def run():
+        checked = await refresh()
+        assert checked is not None
+        with monkeypatch.context() as patch:
+            patch.setattr(coordinator, "_scan_local_cards", lambda *args: None)
+            assert await refresh() == checked
+            assert coordinator.data["upgrade_preview"]["coverage_incomplete"]
+        assert await refresh() > checked
+
+    asyncio.run(run())
+
+
+def test_summary_drops_verified_fix_while_retaining_an_unchecked_warning(
+    coordinator, sample_index,
+):
+    from homeassistant.helpers import issue_registry as ir
+
+    if not hasattr(ir, "created"):
+        pytest.skip("requires the lightweight issue registry")
+    ir.created.clear()
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    sample_index["integrations"] = []
+    path = Path(coordinator.hass.config.path("custom_components"))
+    tracker = path / "fixture_tracker"
+    other = path / "other_tracker"
+    shutil.copytree(tracker, other)
+    (other / "manifest.json").unlink()
+    key = DOMAIN, ISSUE_ID
+
+    async def refresh():
+        await coordinator._async_update_data()
+        await coordinator.hass.background_tasks.pop()
+        async_sync_issue(None, coordinator.data)
+        return ir.created.get(key)
+
+    async def run():
+        assert (await refresh())["translation_placeholders"]["count"] == "2"
+        (tracker / "device_tracker.py").write_text("VALUE = 1\n", encoding="utf-8")
+        (other / "device_tracker.py").write_text("def incomplete(\n", encoding="utf-8")
+        issue = await refresh()
+        assert issue["translation_key"] == "integrations_affected_incomplete"
+        assert issue["data"] == {"integrations:other_tracker": 1}
+        assert issue["translation_placeholders"]["count"] == "1"
+        assert "fixture_tracker" not in issue["translation_placeholders"]["resolution_summary"]
+        (other / "device_tracker.py").write_text("VALUE = 1\n", encoding="utf-8")
+        assert await refresh() is None
+
+    asyncio.run(run())
 
 
 def test_scan_before_any_index_is_a_no_op(coordinator):
