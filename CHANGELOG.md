@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.24.4 - 2026-12-03
+
+- Show immediate in-page feedback when a scan starts: add a diagnostic `Scan in progress` binary sensor, disable `Scan now` while a scan is running, and switch `Upgrade preview`, `Next step`, `Target blockers`, and `Scan comparison` to their checking states right away. (#97)
+
 ## 1.24.3 - 2026-12-03
 
 - Recognise annotated and aliased `UnitOfDensity`/`UnitOfRatio` concentration fallbacks, `Undefined` -> `UNDEFINED` `ImportError` fallbacks, and component-local Home Assistant version constants (such as `HA_VERSION = (MAJOR_VERSION, MINOR_VERSION)`) in older-version guards. (#91, #96)

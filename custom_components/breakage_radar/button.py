@@ -28,8 +28,8 @@ class ScanNowButton(RadarEntity, ButtonEntity):
 
     @property
     def available(self) -> bool:
-        """Allow recovering an unavailable index without waiting for the timer."""
-        return True
+        """Allow recovering an unavailable index, while preventing overlapping scans."""
+        return not getattr(self.coordinator, "is_scanning", False)
 
     async def async_press(self) -> None:
         await self.coordinator.async_request_scan()

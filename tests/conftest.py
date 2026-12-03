@@ -149,6 +149,7 @@ def _install_homeassistant_stubs() -> None:
 
     class Platform:  # noqa: D101
         SENSOR = "sensor"
+        BINARY_SENSOR = "binary_sensor"
         BUTTON = "button"
 
     const.Platform = Platform
@@ -175,6 +176,10 @@ def _install_homeassistant_stubs() -> None:
 
     button_mod = module("homeassistant.components.button")
     button_mod.ButtonEntity = type("ButtonEntity", (), {})
+
+    binary_sensor_mod = module("homeassistant.components.binary_sensor")
+    binary_sensor_mod.BinarySensorEntity = type("BinarySensorEntity", (), {})
+    binary_sensor_mod.BinarySensorDeviceClass = types.SimpleNamespace(RUNNING="running")
 
     device_tracker_mod = module("homeassistant.components.device_tracker")
 
@@ -235,6 +240,12 @@ def _install_homeassistant_stubs() -> None:
         def async_set_updated_data(self, data):
             self.data = data
             self.last_update_success = True
+
+        def async_update_listeners(self):
+            pass
+
+        async def async_request_refresh(self):
+            pass
 
     class CoordinatorEntity:  # noqa: D101
         def __class_getitem__(cls, item):

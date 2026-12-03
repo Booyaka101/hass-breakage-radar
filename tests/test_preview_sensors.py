@@ -150,5 +150,70 @@ def test_last_complete_check_explains_why_it_has_not_updated(preview, index_avai
 def test_last_complete_check_reason_is_translated(repo_root):
     component = repo_root / "custom_components/breakage_radar"
     for name in ("strings.json", "translations/en.json"):
-        sensors = json.loads((component / name).read_text(encoding="utf-8"))["entity"]["sensor"]
-        assert sensors["last_complete_check"]["state_attributes"]["reason"]["name"]
+        entity = json.loads((component / name).read_text(encoding="utf-8"))["entity"]
+        assert entity["sensor"]["last_complete_check"]["state_attributes"]["reason"]["name"]
+        assert entity["binary_sensor"]["scan_in_progress"]["name"]
+
+
+def test_scan_in_progress_feedback_across_entities():
+    import asyncio
+
+    from homeassistant.const import Platform
+
+    from custom_components.breakage_radar import PLATFORMS
+    from custom_components.breakage_radar.binary_sensor import (
+        ScanInProgressBinarySensor, async_setup_entry as setup_binary_sensor,
+    )
+    from custom_components.breakage_radar.button import ScanNowButton
+    from custom_components.breakage_radar.const import DOMAIN
+
+    assert Platform.BINARY_SENSOR in PLATFORMS
+    entry = SimpleNamespace(entry_id="test")
+    coordinator = SimpleNamespace(
+        last_update_success=True,
+        is_scanning=True,
+        data={
+            "upgrade_preview": {
+                "target_release": "2027.5",
+                "status": "no_known_blockers",
+                "next_step": "recheck_after_updates",
+                "coverage_state": "complete",
+                "full_local_scan": True,
+                "blocker_count": 0,
+            },
+        },
+    )
+    added = []
+    hass = SimpleNamespace(data={DOMAIN: {"test": coordinator}})
+    asyncio.run(setup_binary_sensor(hass, entry, added.extend))
+    assert len(added) == 1 and isinstance(added[0], ScanInProgressBinarySensor)
+    binary = added[0]
+    button = ScanNowButton(coordinator, entry, "scan_now")
+    preview = UpgradePreviewSensor(coordinator, entry, "upgrade_preview")
+    detail = PreviewDetailSensor(coordinator, entry, "what_needs_attention")
+    step = PreviewNextStepSensor(coordinator, entry, "next_step")
+    complete = LastCheckedSensor(coordinator, entry, "last_complete_check")
+
+    assert binary.available is True
+    assert binary.is_on is True
+    assert button.available is False
+    assert preview.native_value == "scanning"
+    assert preview.extra_state_attributes == {"target_release": "2027.5", "coverage_state": "checking"}
+    assert detail.native_value is None
+    assert step.native_value == "wait_for_scan"
+    assert "still running" in complete.extra_state_attributes["reason"]
+
+    coordinator.is_scanning = False
+    assert binary.is_on is False
+    assert button.available is True
+    assert preview.native_value == "no_known_blockers"
+    assert detail.native_value == "0"
+    assert step.native_value == "recheck_after_updates"
+    assert complete.extra_state_attributes == {}
+
+    coordinator.last_update_success = False
+    assert binary.available is True
+    assert button.available is True
+    assert preview.native_value == "index_unavailable"
+    assert detail.native_value is None
+    assert step.native_value == "retry_download"

@@ -712,3 +712,55 @@ def test_old_scan_cannot_publish_during_recovery_inventory(coordinator, monkeypa
         assert coordinator.last_update_success
 
     asyncio.run(run())
+
+
+def test_request_scan_exposes_scanning_state_until_local_scan_finishes(coordinator, monkeypatch):
+    states: list[bool] = []
+    monkeypatch.setattr(
+        coordinator, "async_update_listeners", lambda: states.append(coordinator.is_scanning)
+    )
+    orig_set = coordinator.async_set_updated_data
+
+    def record_set(data):
+        states.append(coordinator.is_scanning)
+        orig_set(data)
+
+    monkeypatch.setattr(coordinator, "async_set_updated_data", record_set)
+
+    async def fake_refresh():
+        assert coordinator.is_scanning is True
+        coordinator.data = await coordinator._async_update_data()
+
+    monkeypatch.setattr(coordinator, "async_request_refresh", fake_refresh)
+
+    async def run():
+        assert coordinator.is_scanning is False
+        await coordinator.async_request_scan()
+        assert states == [True]
+        assert coordinator.is_scanning is True
+        await coordinator.hass.background_tasks.pop()
+        assert coordinator.is_scanning is False
+        assert states == [True, False]
+
+    asyncio.run(run())
+
+
+def test_failed_request_scan_clears_scanning_state(coordinator, monkeypatch):
+    states: list[bool] = []
+    monkeypatch.setattr(
+        coordinator, "async_update_listeners", lambda: states.append(coordinator.is_scanning)
+    )
+
+    async def failing_refresh():
+        assert coordinator.is_scanning is True
+        coordinator.last_error = "network error"
+        coordinator.last_update_success = False
+
+    monkeypatch.setattr(coordinator, "async_request_refresh", failing_refresh)
+
+    async def run():
+        await coordinator.async_request_scan()
+        assert coordinator.is_scanning is False
+        assert states == [True, False]
+
+    asyncio.run(run())
