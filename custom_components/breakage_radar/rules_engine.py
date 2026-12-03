@@ -59,9 +59,10 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
-from typing import Any, Callable, Collection, Iterable, Iterator
+from typing import Any
 
 MATCHER_TYPES = frozenset(
     {
@@ -85,7 +86,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 19
+ENGINE_VERSION = 20
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -141,7 +142,7 @@ class Rule:
         return payload
 
     @classmethod
-    def from_dict(cls, payload: dict[str, Any]) -> "Rule":
+    def from_dict(cls, payload: dict[str, Any]) -> Rule:
         return cls(
             id=payload["id"],
             kind=payload.get("kind", "call"),
@@ -767,7 +768,7 @@ class _EntityMemberScan:
                     kw.arg in {"metaclass", None} for kw in node.keywords
                 )
 
-                def resolve_class_import(expr: ast.expr) -> str | None:
+                def resolve_class_import(expr: ast.expr, class_imports=class_imports) -> str | None:
                     return resolve_imported_name(expr, class_imports)
 
                 for stmt in _runtime_statements(node.body, resolve_class_import):
@@ -2187,10 +2188,10 @@ def _source_context(
     for node in nodes:
         if (name := _binding_name(node)) is not None:
             bindings.setdefault(name, []).append(node)
-        for field, value in ast.iter_fields(node):
+        for field_name, value in ast.iter_fields(node):
             for child in value if isinstance(value, list) else [value]:
                 if isinstance(child, ast.AST):
-                    parents[child] = (node, field)
+                    parents[child] = (node, field_name)
     return bindings, parents
 
 
@@ -2234,6 +2235,7 @@ class _MatchEvidence:
             for name in node.names
         }
         self.types: dict[ast.AST, tuple[set[str], set[str]]] | None = None
+        self.type_imports: dict[str, str] = {}
         self.astral_flags: dict[str, tuple[str, str]] | None = None
 
     def _stable_import(self, node: ast.expr) -> str | None:
@@ -2382,21 +2384,31 @@ class _MatchEvidence:
         return False
 
     def _receiver(self, node: ast.AST, receiver: ast.expr, kind: str) -> bool:
+        # Type inference is flow-insensitive. A reassignment can turn a real
+        # registry into an unrelated object by the time this line runs.
+        if isinstance(receiver, ast.Name) and not self._unrebound_name(node, receiver.id):
+            return False
         if self.types is None:
+            if "*" not in self.bindings:
+                self.type_imports = {
+                    key: value for key, value in self.imports.items()
+                    if (bindings := self.bindings.get(key.split(".")[0]))
+                    and len(bindings) == 1 and isinstance(bindings[0], ast.alias)
+                }
             self.types = {
                 n: (registry, entry) for n, registry, entry in
-                _walk_typed_scopes(_REGISTRY_TYPES, self.tree, self.imports)
+                _walk_typed_scopes(_REGISTRY_TYPES, self.tree, self.type_imports)
             }
         registry, entries = self.types.get(node, (set(), set()))
         if kind == "registry":
             return _dotted(receiver) in registry or (
                 isinstance(receiver, ast.Call) and _is_factory_call(
-                    _REGISTRY_TYPES, receiver, self.imports
+                    _REGISTRY_TYPES, receiver, self.type_imports
                 )
             )
         return (
             isinstance(receiver, ast.Name) and receiver.id in entries
-            or _yields_entry(_REGISTRY_TYPES, receiver, self.imports, registry)
+            or _yields_entry(_REGISTRY_TYPES, receiver, self.type_imports, registry)
         )
 
     def _previous_binding(self, test: ast.AST, expr: ast.expr) -> ast.expr:
@@ -2582,7 +2594,7 @@ class _MatchEvidence:
             ):
                 return "Imported Home Assistant callable may be shadowed"
             if matcher.get("allow_unresolved_attribute") and resolved is None:
-                if not self._receiver(node, node.func.value, "registry"):
+                if not isinstance(node.func, ast.Attribute) or not self._receiver(node, node.func.value, "registry"):
                     return "Home Assistant device registry receiver not established"
             if name == "DeviceInfo" and rule.id.startswith("device-info-"):
                 if resolved not in {
@@ -2596,7 +2608,9 @@ class _MatchEvidence:
                 "homeassistant.helpers.trigger.async_initialize_triggers"
             ):
                 return "Home Assistant trigger helper not established"
-        if matcher["type"] == "attr_access" and rule.id == "device-entry-primary-config-entry":
+        if matcher["type"] == "attr_access_typed" or (
+            matcher["type"] == "attr_access" and rule.id == "device-entry-primary-config-entry"
+        ):
             if not self._receiver(node, node.value, "entry"):
                 return "Home Assistant DeviceEntry receiver not established"
         if matcher["type"] == "attr" and rule.id.startswith("device-tracker-"):
@@ -2619,7 +2633,7 @@ class _MatchEvidence:
                     break
         if matcher["type"] == "classbase" and rule.origin in {"core-ast", "manual"}:
             if not any(
-                (resolved := resolve_imported_name(base, self.imports))
+                (resolved := self._stable_import(base))
                 and resolved.startswith("homeassistant.") and resolved.endswith(f".{symbol}")
                 for base in node.bases
             ):

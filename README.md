@@ -987,8 +987,10 @@ source. Matches from the public index alone, or matches whose receiver or
 operation could not be verified, are listed for review instead. Radar skips
 recognised older-version fallbacks, but a scan is not a runtime test. These
 rules for Home Assistant notifications do not change the CLI's exit-code policy.
-An out-of-date or failed scan cannot open a new Repair. A previously confirmed
-Repair can stay visible with a note until a fresh scan can recheck it.
+An out-of-date or failed scan cannot open a new Repair or mark an installed
+component clean. A previously confirmed Repair can stay visible with a note
+until a fresh scan can recheck it, but is not carried over to a known new
+integration version.
 
 If a local scan still finds a problem in an installed integration, Repairs can
 point to a newer HACS catalog tag whose source Radar scanned without detecting

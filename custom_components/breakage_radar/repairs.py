@@ -204,6 +204,12 @@ def _unverified(report: dict, kind: str, name: str) -> bool:
     return name in part.get("unchecked", ()) or part.get("discovery_incomplete", False)
 
 
+def _same_installation(report: dict, kind: str, name: str, verified_version: str) -> bool:
+    """Do not carry a warning about a known older version over to its replacement."""
+    installed = (report.get("installed_versions") or {}).get(name)
+    return kind != "integrations" or not (verified_version and installed) or installed == verified_version
+
+
 def _with_scan_note(previous: str) -> str:
     note = (
         "\n\n**Not yet rechecked:** The latest scan could not verify this warning. "
@@ -269,7 +275,8 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
                 is_fixable=False,
                 is_persistent=False,
                 severity=ir.IssueSeverity.ERROR,
-                data={"local_evidence": True},
+                data={"local_evidence": True, "verified_version": (installed.get(name) or "")
+                      if kind == "integrations" else ""},
                 translation_key=key,
                 translation_placeholders={
                     "domain": name,
@@ -299,7 +306,8 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
                 is_fixable=False,
                 is_persistent=False,
                 severity=ir.IssueSeverity.WARNING,
-                data={"local_evidence": True},
+                data={"local_evidence": True, "verified_version": (installed.get(name) or "")
+                      if kind == "integrations" else ""},
                 translation_key=key,
                 translation_placeholders={
                     "domain": name,
@@ -323,18 +331,24 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
     for issue_domain, issue_id in list(getattr(registry, "issues", {})):
         if issue_domain != DOMAIN:
             continue
-        for prefix, kind, current, promoted in (
-            (BROKEN_CARD_PREFIX, "cards", broken_cards, ()),
-            (IMMINENT_CARD_PREFIX, "cards", imminent_cards, broken_cards),
-            (BROKEN_ISSUE_PREFIX, "integrations", broken, ()),
-            (IMMINENT_ISSUE_PREFIX, "integrations", imminent, broken),
+        for prefix, kind, current, other_alerts, summarised in (
+            (BROKEN_CARD_PREFIX, "cards", broken_cards, imminent_cards, "summarised_cards"),
+            (IMMINENT_CARD_PREFIX, "cards", imminent_cards, broken_cards, "summarised_cards"),
+            (BROKEN_ISSUE_PREFIX, "integrations", broken, imminent, "summarised_domains"),
+            (IMMINENT_ISSUE_PREFIX, "integrations", imminent, broken, "summarised_domains"),
         ):
             if issue_id.startswith(prefix):
                 name = issue_id[len(prefix):]
                 if name not in current:
-                    if name not in promoted and _unverified(report, kind, name):
+                    if (
+                        name not in other_alerts and name not in (report.get(summarised) or ())
+                        and _unverified(report, kind, name)
+                    ):
                         issue = registry.async_get_issue(DOMAIN, issue_id)
-                        if issue and (issue.data or {}).get("local_evidence"):
+                        evidence = (issue.data or {}) if issue else {}
+                        if evidence.get("local_evidence") and _same_installation(
+                            report, kind, name, evidence.get("verified_version", ""),
+                        ):
                             _retain_issue(hass, issue_id, issue)
                         elif issue and issue.severity is not None:
                             ir.async_delete_issue(hass, DOMAIN, issue_id)
@@ -353,11 +367,10 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
     summarised = report.get("summarised_domains") or []
     summarised_cards = report.get("summarised_cards") or []
     everything = set(summarised) | set(summarised_cards)
-    members = {
-        f"{kind}:{name}": 2
-        for kind, names in (("integrations", summarised), ("cards", summarised_cards))
-        for name in names
-    }
+    installed = report.get("installed_versions") or {}
+    # A string records the exact integration version; 2 means version not known.
+    members = {f"integrations:{name}": installed.get(name) or 2 for name in summarised}
+    members.update((f"cards:{name}", 2) for name in summarised_cards)
     retained = []
     if report.get("repair_verification") and (registry := ir.async_get(hass)):
         previous = registry.async_get_issue(DOMAIN, ISSUE_ID)
@@ -368,11 +381,15 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
                     "broken_now_cards", "imminent_cards"
                 )
                 # v1.24 and earlier used 1 even for public-index-only warnings.
-                if previous.data[member] == 2 and _unverified(report, kind, name) and not any(
-                    name in report.get(bucket, {}) for bucket in own_alerts
+                evidence = previous.data[member]
+                version = evidence if isinstance(evidence, str) else ""
+                if (
+                    (evidence == 2 or version) and _unverified(report, kind, name)
+                    and _same_installation(report, kind, name, version)
+                    and not any(name in report.get(bucket, {}) for bucket in own_alerts)
                 ):
                     retained.append((kind, name))
-                    members[member] = 2
+                    members[member] = evidence
     if not members:
         ir.async_delete_issue(hass, DOMAIN, ISSUE_ID)
         return

@@ -125,6 +125,30 @@ def test_modern_registry_walrus_requires_the_same_registry(shipped_matchable_rul
     assert [(f.rule_id, f.uncertainty) for f in hits] == [(_REGISTRY, "")]
 
 
+@pytest.mark.parametrize(("annotation", "access", "rule_id"), [
+    ("DeviceRegistry", "receiver.async_get_device(identifiers=ids)", _REGISTRY),
+    ("DeviceEntry", "receiver.config_entries", "device-entry-config-entries"),
+])
+def test_rebound_receivers_stay_review_only(annotation, access, rule_id, shipped_matchable_rules):
+    path = "custom_components/example/setup.py"
+
+    def scan(rebind="", shadow=""):
+        source = (
+            f"from homeassistant.helpers.device_registry import {annotation}\n"
+            f"{shadow}"
+            f"def lookup(receiver: {annotation}, other, ids):\n"
+            f"{rebind}    return {access}\n"
+        )
+        return [hit for hit in match_source(path, source, shipped_matchable_rules) if hit.rule_id == rule_id]
+
+    [confirmed] = scan()
+    [uncertain] = scan("    receiver = other\n")
+    [shadowed] = scan(shadow=f"{annotation} = LocalClass\n")
+    assert not confirmed.uncertainty
+    assert uncertain.uncertainty
+    assert shadowed.uncertainty
+
+
 @pytest.mark.parametrize(("source", "uncertain"), [
     ('return connection.sendMessagePromise({ type: "config/device_registry/remove_config_entry" })', False),
     ('const msg = "config/device_registry/remove_config_entry"; other.callWS({type: "ping"});', True),
@@ -214,3 +238,64 @@ def test_old_local_hits_are_not_new_repairs_and_do_not_mask_the_index(sample_ind
         assert coverage["status"] == "unknown"
         assert {item["source"] for item in report["details"]} == {"index", "local"}
         assert {item["when"] for item in report["details"]} == {"unconfirmed"}
+
+
+@pytest.mark.parametrize("now", ["2026.12", "2027.5"])
+def test_incomplete_scan_does_not_carry_a_repair_to_a_new_version(sample_index, now):
+    from homeassistant.helpers import issue_registry as ir
+
+    from custom_components.breakage_radar.const import DOMAIN, ISSUE_ID
+    from custom_components.breakage_radar.repairs import async_sync_issue
+
+    if not hasattr(ir, "created"):
+        pytest.skip("requires the lightweight issue registry")
+    ir.created.clear()
+    entry = sample_index["integrations"][0]
+    domain = entry["domain"]
+    key = DOMAIN, ISSUE_ID if now == "2026.12" else f"broken_now_{domain}"
+    local = {"domains": {domain: {"status": "affected", "findings": entry["findings"]}}}
+    kwargs = {"current_version": now, "today": date(2026, 12, 1)}
+    fresh = build_report(sample_index, {domain: "1.0"}, local, **kwargs)
+    async_sync_issue(None, fresh)
+    assert key in ir.created
+
+    def incomplete(version):
+        report = build_report(
+            sample_index, {domain: version}, local, unavailable_scans={"integrations"}, **kwargs,
+        )
+        report["repair_verification"] = {"integrations": {"unchecked": [domain]}}
+        async_sync_issue(None, report)
+
+    incomplete("1.0")
+    assert key in ir.created
+    incomplete("2.0")
+    assert key not in ir.created
+
+
+def test_a_broken_component_does_not_get_a_second_imminent_alert(sample_index):
+    entry = sample_index["integrations"][0]
+    domain = entry["domain"]
+    [old] = entry["findings"]
+    future_rule = {**sample_index["rules"][0], "id": "future-rule", "breaks_in": "2027.6"}
+    future = {**old, "rule_id": "future-rule", "breaks_in": "2027.6"}
+    sample_index["rules"].append(future_rule)
+    local = {"domains": {domain: {"status": "affected", "findings": [old, future]}}}
+    report = build_report(
+        sample_index, {domain: "1.0"}, local, current_version="2027.5", today=date(2027, 5, 31),
+    )
+    assert report["broken_now"] == {domain: "2027.5"}
+    assert report["imminent"] == {}
+    assert {item["rule_id"] for item in report["details"]} == {old["rule_id"], "future-rule"}
+
+
+def test_only_a_current_local_scan_can_mark_a_card_clean(sample_index):
+    sample_index["clean_cards"] = ["example"]
+    now = datetime.fromisoformat("2026-12-03T12:00:00+00:00")
+    local = {"cards": {"example": {"status": "clean"}}, "rules_matchable": 1}
+    for completed in (None, now - timedelta(days=2), now):
+        report = build_report(
+            sample_index, {}, cards=["example"], now=now,
+            local_card_scan=None if completed is None else {**local, "completed_utc": completed.isoformat()},
+        )
+        assert report["clean_cards"] == (["example"] if completed == now else [])
+        assert report["cards_not_analysed"] == ([] if completed == now else ["example"])

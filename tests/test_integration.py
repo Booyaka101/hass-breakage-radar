@@ -211,7 +211,7 @@ def test_worked_example_report(sample_index):
     assert report["index_generated_utc"] == "2026-08-08T09:00:00Z"
 
 
-def test_clean_and_unknown_domains_are_separated(sample_index):
+def test_index_clean_is_not_installed_clean(sample_index):
     report = build_report(
         sample_index,
         {
@@ -222,10 +222,11 @@ def test_clean_and_unknown_domains_are_separated(sample_index):
         },
     )
     assert report["affected_count"] == 1
-    assert report["clean_domains"] == ["lookalike_tracker"]
+    assert report["clean_domains"] == []
+    assert "installed source was not verified" in report["not_in_index_reasons"]["lookalike_tracker"]
     # Breakage Radar holds itself to the same standard as everything else, so
     # it is counted and reported on like any other installed integration.
-    assert report["not_in_index"] == ["breakage_radar", "something_local"]
+    assert report["not_in_index"] == ["breakage_radar", "lookalike_tracker", "something_local"]
     assert report["installed_count"] == 4
 
 

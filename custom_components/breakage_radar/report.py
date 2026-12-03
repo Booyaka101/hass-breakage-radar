@@ -512,12 +512,13 @@ def build_report(
                 clean.append(domain)
         elif index_findings:
             _add_details(domain, index_findings, "index", entry)
-        elif entry is not None or domain in clean_domains:
-            clean.append(domain)
         else:
             unknown.append(domain)
-            if local and local.get("reason"):
-                unknown_reasons[domain] = local["reason"]
+            reason = outdated_reason or (local or {}).get("reason")
+            if not reason and (entry is not None or domain in clean_domains):
+                reason = "The public index has no findings; installed source was not verified"
+            if reason:
+                unknown_reasons[domain] = reason
 
     for card in installed_cards:
         entry = affected_by_card.get(card.lower())
@@ -543,17 +544,24 @@ def build_report(
                 clean_cards.append(card)
         elif index_findings:
             _add_details(card, index_findings, "index", entry, kind="card")
-        elif entry is not None or card.lower() in index_clean_cards:
-            clean_cards.append(card)
         else:
             unknown_cards.append(card)
-            if local and local.get("reason"):
-                card_reasons[card] = local["reason"]
+            reason = card_scan_reason or (local or {}).get("reason")
+            if not reason and (entry is not None or card.lower() in index_clean_cards):
+                reason = "The public index has no findings; installed source was not verified"
+            if reason:
+                card_reasons[card] = reason
 
     details.sort(
         key=lambda d: (bool(d.get("uncertainty")), parse_version(d["breaks_in"]), d["domain"], d["file"], d["line"])
     )
     truncated = len(details) > MAX_DETAILS
+
+    # A component already broken gets one alert, even if another rule is imminent.
+    for name in broken_now:
+        imminent.pop(name, None)
+    for name in broken_now_cards:
+        imminent_cards.pop(name, None)
 
     # A wide window on a system with many affected integrations would other-
     # wise raise a notification for each one. Keep the nearest few; the rest
