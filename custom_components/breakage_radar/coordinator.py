@@ -88,6 +88,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._incomplete_discovery: set[str] = set()
         self._discovery_disagreements: dict[str, set[str]] = {}
         self._baseline_store: Store | None = None
+        self._baseline_storage_error = False
         self._baseline: dict[str, Any] | None = None
         self._comparison_snapshot: dict[str, Any] | None = None
         self._comparison_used_cache = False
@@ -100,7 +101,9 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except (HomeAssistantError, OSError, KeyError, TypeError, NotImplementedError):
             # Baseline storage must not prevent Preview and Repairs from loading.
             _LOGGER.warning("Could not load the saved scan baseline", exc_info=True)
+            self._baseline_storage_error = True
             return
+        self._baseline_storage_error = False
         self._baseline_store = store
         self._baseline = value if valid_baseline(value) else None
 
@@ -133,6 +136,11 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def scan_comparison(self) -> dict[str, Any]:
+        if self._baseline_storage_error:
+            return {
+                "status": "storage_unavailable",
+                "reason": "Radar could not read the saved baseline. Check Home Assistant logs.",
+            }
         preview = (self.data or {}).get("upgrade_preview", {})
         coverage = preview.get("coverage_state")
         if not self.last_update_success:

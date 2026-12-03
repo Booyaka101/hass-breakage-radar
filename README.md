@@ -284,8 +284,8 @@ warnings it could not verify and clears independently verified fixes.
 This feature is experimental and off by default. To try it, open Breakage
 Radar's integration options and turn on **Enable experimental scan comparison**.
 Turning it off removes the comparison controls and restores the usual scan
-behavior. Your last saved baseline stays on this Home Assistant instance if
-you want to resume later.
+behavior. Your custom entity names and IDs are kept, and your last saved
+baseline stays on this Home Assistant instance if you want to resume later.
 
 On the Breakage Radar service page, run **Scan now** and wait for it to finish.
 Press **Save scan baseline** before changing integrations or cards. After

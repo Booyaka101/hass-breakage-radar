@@ -9,6 +9,7 @@ from .preview import deadline_in_scope, index_is_current, valid_target
 
 COMPARISON_STATES = (
     "no_baseline", "scan_again", "rechecking", "compared", "comparison_limited", "recheck_unavailable",
+    "storage_unavailable",
 )
 _KINDS = {"integration": "integrations", "card": "cards"}
 
@@ -102,7 +103,7 @@ def compare(
 ) -> dict[str, Any]:
     """Missing findings need local evidence on both sides of the comparison."""
     if baseline is None:
-        return {"status": "no_baseline"}
+        return {"status": "no_baseline", **({"reason": unavailable_reason} if unavailable_reason and not pending else {})}
     result = {
         "baseline_scan": baseline["scan"],
         "target": baseline["target"],

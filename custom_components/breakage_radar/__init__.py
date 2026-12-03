@@ -11,6 +11,7 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
@@ -45,12 +46,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if coordinator.comparison_enabled:
         await coordinator.async_load_baseline(entry.entry_id)
     else:
-        # Unloading alone leaves registered entities visible as unavailable.
-        registry = er.async_get(hass)
-        for platform, key in ((Platform.SENSOR, "scan_comparison"), (Platform.BUTTON, "save_scan_baseline")):
-            if entity_id := registry.async_get_entity_id(platform, DOMAIN, radar_unique_id(entry, key)):
-                registry.async_remove(entity_id)
+        _sync_comparison_entities(hass, entry, enabled=False)
     await coordinator.async_config_entry_first_refresh()
+    if coordinator.comparison_enabled:
+        _sync_comparison_entities(hass, entry, enabled=True)
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
 
@@ -67,6 +66,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+@callback
+def _sync_comparison_entities(hass: HomeAssistant, entry: ConfigEntry, enabled: bool) -> None:
+    """Hide existing controls without throwing away their registry settings."""
+    registry = er.async_get(hass)
+    disabler = er.RegistryEntryDisabler
+    for platform, key in ((Platform.SENSOR, "scan_comparison"), (Platform.BUTTON, "save_scan_baseline")):
+        entity_id = registry.async_get_entity_id(platform, DOMAIN, radar_unique_id(entry, key))
+        if entity_id is None or (entity := registry.async_get(entity_id)) is None:
+            continue
+        if not enabled and entity.disabled_by is None:
+            registry.async_update_entity(entity_id, disabled_by=disabler.INTEGRATION)
+        elif enabled and entity.disabled_by == disabler.INTEGRATION:
+            device = dr.async_get(hass).async_get(entity.device_id) if entity.device_id else None
+            registry.async_update_entity(entity_id, disabled_by=disabler.DEVICE if device and device.disabled else None)
 
 
 async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

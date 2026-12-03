@@ -8,12 +8,15 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
-from custom_components.breakage_radar import button, sensor
+from custom_components.breakage_radar import _sync_comparison_entities, button, sensor
 from custom_components.breakage_radar.comparison import compare, snapshot, valid_baseline
 from custom_components.breakage_radar.const import DOMAIN
 from custom_components.breakage_radar.coordinator import BreakageRadarCoordinator
 from custom_components.breakage_radar.diagnostics import async_get_config_entry_diagnostics
+from custom_components.breakage_radar.entity import radar_unique_id
 from custom_components.breakage_radar.sensor import ScanComparisonSensor
 
 NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
@@ -40,6 +43,41 @@ def test_comparison_controls_and_diagnostics_follow_opt_in(enabled):
         assert ("scan_comparison" in export) is enabled
 
     asyncio.run(run())
+
+
+def test_opt_out_keeps_registry_settings_and_respects_manual_disable(monkeypatch):
+    disabler = er.RegistryEntryDisabler
+    entry = SimpleNamespace(entry_id="test")
+    sensor_id = "sensor.my_renamed_comparison"
+    button_id = "button.my_renamed_baseline"
+    records = {
+        sensor_id: SimpleNamespace(disabled_by=None, device_id="device", name="Before and after"),
+        button_id: SimpleNamespace(disabled_by=disabler.USER, device_id=None),
+    }
+    device = SimpleNamespace(disabled=False)
+    registry = Mock()
+    ids = {
+        ("sensor", DOMAIN, radar_unique_id(entry, "scan_comparison")): sensor_id,
+        ("button", DOMAIN, radar_unique_id(entry, "save_scan_baseline")): button_id,
+    }
+    registry.async_get_entity_id.side_effect = lambda platform, domain, key: ids.get((platform, domain, key))
+    registry.async_get.side_effect = records.get
+    registry.async_update_entity.side_effect = lambda entity_id, **changes: vars(records[entity_id]).update(changes)
+    monkeypatch.setattr(er, "async_get", lambda hass: registry)
+    monkeypatch.setattr(dr, "async_get", lambda hass: SimpleNamespace(async_get=lambda _: device))
+
+    _sync_comparison_entities(None, entry, enabled=False)
+    assert records[sensor_id].disabled_by == disabler.INTEGRATION
+    _sync_comparison_entities(None, entry, enabled=True)
+    assert records[sensor_id].disabled_by is None
+    assert records[sensor_id].name == "Before and after"
+    assert records[button_id].disabled_by == disabler.USER
+    registry.async_remove.assert_not_called()
+
+    _sync_comparison_entities(None, entry, enabled=False)
+    device.disabled = True
+    _sync_comparison_entities(None, entry, enabled=True)
+    assert records[sensor_id].disabled_by == disabler.DEVICE
 
 
 def report(findings=(), *, before=False, unchecked=()):
@@ -219,6 +257,8 @@ def test_unreadable_store_does_not_enable_overwriting_it(monkeypatch):
         coordinator = BreakageRadarCoordinator(None)
         await coordinator.async_load_baseline("fixture")
         assert not coordinator.can_save_baseline
-        assert coordinator.scan_comparison["status"] == "no_baseline"
+        result = coordinator.scan_comparison
+        assert result["status"] == "storage_unavailable"
+        assert "could not read the saved baseline" in result["reason"]
 
     asyncio.run(run())
