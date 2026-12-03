@@ -46,6 +46,8 @@ def _install_homeassistant_stubs() -> None:
     core.HomeAssistant = HomeAssistant
     core.callback = callback
 
+    module("homeassistant.exceptions").HomeAssistantError = type("HomeAssistantError", (Exception,), {})
+
     config_entries = module("homeassistant.config_entries")
 
     class ConfigEntry:  # noqa: D101
@@ -191,6 +193,7 @@ def _install_homeassistant_stubs() -> None:
 
     helpers = module("homeassistant.helpers")
     helpers.__path__ = []
+    module("homeassistant.helpers.storage").Store = object
 
     entity = module("homeassistant.helpers.entity")
     entity.EntityCategory = types.SimpleNamespace(DIAGNOSTIC="diagnostic")

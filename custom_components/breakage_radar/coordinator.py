@@ -12,9 +12,12 @@ from typing import Any
 import aiohttp
 from homeassistant import const as ha_const
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+from .comparison import compare, fresh_scan, snapshot, valid_baseline
 from .const import (
     ALERT_WINDOW_DAYS,
     DOMAIN,
@@ -25,9 +28,13 @@ from .const import (
 from .discovery import discover_cards, discover_installed
 from .preview import build_preview, next_stable, unchecked_components
 from .report import build_report, validate_index
-from .scanner import scan_cards, scan_installed
+from .scanner import rules_fingerprint, scan_cards, scan_installed
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def baseline_store(hass: HomeAssistant, entry_id: str) -> Store:
+    return Store(hass, 1, f"{DOMAIN}.{entry_id}.scan_baseline", private=True, atomic_writes=True)
 
 
 class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -76,6 +83,59 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._scan_failed = False
         self._incomplete_discovery: set[str] = set()
         self._discovery_disagreements: dict[str, set[str]] = {}
+        self._baseline_store: Store | None = None
+        self._baseline: dict[str, Any] | None = None
+        self._comparison_snapshot: dict[str, Any] | None = None
+        self._baseline_lock = asyncio.Lock()
+
+    async def async_load_baseline(self, entry_id: str) -> None:
+        store = baseline_store(self.hass, entry_id)
+        try:
+            value = await store.async_load()
+        except (HomeAssistantError, OSError, KeyError, TypeError, NotImplementedError):
+            # Baseline storage must not prevent Preview and Repairs from loading.
+            _LOGGER.warning("Could not load the saved scan baseline", exc_info=True)
+            return
+        self._baseline_store = store
+        self._baseline = value if valid_baseline(value) else None
+
+    @property
+    def _current_snapshot(self) -> dict[str, Any] | None:
+        return self._comparison_snapshot if self.last_update_success else None
+
+    @property
+    def can_save_baseline(self) -> bool:
+        return self._baseline_store is not None and fresh_scan(
+            self._current_snapshot, datetime.now(UTC),
+        )
+
+    async def async_save_baseline(self) -> None:
+        async with self._baseline_lock:
+            store, candidate = self._baseline_store, self._current_snapshot
+            if store is None or candidate is None or not fresh_scan(candidate, datetime.now(UTC)):
+                raise HomeAssistantError("Run Scan now and wait for a current scan before saving a baseline.")
+            await store.async_save(candidate)
+            self._baseline = candidate
+            self.async_update_listeners()
+
+    @property
+    def scan_comparison(self) -> dict[str, Any]:
+        preview = (self.data or {}).get("upgrade_preview", {})
+        coverage = preview.get("coverage_state")
+        if not self.last_update_success:
+            reason = "The index download failed."
+        elif preview.get("index_stale"):
+            reason = "The public index is out of date."
+        elif coverage == "failed":
+            reason = "The local check failed. Check Home Assistant logs."
+        elif preview.get("next_step") == "inventory_changed":
+            reason = "The local check could not confirm the installed inventory."
+        else:
+            reason = ""
+        return compare(
+            self._baseline, self._current_snapshot, datetime.now(UTC),
+            pending=self.last_update_success and coverage == "checking", unavailable_reason=reason,
+        )
 
     async def _fetch_index(self) -> dict[str, Any]:
         session = async_get_clientsession(self.hass)
@@ -200,6 +260,9 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for kind, part in report["scan_coverage"].items()
         }
         report["repair_ignored_domains"] = self.ignored_domains
+        self._comparison_snapshot = snapshot(
+            report, rules_fingerprint(index.get("rules", []), ""), self.ignored_domains,
+        )
         _LOGGER.debug(
             "Breakage Radar: %d of %d custom integrations affected "
             "(%d broken now, %d imminent, %d summarised; "

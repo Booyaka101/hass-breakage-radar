@@ -279,6 +279,22 @@ that a fix shipped. Each list shows up to four entries. For the full lists, use
 **Download diagnostics** on the integration page. A partial recheck keeps
 warnings it could not verify and clears independently verified fixes.
 
+#### Compare scans before and after changing packages
+
+On the Breakage Radar service page, run **Scan now** and wait for it to finish.
+Press **Save scan baseline** before changing integrations or cards. After
+making changes, press **Scan now** again and open **Scan comparison → ⋮ → Details**.
+Radar keeps one baseline on this Home Assistant instance until you replace it.
+If you are comparing across a Home Assistant upgrade, set the same explicit
+preview target for both scans instead of letting the target advance automatically.
+
+**Not found in comparable local checks** means Radar no longer found that rule
+for the component. It does not certify a fix. If the target, rules or component
+inventory changed, the scan failed, or Radar could not fully check that
+component, missing findings are listed as **Could not reverify** instead. The
+comparison does not change Repairs. Get the full comparison under **Download
+diagnostics** on the integration page.
+
 #### Optional: Pin Upgrade preview to your sidebar
 
 For a verdict-first view, use the [native dashboard example](examples/upgrade-preview-dashboard.yaml).

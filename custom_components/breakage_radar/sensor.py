@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .comparison import COMPARISON_STATES
 from .const import (
     ATTR_DETAILS,
     ATTR_INDEX_GENERATED,
@@ -38,6 +39,7 @@ async def async_setup_entry(
         LastCheckedSensor(coordinator, entry, "last_checked"),
         LastCheckedSensor(coordinator, entry, "last_complete_check"),
         PreviewNextStepSensor(coordinator, entry, "next_step"),
+        ScanComparisonSensor(coordinator, entry, "scan_comparison"),
     ])
 
 
@@ -185,6 +187,35 @@ class UpgradePreviewSensor(PreviewEntity):
         if len(rows) > DETAIL_ROWS:
             attributes["additional_unchecked"] = len(rows) - DETAIL_ROWS
         return attributes
+
+
+class ScanComparisonSensor(PreviewEntity):
+    """Show a compact before-and-after comparison without changing the verdict."""
+
+    _attr_translation_key = "scan_comparison"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(COMPARISON_STATES)
+    _attr_icon = "mdi:compare"
+
+    @property
+    def native_value(self) -> str:
+        return self.coordinator.scan_comparison["status"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        result = self.coordinator.scan_comparison
+        attrs = {key: result[key] for key in ("target", "baseline_scan", "current_scan", "reason") if key in result}
+        for key in ("new", "still_reported", "not_found", "unverified"):
+            if rows := result.get(key):
+                shown = [
+                    f"{row['name'][:48]}{' (card)' if row['kind'] == 'card' else ''}: {row['rule'][:64]}"
+                    if row["rule"] else row["name"][:48]
+                    for row in rows[:DETAIL_ROWS]
+                ]
+                if len(rows) > DETAIL_ROWS:
+                    shown.append(f"{len(rows) - DETAIL_ROWS} more in diagnostics")
+                attrs[key] = f"{len(rows)}: " + " · ".join(shown)
+        return attrs
 
 
 class PreviewNextStepSensor(PreviewEntity):

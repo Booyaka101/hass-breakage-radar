@@ -45,6 +45,27 @@
   },
   "entity": {
     "sensor": {
+      "scan_comparison": {
+        "name": "Scan comparison",
+        "state": {
+          "no_baseline": "Save a scan baseline to get started",
+          "scan_again": "Baseline saved. Run Scan now to compare",
+          "rechecking": "Waiting for the local recheck",
+          "compared": "Compared with the saved baseline",
+          "comparison_limited": "Compared with limited evidence",
+          "recheck_unavailable": "Could not compare. See Details"
+        },
+        "state_attributes": {
+          "target": {"name": "Baseline Home Assistant target"},
+          "baseline_scan": {"name": "Saved scan time"},
+          "current_scan": {"name": "Latest scan time"},
+          "reason": {"name": "Why the scans could not be compared"},
+          "new": {"name": "New in comparable local checks"},
+          "still_reported": {"name": "Still reported"},
+          "not_found": {"name": "Not found in comparable local checks"},
+          "unverified": {"name": "Could not reverify"}
+        }
+      },
       "target_release": {"name": "Home Assistant target"},
       "what_needs_attention": {
         "name": "Target blockers",
@@ -115,6 +136,7 @@
       }
     },
     "button": {
+      "save_scan_baseline": {"name": "Save scan baseline"},
       "scan_now": {
         "name": "Scan now"
       }

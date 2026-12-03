@@ -20,7 +20,7 @@ from .const import (
     CONF_PREVIEW_TARGET,
     DOMAIN,
 )
-from .coordinator import BreakageRadarCoordinator
+from .coordinator import BreakageRadarCoordinator, baseline_store
 from .repairs import async_sync_issue
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,6 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ignored_domains=entry.options.get(CONF_IGNORED_DOMAINS) or (),
         preview_target=entry.options.get(CONF_PREVIEW_TARGET, ""),
     )
+    await coordinator.async_load_baseline(entry.entry_id)
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
@@ -84,3 +85,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     for issue_domain, issue_id in list(registry.issues):
         if issue_domain == DOMAIN:
             ir.async_delete_issue(hass, DOMAIN, issue_id)
+    await baseline_store(hass, entry.entry_id).async_remove()

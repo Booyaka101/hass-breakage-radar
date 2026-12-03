@@ -6,6 +6,8 @@ and `pyproject.toml` versions always agree (enforced by a test).
 
 ## Unreleased
 
+- Compare a saved local scan with a later recheck, without treating unavailable evidence as a fix.
+
 ## 1.23.2 - 2026-12-02
 
 - Show what Upgrade Preview could check when some integrations or cards cannot
