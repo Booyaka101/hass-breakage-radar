@@ -8,7 +8,7 @@ scanning in :mod:`.scanner`.
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -178,7 +178,9 @@ def build_report(
     today: date | None = None,
     now: datetime | None = None,
     alert_window_days: int = ALERT_WINDOW_DAYS,
+    report_window_days: int = 0,
     ignored_domains: Iterable[str] = (),
+    snoozed_domains: Mapping[str, str] | None = None,
     cards: Iterable[str] = (),
     local_card_scan: dict[str, Any] | None = None,
     preview_target: str = "",
@@ -203,7 +205,14 @@ def build_report(
     """
     # Before any other work, so every count downstream agrees on what is in play.
     installed_cards = sorted(set(cards))
-    ignored = set(ignored_domains) & (installed.keys() | set(installed_cards))
+    today_iso = today.isoformat() if today is not None else ""
+    active_snoozes = {
+        domain: until
+        for domain, until in (snoozed_domains or {}).items()
+        if isinstance(domain, str) and isinstance(until, str)
+        and (not today_iso or until > today_iso)
+    }
+    ignored = (set(ignored_domains) | active_snoozes.keys()) & (installed.keys() | set(installed_cards))
     installed = {
         domain: version
         for domain, version in installed.items()
@@ -376,14 +385,20 @@ def build_report(
                 else outdated_reason if outdated_reason
                 else finding.get("uncertainty", "")
             )
-            if not uncertainty:
+            when = "unconfirmed" if uncertainty else _when(release)
+            days = _days_until(release)
+            beyond_horizon = bool(
+                report_window_days > 0
+                and when != "broken_now"
+                and days is not None
+                and days > report_window_days
+            )
+            if not uncertainty and not beyond_horizon:
                 if domain not in affected_names:
                     affected_names.append(domain)
                 bucket = by_release.setdefault(release, [])
                 if domain not in bucket:
                     bucket.append(domain)
-            when = "unconfirmed" if uncertainty else _when(release)
-            days = _days_until(release)
             rule = rules.get(finding.get("rule_id"), {})
             rule_deadline = str(rule.get("breaks_in", release))
             if not uncertainty and preview_target:
@@ -413,38 +428,39 @@ def build_report(
                 and (rule.get("match") or {}).get("type") in PYTHON_MATCHER_TYPES
                 and finding.get("rule_id") not in tagged_hits
             ) else {}
-            if when == "broken_now":
-                previous = broken_bucket.get(domain)
-                if previous is None or parse_version(release) < parse_version(previous):
-                    broken_bucket[domain] = release
-            elif when == "imminent":
-                previous_entry = imminent_bucket.get(domain)
-                if previous_entry is None or parse_version(release) < parse_version(
-                    previous_entry["release"]
+            if not beyond_horizon:
+                if when == "broken_now":
+                    previous = broken_bucket.get(domain)
+                    if previous is None or parse_version(release) < parse_version(previous):
+                        broken_bucket[domain] = release
+                elif when == "imminent":
+                    previous_entry = imminent_bucket.get(domain)
+                    if previous_entry is None or parse_version(release) < parse_version(
+                        previous_entry["release"]
+                    ):
+                        imminent_bucket[domain] = {
+                            "release": release,
+                            "days": days if days is not None else 0,
+                        }
+                link_key = (kind, domain)
+                link_rank = (parse_version(release), -(2 * bool(release_hint) + bool(upstream_report)))
+                if when in ("broken_now", "imminent") and (
+                    link_key not in link_ranks or link_rank < link_ranks[link_key]
                 ):
-                    imminent_bucket[domain] = {
-                        "release": release,
-                        "days": days if days is not None else 0,
+                    # What the notification needs to point somewhere useful.
+                    link_ranks[link_key] = link_rank
+                    target_links = card_links if kind == "card" else links
+                    target_links[domain] = {
+                        "repository": (entry or {}).get("full_name", ""),
+                        "repo_url": (entry or {}).get("repo_url", ""),
+                        "symbol": symbol,
+                        # source can be a bare "file.py:418" reference.
+                        "learn_more": rule.get("source_url") or rule.get("source") or "",
+                        "archived": bool(upstream.get("archived")),
+                        "issues_enabled": upstream.get("issues_enabled"),
+                        "report": upstream_report,
+                        **({"release_hint": release_hint} if release_hint else {}),
                     }
-            link_key = (kind, domain)
-            link_rank = (parse_version(release), -(2 * bool(release_hint) + bool(upstream_report)))
-            if when in ("broken_now", "imminent") and (
-                link_key not in link_ranks or link_rank < link_ranks[link_key]
-            ):
-                # What the notification needs to point somewhere useful.
-                link_ranks[link_key] = link_rank
-                target_links = card_links if kind == "card" else links
-                target_links[domain] = {
-                    "repository": (entry or {}).get("full_name", ""),
-                    "repo_url": (entry or {}).get("repo_url", ""),
-                    "symbol": symbol,
-                    # source can be a bare "file.py:418" reference.
-                    "learn_more": rule.get("source_url") or rule.get("source") or "",
-                    "archived": bool(upstream.get("archived")),
-                    "issues_enabled": upstream.get("issues_enabled"),
-                    "report": upstream_report,
-                    **({"release_hint": release_hint} if release_hint else {}),
-                }
             detail = {
                 "domain": domain,
                 "kind": kind,
@@ -476,7 +492,8 @@ def build_report(
                 detail["upstream_report"] = upstream_report
             if release_hint:
                 detail["release_hint"] = release_hint
-            details.append(detail)
+            if not beyond_horizon:
+                details.append(detail)
             if preview_target and not uncertainty:
                 preview_findings.append((rule_deadline, {
                     **detail,
@@ -642,7 +659,9 @@ def build_report(
             set(affected) - set(broken_now) - set(imminent)
         ),
         "alert_window_days": alert_window_days,
+        "report_window_days": report_window_days,
         "ignored_domains": sorted(ignored),
+        "snoozed_domains": dict(sorted(active_snoozes.items())),
         "files_scanned": (local_scan or {}).get("files_scanned", 0),
         "unparsed_files": (local_scan or {}).get("unparsed_files", 0),
         "skipped_files": (local_scan or {}).get("skipped_files", 0),

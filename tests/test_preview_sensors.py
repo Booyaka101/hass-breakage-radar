@@ -132,26 +132,27 @@ def test_checklist_requires_current_actionable_evidence(target, coverage, step, 
     ),
     ({"coverage_state": "complete"}, False, "index download failed"),
 ])
-def test_last_complete_check_explains_why_it_has_not_updated(preview, index_available, expected):
+def test_last_checked_explains_full_local_scan_status(preview, index_available, expected):
     sensor = preview_sensor(
-        LastCheckedSensor, preview, index_available=index_available, key="last_complete_check",
-    )
-    attrs = sensor.extra_state_attributes
-    if expected is None:
-        assert attrs == {}
-    else:
-        assert expected in attrs["reason"]
-    last_checked = preview_sensor(
         LastCheckedSensor, preview, index_available=index_available, key="last_checked",
     )
-    assert last_checked.extra_state_attributes is None
+    attrs = sensor.extra_state_attributes
+    assert attrs["last_full_local_scan"] == "Not yet"
+    if expected is None:
+        assert "reason" not in attrs
+    else:
+        assert expected in attrs["reason"]
 
 
-def test_last_complete_check_reason_is_translated(repo_root):
+def test_last_checked_attributes_and_binary_sensor_are_translated(repo_root):
     component = repo_root / "custom_components/breakage_radar"
     for name in ("strings.json", "translations/en.json"):
         entity = json.loads((component / name).read_text(encoding="utf-8"))["entity"]
-        assert entity["sensor"]["last_complete_check"]["state_attributes"]["reason"]["name"]
+        attrs = entity["sensor"]["last_checked"]["state_attributes"]
+        assert attrs["last_full_local_scan"]["name"]
+        assert attrs["coverage_state"]["name"]
+        assert attrs["reason"]["name"]
+        assert "last_complete_check" not in entity["sensor"]
         assert entity["binary_sensor"]["scan_in_progress"]["name"]
 
 
@@ -179,6 +180,7 @@ def test_scan_in_progress_feedback_across_entities():
                 "next_step": "recheck_after_updates",
                 "coverage_state": "complete",
                 "full_local_scan": True,
+                "last_complete_check": "2026-12-03T12:00:00+00:00",
                 "blocker_count": 0,
             },
         },
@@ -192,7 +194,7 @@ def test_scan_in_progress_feedback_across_entities():
     preview = UpgradePreviewSensor(coordinator, entry, "upgrade_preview")
     detail = PreviewDetailSensor(coordinator, entry, "what_needs_attention")
     step = PreviewNextStepSensor(coordinator, entry, "next_step")
-    complete = LastCheckedSensor(coordinator, entry, "last_complete_check")
+    checked = LastCheckedSensor(coordinator, entry, "last_checked")
 
     assert binary.available is True
     assert binary.is_on is True
@@ -201,7 +203,7 @@ def test_scan_in_progress_feedback_across_entities():
     assert preview.extra_state_attributes == {"target_release": "2027.5", "coverage_state": "checking"}
     assert detail.native_value is None
     assert step.native_value == "wait_for_scan"
-    assert "still running" in complete.extra_state_attributes["reason"]
+    assert "still running" in checked.extra_state_attributes["reason"]
 
     coordinator.is_scanning = False
     assert binary.is_on is False
@@ -209,7 +211,10 @@ def test_scan_in_progress_feedback_across_entities():
     assert preview.native_value == "no_known_blockers"
     assert detail.native_value == "0"
     assert step.native_value == "recheck_after_updates"
-    assert complete.extra_state_attributes == {}
+    assert checked.extra_state_attributes == {
+        "last_full_local_scan": "2026-12-03T12:00:00+00:00",
+        "coverage_state": "complete",
+    }
 
     coordinator.last_update_success = False
     assert binary.available is True
@@ -217,3 +222,27 @@ def test_scan_in_progress_feedback_across_entities():
     assert preview.native_value == "index_unavailable"
     assert detail.native_value is None
     assert step.native_value == "retry_download"
+
+
+def test_setup_removes_retired_last_complete_check_entity(monkeypatch):
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.breakage_radar import _remove_retired_entities
+    from custom_components.breakage_radar.entity import radar_unique_id
+
+    removed = []
+    entry = SimpleNamespace(entry_id="entry-1")
+    expected_uid = radar_unique_id(entry, "last_complete_check")
+
+    class FakeRegistry:
+        def async_get_entity_id(self, platform, domain, unique_id):
+            if platform == "sensor" and unique_id == expected_uid:
+                return "sensor.breakage_radar_last_full_local_scan"
+            return None
+
+        def async_remove(self, entity_id):
+            removed.append(entity_id)
+
+    monkeypatch.setattr(er, "async_get", lambda hass: FakeRegistry())
+    _remove_retired_entities(SimpleNamespace(), entry)
+    assert removed == ["sensor.breakage_radar_last_full_local_scan"]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Any
 
 import voluptuous as vol
@@ -24,10 +25,18 @@ from .const import (
     CONF_ALERT_WINDOW_DAYS,
     CONF_IGNORED_DOMAINS,
     CONF_PREVIEW_TARGET,
+    CONF_REPORT_WINDOW_DAYS,
     CONF_SCAN_COMPARISON,
+    CONF_SNOOZE_DAYS,
+    CONF_SNOOZE_DOMAINS,
+    CONF_SNOOZED_DOMAINS,
     DOMAIN,
     INDEX_URL,
     NAME,
+    REPORT_WINDOW_CHOICES,
+    REPORT_WINDOW_DAYS,
+    SNOOZE_DAYS_CHOICES,
+    SNOOZE_DAYS_DEFAULT,
 )
 from .preview import valid_target
 
@@ -61,11 +70,20 @@ class BreakageRadarConfigFlow(ConfigFlow, domain=DOMAIN):
 class BreakageRadarOptionsFlow(OptionsFlow):
     """How far ahead a deadline is worth its own notification, and what to skip."""
 
-    def _ignorable_domains(self) -> list[str]:
-        """What the ignore list offers: affected domains, plus what is ignored.
+    def _active_snoozes(self) -> dict[str, str]:
+        today_iso = date.today().isoformat()
+        raw = self.config_entry.options.get(CONF_SNOOZED_DOMAINS) or {}
+        return {
+            domain: until
+            for domain, until in raw.items()
+            if isinstance(domain, str) and isinstance(until, str) and until > today_iso
+        }
 
-        An ignored domain is dropped from the report, so without the union it
-        would disappear from the very picker that ignores it.
+    def _ignorable_domains(self) -> list[str]:
+        """What the ignore/snooze pickers offer: affected domains, plus existing entries.
+
+        An ignored or snoozed domain is dropped from the report, so without the
+        union it would disappear from the very picker that manages it.
         """
         coordinator = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
         report = getattr(coordinator, "data", None) or {}
@@ -75,6 +93,7 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                 *report.get("affected_domains", []),
                 *report.get("affected_cards", []),
                 *ignored,
+                *self._active_snoozes(),
             }
         )
 
@@ -82,15 +101,26 @@ class BreakageRadarOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         errors = {}
+        active_snoozes = self._active_snoozes()
         if user_input is not None:
             target = user_input.get(CONF_PREVIEW_TARGET, "").strip()
             if target and not valid_target(target):
                 errors[CONF_PREVIEW_TARGET] = "invalid_preview_target"
             else:
+                report_window = int(user_input.get(CONF_REPORT_WINDOW_DAYS, REPORT_WINDOW_DAYS))
+                snooze_days = int(user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT))
+                until = (date.today() + timedelta(days=snooze_days)).isoformat()
+                selected_snoozes = user_input.get(CONF_SNOOZE_DOMAINS) or []
+                snoozed = {
+                    domain: active_snoozes.get(domain, until)
+                    for domain in selected_snoozes
+                }
                 return self.async_create_entry(
                     data={
                         CONF_ALERT_WINDOW_DAYS: int(user_input[CONF_ALERT_WINDOW_DAYS]),
+                        **({CONF_REPORT_WINDOW_DAYS: report_window} if report_window else {}),
                         CONF_IGNORED_DOMAINS: user_input.get(CONF_IGNORED_DOMAINS) or [],
+                        **({CONF_SNOOZED_DOMAINS: snoozed} if snoozed else {}),
                         **({CONF_PREVIEW_TARGET: target} if target else {}),
                         **({CONF_SCAN_COMPARISON: True} if user_input.get(CONF_SCAN_COMPARISON) else {}),
                     }
@@ -100,6 +130,18 @@ class BreakageRadarOptionsFlow(OptionsFlow):
         current = values.get(
             CONF_ALERT_WINDOW_DAYS, ALERT_WINDOW_DAYS
         )
+        current_report_window = values.get(CONF_REPORT_WINDOW_DAYS, REPORT_WINDOW_DAYS)
+        current_snoozes = (
+            sorted(active_snoozes)
+            if user_input is None
+            else (user_input.get(CONF_SNOOZE_DOMAINS) or [])
+        )
+        current_snooze_days = (
+            SNOOZE_DAYS_DEFAULT
+            if user_input is None
+            else user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT)
+        )
+        domains = self._ignorable_domains()
         schema = vol.Schema(
             {
                 vol.Required(
@@ -112,12 +154,21 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                     )
                 ),
                 vol.Optional(
+                    CONF_REPORT_WINDOW_DAYS, default=str(current_report_window)
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[str(days) for days in REPORT_WINDOW_CHOICES],
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key=CONF_REPORT_WINDOW_DAYS,
+                    )
+                ),
+                vol.Optional(
                     CONF_IGNORED_DOMAINS,
                     default=values.get(CONF_IGNORED_DOMAINS)
                     or [],
                 ): SelectSelector(
                     SelectSelectorConfig(
-                        options=self._ignorable_domains(),
+                        options=domains,
                         multiple=True,
                         # A domain fixed upstream drops off the affected list.
                         # Without this its stored entry is not a valid option
@@ -125,6 +176,26 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                         # un-ignoring the integration if it ever regresses.
                         custom_value=True,
                         mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Optional(
+                    CONF_SNOOZE_DOMAINS,
+                    default=current_snoozes,
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=domains,
+                        multiple=True,
+                        custom_value=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Optional(
+                    CONF_SNOOZE_DAYS, default=str(current_snooze_days)
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[str(days) for days in SNOOZE_DAYS_CHOICES],
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key=CONF_SNOOZE_DAYS,
                     )
                 ),
                 vol.Optional(

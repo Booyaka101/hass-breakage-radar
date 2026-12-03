@@ -764,3 +764,51 @@ def test_failed_request_scan_clears_scanning_state(coordinator, monkeypatch):
         assert states == [True, False]
 
     asyncio.run(run())
+
+
+def test_report_window_and_snoozed_domains_filter_repairs_without_hiding_preview(sample_index):
+    from datetime import date
+
+    from custom_components.breakage_radar.report import build_report
+
+    entry = sample_index["integrations"][0]
+    domain = entry["domain"]
+    finding = entry["findings"][0]
+    local = {"domains": {domain: {"status": "affected", "findings": [finding]}}}
+
+    # Deadline is 2027.5 (~150+ days from 2026-12-03). A 90-day report window
+    # hides it from Repairs/affected counts while keeping Upgrade preview intact.
+    hidden = build_report(
+        sample_index, {domain: "1.0"}, local,
+        current_version="2026.12.0", today=date(2026, 12, 3),
+        report_window_days=90, preview_target="2027.5",
+    )
+    assert hidden["affected_domains"] == []
+    assert hidden["details"] == []
+    assert hidden["target_findings"]["blocker_count"] == 1
+    assert hidden["report_window_days"] == 90
+
+    # Within a 180-day report window, it is reported normally.
+    shown = build_report(
+        sample_index, {domain: "1.0"}, local,
+        current_version="2026.12.0", today=date(2026, 12, 3),
+        report_window_days=180, preview_target="2027.5",
+    )
+    assert shown["affected_domains"] == [domain]
+
+    # Active snooze hides the domain; expired snooze lets it reappear automatically.
+    snoozed = build_report(
+        sample_index, {domain: "1.0"}, local,
+        current_version="2026.12.0", today=date(2026, 12, 3),
+        snoozed_domains={domain: "2027-01-15"},
+    )
+    assert snoozed["affected_domains"] == []
+    assert snoozed["snoozed_domains"] == {domain: "2027-01-15"}
+
+    expired = build_report(
+        sample_index, {domain: "1.0"}, local,
+        current_version="2026.12.0", today=date(2027, 1, 15),
+        snoozed_domains={domain: "2027-01-15"},
+    )
+    assert expired["affected_domains"] == [domain]
+    assert expired["snoozed_domains"] == {}

@@ -20,8 +20,11 @@ from .const import (
     CONF_ALERT_WINDOW_DAYS,
     CONF_IGNORED_DOMAINS,
     CONF_PREVIEW_TARGET,
+    CONF_REPORT_WINDOW_DAYS,
     CONF_SCAN_COMPARISON,
+    CONF_SNOOZED_DOMAINS,
     DOMAIN,
+    REPORT_WINDOW_DAYS,
 )
 from .coordinator import BreakageRadarCoordinator, baseline_store
 from .entity import radar_unique_id
@@ -39,10 +42,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         alert_window_days=entry.options.get(
             CONF_ALERT_WINDOW_DAYS, ALERT_WINDOW_DAYS
         ),
+        report_window_days=entry.options.get(
+            CONF_REPORT_WINDOW_DAYS, REPORT_WINDOW_DAYS
+        ),
         ignored_domains=entry.options.get(CONF_IGNORED_DOMAINS) or (),
+        snoozed_domains=entry.options.get(CONF_SNOOZED_DOMAINS) or {},
         preview_target=entry.options.get(CONF_PREVIEW_TARGET, ""),
         comparison_enabled=entry.options.get(CONF_SCAN_COMPARISON, False),
     )
+    _remove_retired_entities(hass, entry)
     if coordinator.comparison_enabled:
         await coordinator.async_load_baseline(entry.entry_id)
     else:
@@ -66,6 +74,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+@callback
+def _remove_retired_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Drop retired diagnostic entities so existing installs do not keep zombies."""
+    registry = er.async_get(hass)
+    if registry is None or not hasattr(registry, "async_remove"):
+        return
+    entity_id = registry.async_get_entity_id(
+        Platform.SENSOR, DOMAIN, radar_unique_id(entry, "last_complete_check")
+    )
+    if entity_id is not None:
+        registry.async_remove(entity_id)
 
 
 @callback

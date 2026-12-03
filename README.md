@@ -259,7 +259,7 @@ the code and rules it checked. If some installed code couldn't be checked,
 **No blockers found in available checks** means just that. Neither result
 guarantees that an upgrade will work. The preview distinguishes limited
 coverage from an outdated index or a failed check. **Last checked** advances
-after a completed partial scan. **Last full local scan** only advances after a
+after a completed partial scan. Its **Last full local scan** attribute only advances after a
 current local check without coverage gaps. Both reset when Radar reloads.
 If an installation changes during a check, run **Scan now** again before
 relying on the result. Findings without a removal date stay in Repairs but
