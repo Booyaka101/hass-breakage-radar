@@ -4,6 +4,11 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.24.5 - 2026-12-03
+
+- Fold `Last full local scan` into attributes on `Last checked` (`last_full_local_scan`, `coverage_state`, `reason`) and remove the standalone `last_complete_check` entity (including cleaning up existing entity registry entries on load) so HACS setups with minified cards no longer get a permanently-`unknown` diagnostic entity. (#93, #99)
+- Add `Only report deadlines within` (`report_window_days`) and temporary per-integration/card snoozing (`snooze_domains` + `snooze_days`) in integration options. (#98, #99)
+
 ## 1.24.4 - 2026-12-03
 
 - Show immediate in-page feedback when a scan starts: add a diagnostic `Scan in progress` binary sensor, disable `Scan now` while a scan is running, and switch `Upgrade preview`, `Next step`, `Target blockers`, and `Scan comparison` to their checking states right away. (#97)
