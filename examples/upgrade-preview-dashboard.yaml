@@ -87,6 +87,20 @@ views:
           **Home Assistant target:** {{ target | e }}
           {% endif %}
 
+          {% set review = state_attr(preview, 'plan_review') %}
+          {% set test_cards = state_attr(preview, 'plan_test') %}
+          {% if review or test_cards %}
+          ### Upgrade checklist
+
+          {% if review %}
+          <p><strong>Review before upgrading:</strong> {{ review | e }}. See Target blockers below for evidence and links.</p>
+          {% endif %}
+          {% if test_cards %}
+          <p><strong>Test cards you use on the target release:</strong> {{ test_cards | e }}. Open dashboards that use them, check that they display correctly, and try the controls you rely on.</p>
+          {% endif %}
+          <p>{{ state_attr(preview, 'plan_recheck') | e }}</p>
+          {% endif %}
+
           {% if status == 'index_stale' or states(step) == 'wait_for_index' %}
           The index is out of date. These findings are not a complete check.
           {% elif state_attr(preview, 'coverage_state') == 'stale' %}

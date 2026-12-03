@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
@@ -21,7 +22,44 @@ from .const import (
 )
 from .coordinator import BreakageRadarCoordinator
 from .entity import RadarEntity
-from .preview import DETAIL_ROWS, NEXT_STEPS, PREVIEW_STATES
+from .preview import DETAIL_ROWS, NEXT_STEPS, PREVIEW_STATES, valid_target
+
+_DIAGNOSTICS_HINT = (
+    "On the Breakage Radar integration page, open the entry menu and choose Download diagnostics."
+)
+
+
+def _checklist_attributes(preview: dict[str, Any]) -> dict[str, str]:
+    """A bounded checklist from current evidence, not a compatibility verdict."""
+    if (
+        not valid_target(preview.get("target_release") or "")
+        or preview.get("coverage_state") not in {"complete", "limited"}
+        or preview.get("next_step") == "inventory_changed"
+    ):
+        return {}
+
+    def summarize(items: list[dict[str, Any]], label: Callable[[dict[str, Any]], str]) -> str:
+        names = [label(item) for item in items[:DETAIL_ROWS]]
+        if len(items) > DETAIL_ROWS:
+            names.append(f"{len(items) - DETAIL_ROWS} more")
+        return " · ".join(names)
+
+    attrs = {}
+    if blockers := preview.get("blocker_details"):
+        attrs["plan_review"] = summarize(
+            blockers,
+            lambda row: (
+                f"{row['name'][:48]} ({'card, ' if row['kind'] == 'card' else ''}HA {row['deadline']})"
+            ),
+        )
+    if cards := [row for row in preview.get("unchecked_details", []) if row["kind"] == "cards"]:
+        # Prefer folders with source, then index name matches, without assuming
+        # that a folder lacking either signal is not a card.
+        cards.sort(key=lambda row: (not row.get("has_local_source"), row["index_match"] != "name_only"))
+        attrs["plan_test"] = summarize(cards, lambda row: row["name"][:48])
+    if attrs:
+        attrs["plan_recheck"] = "After changing installed integrations or cards, press Scan now."
+    return attrs
 
 
 async def async_setup_entry(
@@ -157,6 +195,7 @@ class UpgradePreviewSensor(PreviewEntity):
         attributes = {"target_release": self._preview.get("target_release")}
         if not self.coordinator.last_update_success:
             return attributes
+        attributes.update(_checklist_attributes(self._preview))
         if coverage_state := self._preview.get("coverage_state"):
             attributes["coverage_state"] = coverage_state
         for key in ("unchecked_rules", "unknown_deadlines", "later_deadlines"):
@@ -188,6 +227,7 @@ class UpgradePreviewSensor(PreviewEntity):
             attributes[f"unchecked_{number}"] = f"{row['name'][:72]}{kind}: {reason}.{evidence}"
         if len(rows) > DETAIL_ROWS:
             attributes["additional_unchecked"] = len(rows) - DETAIL_ROWS
+            attributes["coverage_details"] = _DIAGNOSTICS_HINT
         return attributes
 
 
@@ -303,6 +343,7 @@ class PreviewDetailSensor(PreviewEntity):
                 attributes[f"evidence_{number}"] = row["url"]
         if len(rows) > DETAIL_ROWS:
             attributes["additional_blockers"] = len(rows) - DETAIL_ROWS
+            attributes["blocker_details"] = _DIAGNOSTICS_HINT
         return attributes
 
 

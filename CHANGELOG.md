@@ -4,8 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
-## Unreleased
+## 1.24.0 - 2026-12-03
 
+- Make it easier to find the full list of coverage gaps from Upgrade Preview. (#87)
+- Add an Upgrade Flight Plan checklist for current target blockers and cards to test manually.
 - Opt in to experimental scan comparison to compare a saved local scan with a later recheck without treating unavailable evidence as a fix.
 
 ## 1.23.2 - 2026-12-02

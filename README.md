@@ -279,6 +279,14 @@ that a fix shipped. Each list shows up to four entries. For the full lists, use
 **Download diagnostics** on the integration page. A partial recheck keeps
 warnings it could not verify and clears independently verified fixes.
 
+When there are current target blockers or cards Radar could not fully check,
+the **Upgrade preview** details also show a short checklist. Review blockers in
+deadline order. On the target release, open dashboards that use the listed cards,
+check that they display correctly, and try the controls you rely on. Press
+**Scan now** after changing installed packages. If either details view has more
+rows than it can show, use **Download diagnostics** for the full list. The
+checklist does not recommend package versions or certify that an upgrade will work.
+
 #### Compare scans before and after changing packages
 
 This feature is experimental and off by default. To try it, open Breakage

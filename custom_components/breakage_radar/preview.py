@@ -235,8 +235,13 @@ def unchecked_details(
                     reason = f"{checked}/{item['source_files']} files checked. {reason}"
             if state == "not_checked" and index_match == "name_only" and not index_stale:
                 state = "public_index_only"
-            rows.append({"kind": kind, "name": name, "state": state, "reason": reason,
-                         "index_match": "stale" if index_stale and index_match == "name_only" else index_match})
+            row: dict[str, Any] = {
+                "kind": kind, "name": name, "state": state, "reason": reason,
+                "index_match": "stale" if index_stale and index_match == "name_only" else index_match,
+            }
+            if kind == "cards" and current and item.get("source_files"):
+                row["has_local_source"] = True
+            rows.append(row)
     return sorted(rows, key=lambda row: _GAP_ORDER[row["state"]])
 
 
