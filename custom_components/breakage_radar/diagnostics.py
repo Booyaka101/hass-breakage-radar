@@ -35,7 +35,9 @@ async def async_get_config_entry_diagnostics(
         },
         "settings": {
             "alert_window_days": coordinator.alert_window_days,
+            "report_window_days": getattr(coordinator, "report_window_days", 0),
             "ignored_domains": report.get("ignored_domains"),
+            "snoozed_domains": report.get("snoozed_domains"),
         },
         "scan": {
             "enabled": report.get("local_scan_enabled"),

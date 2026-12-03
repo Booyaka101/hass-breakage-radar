@@ -137,7 +137,7 @@ def test_every_offered_choice_has_a_translated_label(repo_root):
 
 
 def test_options_flow_handles_report_window_and_snoozes(monkeypatch):
-    from datetime import date, timedelta
+    from datetime import UTC, datetime, timedelta
 
     from custom_components.breakage_radar.const import (
         CONF_REPORT_WINDOW_DAYS,
@@ -147,8 +147,9 @@ def test_options_flow_handles_report_window_and_snoozes(monkeypatch):
     )
 
     flow = BreakageRadarOptionsFlow()
-    existing_until = (date.today() + timedelta(days=45)).isoformat()
-    expired_until = (date.today() - timedelta(days=1)).isoformat()
+    today = datetime.now(UTC).date()
+    existing_until = (today + timedelta(days=45)).isoformat()
+    expired_until = (today - timedelta(days=1)).isoformat()
     monkeypatch.setattr(flow.config_entry, "options", {
         CONF_SNOOZED_DOMAINS: {"kept": existing_until, "expired": expired_until},
     })
@@ -162,7 +163,7 @@ def test_options_flow_handles_report_window_and_snoozes(monkeypatch):
     assert result["data"][CONF_REPORT_WINDOW_DAYS] == 180
     assert result["data"][CONF_SNOOZED_DOMAINS] == {
         "kept": existing_until,
-        "new_one": (date.today() + timedelta(days=60)).isoformat(),
+        "new_one": (today + timedelta(days=60)).isoformat(),
     }
 
 

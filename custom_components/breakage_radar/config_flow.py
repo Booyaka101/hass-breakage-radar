@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import voluptuous as vol
@@ -71,7 +71,7 @@ class BreakageRadarOptionsFlow(OptionsFlow):
     """How far ahead a deadline is worth its own notification, and what to skip."""
 
     def _active_snoozes(self) -> dict[str, str]:
-        today_iso = date.today().isoformat()
+        today_iso = datetime.now(UTC).date().isoformat()
         raw = self.config_entry.options.get(CONF_SNOOZED_DOMAINS) or {}
         return {
             domain: until
@@ -109,7 +109,7 @@ class BreakageRadarOptionsFlow(OptionsFlow):
             else:
                 report_window = int(user_input.get(CONF_REPORT_WINDOW_DAYS, REPORT_WINDOW_DAYS))
                 snooze_days = int(user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT))
-                until = (date.today() + timedelta(days=snooze_days)).isoformat()
+                until = (datetime.now(UTC).date() + timedelta(days=snooze_days)).isoformat()
                 selected_snoozes = user_input.get(CONF_SNOOZE_DOMAINS) or []
                 snoozed = {
                     domain: active_snoozes.get(domain, until)
