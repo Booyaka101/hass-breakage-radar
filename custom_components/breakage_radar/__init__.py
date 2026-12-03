@@ -11,6 +11,8 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from .const import (
@@ -18,9 +20,11 @@ from .const import (
     CONF_ALERT_WINDOW_DAYS,
     CONF_IGNORED_DOMAINS,
     CONF_PREVIEW_TARGET,
+    CONF_SCAN_COMPARISON,
     DOMAIN,
 )
-from .coordinator import BreakageRadarCoordinator
+from .coordinator import BreakageRadarCoordinator, baseline_store
+from .entity import radar_unique_id
 from .repairs import async_sync_issue
 
 _LOGGER = logging.getLogger(__name__)
@@ -37,8 +41,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ),
         ignored_domains=entry.options.get(CONF_IGNORED_DOMAINS) or (),
         preview_target=entry.options.get(CONF_PREVIEW_TARGET, ""),
+        comparison_enabled=entry.options.get(CONF_SCAN_COMPARISON, False),
     )
+    if coordinator.comparison_enabled:
+        await coordinator.async_load_baseline(entry.entry_id)
+    else:
+        _sync_comparison_entities(hass, entry, enabled=False)
     await coordinator.async_config_entry_first_refresh()
+    if coordinator.comparison_enabled:
+        _sync_comparison_entities(hass, entry, enabled=True)
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
 
@@ -55,6 +66,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+@callback
+def _sync_comparison_entities(hass: HomeAssistant, entry: ConfigEntry, enabled: bool) -> None:
+    """Hide existing controls without throwing away their registry settings."""
+    registry = er.async_get(hass)
+    disabler = er.RegistryEntryDisabler
+    for platform, key in ((Platform.SENSOR, "scan_comparison"), (Platform.BUTTON, "save_scan_baseline")):
+        entity_id = registry.async_get_entity_id(platform, DOMAIN, radar_unique_id(entry, key))
+        if entity_id is None or (entity := registry.async_get(entity_id)) is None:
+            continue
+        if not enabled and entity.disabled_by is None:
+            registry.async_update_entity(entity_id, disabled_by=disabler.INTEGRATION)
+        elif enabled and entity.disabled_by == disabler.INTEGRATION:
+            device = dr.async_get(hass).async_get(entity.device_id) if entity.device_id else None
+            registry.async_update_entity(entity_id, disabled_by=disabler.DEVICE if device and device.disabled else None)
 
 
 async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -84,3 +111,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     for issue_domain, issue_id in list(registry.issues):
         if issue_domain == DOMAIN:
             ir.async_delete_issue(hass, DOMAIN, issue_id)
+    await baseline_store(hass, entry.entry_id).async_remove()

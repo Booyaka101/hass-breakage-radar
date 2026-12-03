@@ -46,6 +46,8 @@ def _install_homeassistant_stubs() -> None:
     core.HomeAssistant = HomeAssistant
     core.callback = callback
 
+    module("homeassistant.exceptions").HomeAssistantError = type("HomeAssistantError", (Exception,), {})
+
     config_entries = module("homeassistant.config_entries")
 
     class ConfigEntry:  # noqa: D101
@@ -191,6 +193,12 @@ def _install_homeassistant_stubs() -> None:
 
     helpers = module("homeassistant.helpers")
     helpers.__path__ = []
+    entity_registry = module("homeassistant.helpers.entity_registry")
+    entity_registry.async_get = lambda hass: None
+    entity_registry.RegistryEntryDisabler = types.SimpleNamespace(
+        INTEGRATION="integration", USER="user", DEVICE="device",
+    )
+    module("homeassistant.helpers.storage").Store = object
 
     entity = module("homeassistant.helpers.entity")
     entity.EntityCategory = types.SimpleNamespace(DIAGNOSTIC="diagnostic")
@@ -198,6 +206,7 @@ def _install_homeassistant_stubs() -> None:
     entity_platform.AddEntitiesCallback = object
 
     device_registry = module("homeassistant.helpers.device_registry")
+    device_registry.async_get = lambda hass: None
 
     class DeviceEntryType:  # noqa: D101
         SERVICE = "service"

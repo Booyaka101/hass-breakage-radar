@@ -287,6 +287,32 @@ check that they display correctly, and try the controls you rely on. Press
 rows than it can show, use **Download diagnostics** for the full list. The
 checklist does not recommend package versions or certify that an upgrade will work.
 
+#### Compare scans before and after changing packages
+
+This feature is experimental and off by default. To try it, open Breakage
+Radar's integration options and turn on **Enable experimental scan comparison**.
+Turning it off removes the comparison controls and restores the usual scan
+behavior. Your custom entity names and IDs are kept, and your last saved
+baseline stays on this Home Assistant instance if you want to resume later.
+
+On the Breakage Radar service page, run **Scan now** and wait for it to finish.
+Press **Save scan baseline** before changing integrations or cards. After
+making changes, press **Scan now** again and open **Scan comparison → ⋮ → Details**.
+Radar keeps one baseline on this Home Assistant instance until you replace it.
+**Scan now** reads the files again. Scheduled checks may reuse cached results;
+if they do, run a fresh scan to compare or save a baseline.
+If you are comparing across a Home Assistant upgrade, set the same explicit
+preview target for both scans instead of letting the target advance automatically.
+
+**Not found in comparable local checks** means Radar no longer found that rule
+for the component. It does not certify a fix. If the target, rules or component
+inventory changed, the scan failed, or Radar could not fully check that
+component, missing findings are listed as **Could not reverify** instead. The
+same public index finding in both scans is not a local confirmation. Details
+shows what each scan reported for findings Radar could not reverify. The
+comparison does not change Repairs. Get the full comparison under **Download
+diagnostics** on the integration page.
+
 #### Optional: Pin Upgrade preview to your sidebar
 
 For a verdict-first view, use the [native dashboard example](examples/upgrade-preview-dashboard.yaml).

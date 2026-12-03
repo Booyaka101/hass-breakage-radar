@@ -13,7 +13,11 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Add Scan now to the Breakage Radar device."""
-    async_add_entities([ScanNowButton(hass.data[DOMAIN][entry.entry_id], entry, "scan_now")])
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    buttons = [ScanNowButton(coordinator, entry, "scan_now")]
+    if coordinator.comparison_enabled:
+        buttons.append(SaveScanBaselineButton(coordinator, entry, "save_scan_baseline"))
+    async_add_entities(buttons)
 
 
 class ScanNowButton(RadarEntity, ButtonEntity):
@@ -28,4 +32,18 @@ class ScanNowButton(RadarEntity, ButtonEntity):
         return True
 
     async def async_press(self) -> None:
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_request_scan()
+
+
+class SaveScanBaselineButton(RadarEntity, ButtonEntity):
+    """Save the latest usable scan as the only local comparison baseline."""
+
+    _attr_translation_key = "save_scan_baseline"
+    _attr_icon = "mdi:content-save-outline"
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.can_save_baseline
+
+    async def async_press(self) -> None:
+        await self.coordinator.async_save_baseline()

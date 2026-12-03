@@ -40,6 +40,7 @@ ALERT_WINDOW_CHOICES: Final = (30, 60, 90, 180, 365)
 #: ever excluded on their behalf.
 CONF_IGNORED_DOMAINS: Final = "ignored_domains"
 CONF_PREVIEW_TARGET: Final = "preview_target"
+CONF_SCAN_COMPARISON: Final = "scan_comparison"
 
 #: However wide the window, only the nearest few deadlines get their own
 #: notification. The rest stay in the summary, which lists every date anyway.

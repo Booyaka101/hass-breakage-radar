@@ -12,13 +12,12 @@ import json
 import re
 
 import pytest
+from conftest import FakeCoordinator
 
 from custom_components.breakage_radar.const import ATTR_SCHEDULE, MAX_DETAILS
 from custom_components.breakage_radar.discovery import discover_installed
-from conftest import FakeCoordinator
 from custom_components.breakage_radar.report import build_report, validate_index
 from custom_components.breakage_radar.sensor import BreakageRadarSensor
-
 
 # --------------------------------------------------------------------------- #
 # discover_installed
@@ -465,11 +464,13 @@ def test_an_ignored_repair_survives_unload_and_setup_again(sample_index):
     assert DOMAIN not in hass.data
 
 
-def test_removing_the_entry_takes_the_repairs_issues_with_it(sample_index):
+def test_removing_the_entry_removes_repairs_and_baseline(sample_index, monkeypatch):
     """Unloading no longer cleans up, so the config entry's removal is where
     the sweep happens -- summary and alert issues alike."""
     import asyncio
+    from unittest.mock import AsyncMock
 
+    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers import issue_registry as ir
 
@@ -482,14 +483,18 @@ def test_removing_the_entry_takes_the_repairs_issues_with_it(sample_index):
 
     ir.created.clear()
     hass = HomeAssistant()
+    entry = ConfigEntry()
+    storage = AsyncMock()
+    monkeypatch.setattr("custom_components.breakage_radar.baseline_store", lambda *_: storage)
     report = build_report(
         sample_index, {"fixture_tracker": "0.1.0"}, current_version="2027.5"
     )
     async_sync_issue(hass, report)
     assert (DOMAIN, "broken_now_fixture_tracker") in ir.created
 
-    asyncio.run(async_remove_entry(hass, None))
+    asyncio.run(async_remove_entry(hass, entry))
     assert not [key for key in ir.created if key[0] == DOMAIN]
+    storage.async_remove.assert_awaited_once()
 
 
 # --------------------------------------------------------------------------- #

@@ -24,6 +24,7 @@ from .const import (
     CONF_ALERT_WINDOW_DAYS,
     CONF_IGNORED_DOMAINS,
     CONF_PREVIEW_TARGET,
+    CONF_SCAN_COMPARISON,
     DOMAIN,
     INDEX_URL,
     NAME,
@@ -91,6 +92,7 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                         CONF_ALERT_WINDOW_DAYS: int(user_input[CONF_ALERT_WINDOW_DAYS]),
                         CONF_IGNORED_DOMAINS: user_input.get(CONF_IGNORED_DOMAINS) or [],
                         **({CONF_PREVIEW_TARGET: target} if target else {}),
+                        **({CONF_SCAN_COMPARISON: True} if user_input.get(CONF_SCAN_COMPARISON) else {}),
                     }
                 )
 
@@ -131,6 +133,9 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                     # silently restore the old target on submit.
                     description={"suggested_value": values.get(CONF_PREVIEW_TARGET, "")},
                 ): str,
+                vol.Optional(
+                    CONF_SCAN_COMPARISON, default=values.get(CONF_SCAN_COMPARISON, False),
+                ): bool,
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

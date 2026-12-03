@@ -20,6 +20,7 @@ from custom_components.breakage_radar.const import (
     ALERT_WINDOW_DAYS,
     CONF_ALERT_WINDOW_DAYS,
     CONF_PREVIEW_TARGET,
+    CONF_SCAN_COMPARISON,
     NAME,
 )
 
@@ -96,6 +97,20 @@ def test_saved_preview_target_is_only_a_suggestion(monkeypatch):
     saved = asyncio.run(flow.async_step_init(values))
     assert CONF_PREVIEW_TARGET not in saved["data"]
     assert saved["data"][CONF_ALERT_WINDOW_DAYS] == 30
+
+
+def test_comparison_requires_opt_in_and_can_be_turned_off(monkeypatch):
+    flow = BreakageRadarOptionsFlow()
+    for enabled in (False, True):
+        monkeypatch.setattr(flow.config_entry, "options", {CONF_SCAN_COMPARISON: enabled} if enabled else {})
+        form = asyncio.run(flow.async_step_init())
+        field = next(key for key in form["data_schema"].schema if key == CONF_SCAN_COMPARISON)
+        default = field.default
+        assert (default() if callable(default) else default) is enabled
+
+    for value in ({}, {CONF_SCAN_COMPARISON: True}, {CONF_SCAN_COMPARISON: False}):
+        result = asyncio.run(flow.async_step_init({CONF_ALERT_WINDOW_DAYS: "30", **value}))
+        assert result["data"].get(CONF_SCAN_COMPARISON) is (True if value.get(CONF_SCAN_COMPARISON) else None)
 
 
 def test_every_offered_choice_has_a_translated_label(repo_root):

@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .comparison import COMPARISON_STATES
 from .const import (
     ATTR_DETAILS,
     ATTR_INDEX_GENERATED,
@@ -68,7 +69,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up the existing count and the target-specific preview."""
     coordinator: BreakageRadarCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([
+    sensors = [
         BreakageRadarSensor(coordinator, entry),
         UpgradePreviewSensor(coordinator, entry, "upgrade_preview"),
         PreviewDetailSensor(coordinator, entry, "target_release"),
@@ -76,7 +77,10 @@ async def async_setup_entry(
         LastCheckedSensor(coordinator, entry, "last_checked"),
         LastCheckedSensor(coordinator, entry, "last_complete_check"),
         PreviewNextStepSensor(coordinator, entry, "next_step"),
-    ])
+    ]
+    if coordinator.comparison_enabled:
+        sensors.append(ScanComparisonSensor(coordinator, entry, "scan_comparison"))
+    async_add_entities(sensors)
 
 
 class BreakageRadarSensor(RadarEntity, SensorEntity):
@@ -225,6 +229,55 @@ class UpgradePreviewSensor(PreviewEntity):
             attributes["additional_unchecked"] = len(rows) - DETAIL_ROWS
             attributes["coverage_details"] = _DIAGNOSTICS_HINT
         return attributes
+
+
+class ScanComparisonSensor(PreviewEntity):
+    """Show a compact before-and-after comparison without changing the verdict."""
+
+    _attr_translation_key = "scan_comparison"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(COMPARISON_STATES)
+    _attr_icon = "mdi:compare"
+
+    @property
+    def native_value(self) -> str:
+        return self.coordinator.scan_comparison["status"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        result = self.coordinator.scan_comparison
+        attrs = {key: result[key] for key in ("target", "baseline_scan", "current_scan", "reason") if key in result}
+        evidence = {
+            "local": "local", "public_index": "public index", "not_reported": "not reported",
+        }
+        groups = ("new", "still_reported", "not_found", "unverified")
+        for key in groups:
+            if rows := result.get(key):
+                shown = []
+                for row in rows[:DETAIL_ROWS]:
+                    label = row["name"][:48] + (" (card)" if row["kind"] == "card" else "")
+                    if row["rule"]:
+                        label += f": {row['rule'][:64]}"
+                    if key == "unverified":
+                        before = evidence[row["baseline_evidence"]]
+                        if row["current_evidence"] == "not_compared":
+                            label += f" (saved: {before})"
+                        else:
+                            after = evidence[row["current_evidence"]]
+                            if "public index" in (before, after):
+                                label += f" (saved: {before}; latest: {after})"
+                            else:
+                                label += f" (saved: {before}; latest: {after}; incomplete local check)"
+                    shown.append(label)
+                if len(rows) > DETAIL_ROWS:
+                    shown.append(f"{len(rows) - DETAIL_ROWS} more in diagnostics")
+                    attrs["comparison_details"] = (
+                        "On the Breakage Radar integration page, open the entry menu and choose Download diagnostics."
+                    )
+                attrs[key] = f"{len(rows)}: " + " · ".join(shown)
+        if "current_scan" in attrs and not any(result[key] for key in groups):
+            attrs["summary"] = "Neither scan reported findings for this target. See Upgrade Preview for coverage."
+        return attrs
 
 
 class PreviewNextStepSensor(PreviewEntity):

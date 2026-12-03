@@ -228,6 +228,7 @@ def test_consumes_actual_integration_diagnostics():
         data=build_report(index, {"example": "1.0"}, local),
         index_url="https://example.org/index.json", alert_window_days=30,
         last_update_success=True, last_error=None,
+        comparison_enabled=False,
         scan_errors={"integrations": None, "cards": None},
     )
     hass = SimpleNamespace(data={DOMAIN: {"test": coordinator}})
@@ -385,6 +386,7 @@ def test_actual_diagnostics_preserve_card_scan_gaps(card_problem):
     coordinator = SimpleNamespace(
         data=report, index_url="https://example.org/index.json", alert_window_days=30,
         last_error=None,
+        comparison_enabled=False,
         last_update_success=True, scan_errors={"integrations": None, "cards": None},
     )
     hass = SimpleNamespace(data={DOMAIN: {"test": coordinator}})
@@ -583,6 +585,7 @@ def test_export_preserves_live_coordinator_health_without_aliasing():
     coordinator = SimpleNamespace(
         data={}, index_url="https://example.org/index.json", alert_window_days=30,
         last_update_success=False, last_error="index failed", _scan_lock=SimpleNamespace(locked=lambda: True),
+        comparison_enabled=False,
         scan_errors={"integrations": "scan failed", "cards": None},
     )
     hass = SimpleNamespace(data={DOMAIN: {"test": coordinator}})

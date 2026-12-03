@@ -160,7 +160,7 @@ def blocker_details(
     ]
 
 
-def _current_index(generated: str, now: datetime) -> bool:
+def index_is_current(generated: str, now: datetime) -> bool:
     try:
         stamp = datetime.fromisoformat(generated)
         return stamp.tzinfo is not None and timedelta(0) <= now - stamp <= _INDEX_MAX_AGE
@@ -258,7 +258,7 @@ def build_preview(
     incomplete_discovery: set[str] = frozenset(),
 ) -> dict[str, Any]:
     """A known blocker stays visible even when other coverage is incomplete."""
-    index_stale = not _current_index(index_generated, now)
+    index_stale = not index_is_current(index_generated, now)
     discovery_issues = discovery_issues or {}
     rows = [] if pending else unchecked_details(
         coverage, index_generated, discovery_issues, incomplete_discovery, index_stale=index_stale,
