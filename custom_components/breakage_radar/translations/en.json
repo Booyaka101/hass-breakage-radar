@@ -74,7 +74,7 @@
           "wait_for_index": "Index out of date. Try Scan now later",
           "check_logs": "Local check failed. Check Home Assistant logs",
           "update_radar": "Unsupported rule. Check for a Radar update",
-          "review_unchecked_files": "Open Upgrade preview for coverage details",
+          "review_unchecked_files": "See what wasn't checked in Preview details",
           "review_unknown_deadlines": "Removal date unknown. Check Repairs",
           "rescan": "No current local check. Press Scan now",
           "inventory_changed": "Installed inventory changed. Press Scan now"
@@ -110,7 +110,8 @@
           "unchecked_2": {"name": "Coverage gap 2"},
           "unchecked_3": {"name": "Coverage gap 3"},
           "unchecked_4": {"name": "Coverage gap 4"},
-          "additional_unchecked": {"name": "More coverage gaps in diagnostics"}
+          "additional_unchecked": {"name": "More coverage gaps in diagnostics"},
+          "coverage_details": {"name": "Where to find the full list"}
         }
       }
     },
