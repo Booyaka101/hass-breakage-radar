@@ -4,6 +4,12 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.24.1 - 2026-12-03
+
+- Require a current, verified match in installed code before opening a Repair or showing a confirmed Upgrade Preview blocker. Public-index-only and ambiguous matches remain visible for review. (#91)
+- Skip recognised older-version compatibility fallbacks while still reporting reachable deprecated uses.
+- Keep previously verified Repairs marked for recheck after incomplete scans, without carrying them over to a known newer integration version or opening duplicate alerts.
+
 ## 1.24.0 - 2026-12-03
 
 - Make it easier to find the full list of coverage gaps from Upgrade Preview. (#87)
