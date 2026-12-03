@@ -93,12 +93,12 @@ views:
           ### Upgrade checklist
 
           {% if review %}
-          - **Review before upgrading:** {{ review | e }}. See Target blockers below for evidence and links.
+          <p><strong>Review before upgrading:</strong> {{ review | e }}. See Target blockers below for evidence and links.</p>
           {% endif %}
           {% if test_cards %}
-          - **Plan a manual test on the target release** for cards you use: {{ test_cards | e }}. See Coverage gaps below for what Radar could not check.
+          <p><strong>Test cards you use on the target release:</strong> {{ test_cards | e }}. Open dashboards that use them, check that they display correctly, and try the controls you rely on.</p>
           {% endif %}
-          - {{ state_attr(preview, 'plan_recheck') | e }}
+          <p>{{ state_attr(preview, 'plan_recheck') | e }}</p>
           {% endif %}
 
           {% if status == 'index_stale' or states(step) == 'wait_for_index' %}

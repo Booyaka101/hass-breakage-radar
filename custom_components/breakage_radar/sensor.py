@@ -23,6 +23,10 @@ from .coordinator import BreakageRadarCoordinator
 from .entity import RadarEntity
 from .preview import DETAIL_ROWS, NEXT_STEPS, PREVIEW_STATES, valid_target
 
+_DIAGNOSTICS_HINT = (
+    "On the Breakage Radar integration page, open the entry menu and choose Download diagnostics."
+)
+
 
 def _checklist_attributes(preview: dict[str, Any]) -> dict[str, str]:
     """A bounded checklist from current evidence, not a compatibility verdict."""
@@ -33,7 +37,7 @@ def _checklist_attributes(preview: dict[str, Any]) -> dict[str, str]:
     ):
         return {}
 
-    def summarize(items: list[dict[str, str]], label: Callable[[dict[str, str]], str]) -> str:
+    def summarize(items: list[dict[str, Any]], label: Callable[[dict[str, Any]], str]) -> str:
         names = [label(item) for item in items[:DETAIL_ROWS]]
         if len(items) > DETAIL_ROWS:
             names.append(f"{len(items) - DETAIL_ROWS} more")
@@ -48,6 +52,9 @@ def _checklist_attributes(preview: dict[str, Any]) -> dict[str, str]:
             ),
         )
     if cards := [row for row in preview.get("unchecked_details", []) if row["kind"] == "cards"]:
+        # Prefer folders with source, then index name matches, without assuming
+        # that a folder lacking either signal is not a card.
+        cards.sort(key=lambda row: (not row.get("has_local_source"), row["index_match"] != "name_only"))
         attrs["plan_test"] = summarize(cards, lambda row: row["name"][:48])
     if attrs:
         attrs["plan_recheck"] = "After changing installed integrations or cards, press Scan now."
@@ -216,7 +223,7 @@ class UpgradePreviewSensor(PreviewEntity):
             attributes[f"unchecked_{number}"] = f"{row['name'][:72]}{kind}: {reason}.{evidence}"
         if len(rows) > DETAIL_ROWS:
             attributes["additional_unchecked"] = len(rows) - DETAIL_ROWS
-            attributes["coverage_details"] = "On the Breakage Radar integration page, choose Download diagnostics."
+            attributes["coverage_details"] = _DIAGNOSTICS_HINT
         return attributes
 
 
@@ -283,6 +290,7 @@ class PreviewDetailSensor(PreviewEntity):
                 attributes[f"evidence_{number}"] = row["url"]
         if len(rows) > DETAIL_ROWS:
             attributes["additional_blockers"] = len(rows) - DETAIL_ROWS
+            attributes["blocker_details"] = _DIAGNOSTICS_HINT
         return attributes
 
 

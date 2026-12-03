@@ -124,6 +124,7 @@ def test_checklist_appears_before_findings_when_present(render):
     assert findings.index("### Upgrade checklist") < findings.index("### Target blockers")
     assert "review &lt;this&gt; (2026.12)" in findings
     assert "test &lt;this&gt;" in findings
+    assert "Open dashboards that use them" in findings
     assert "Press Scan now after making changes." in findings
     assert "Upgrade checklist" not in render("no_known_blockers", "recheck_after_updates", "0")[1]
 

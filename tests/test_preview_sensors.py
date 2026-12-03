@@ -4,14 +4,16 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.breakage_radar.preview import DETAIL_ROWS
-from custom_components.breakage_radar.sensor import PreviewNextStepSensor, UpgradePreviewSensor
+from custom_components.breakage_radar.sensor import (
+    PreviewDetailSensor, PreviewNextStepSensor, UpgradePreviewSensor,
+)
 
 
-def preview_sensor(cls, preview, *, index_available=True):
+def preview_sensor(cls, preview, *, index_available=True, key="preview"):
     coordinator = SimpleNamespace(
         last_update_success=index_available, data={"upgrade_preview": preview},
     )
-    return cls(coordinator, SimpleNamespace(entry_id="test"), "preview")
+    return cls(coordinator, SimpleNamespace(entry_id="test"), key)
 
 
 def coverage_row(name, kind="cards"):
@@ -40,6 +42,25 @@ def test_next_step_keeps_state_key_and_translates_label(repo_root):
         attrs = sensors["upgrade_preview"]["state_attributes"]
         assert attrs["coverage_details"]["name"] == "Where to find the full list"
         assert {"plan_review", "plan_test", "plan_recheck"} <= attrs.keys()
+        assert sensors["what_needs_attention"]["state_attributes"]["blocker_details"] == attrs["coverage_details"]
+
+
+@pytest.mark.parametrize("overflow", [0, 2])
+def test_blocker_overflow_points_to_the_full_diagnostics(overflow):
+    rows = [
+        {"kind": "integration", "name": f"fixture-{i}", "deadline": "2026.12",
+         "installed_version": "1.0", "scanned_version": "1.0", "source": "local",
+         "evidence": "No verified fix.", "url": ""}
+        for i in range(DETAIL_ROWS + overflow)
+    ]
+    sensor = preview_sensor(PreviewDetailSensor, {
+        "status": "action_needed", "blocker_count": len(rows), "blocker_details": rows,
+    }, key="what_needs_attention")
+    attrs = sensor.extra_state_attributes
+    assert sensor.native_value == str(len(rows))
+    assert sum(f"blocker_{i}" in attrs for i in range(1, len(rows) + 1)) == DETAIL_ROWS
+    assert attrs.get("additional_blockers") == (overflow or None)
+    assert ("Download diagnostics" in attrs.get("blocker_details", "")) == bool(overflow)
 
 
 def test_checklist_separates_blockers_from_manual_tests_and_bounds_both():
@@ -55,7 +76,9 @@ def test_checklist_separates_blockers_from_manual_tests_and_bounds_both():
         "blocker_details": blockers,
         "unchecked_details": [
             coverage_row("unchecked-integration", "integrations"),
-            *[coverage_row(f"card-{i}") for i in range(6)],
+            *[coverage_row(f"folder-{i}") for i in range(4)],
+            {**coverage_row("index-match"), "index_match": "name_only"},
+            {**coverage_row("local-bundle"), "has_local_source": True},
         ],
     })
     attrs = sensor.extra_state_attributes
@@ -63,7 +86,8 @@ def test_checklist_separates_blockers_from_manual_tests_and_bounds_both():
     assert attrs["plan_review"] == (
         "first (HA 2026.9) · second (card, HA 2026.10) · other-0 (HA 2026.12) · other-1 (HA 2026.12) · 1 more"
     )
-    assert attrs["plan_test"] == "card-0 · card-1 · card-2 · card-3 · 2 more"
+    assert attrs["plan_test"] == "local-bundle · index-match · folder-0 · folder-1 · 2 more"
+    assert attrs["unchecked_2"].startswith("folder-0")
     assert "Scan now" in attrs["plan_recheck"]
 
 
