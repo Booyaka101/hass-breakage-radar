@@ -89,7 +89,12 @@
         }
       },
       "last_checked": {"name": "Last checked"},
-      "last_complete_check": {"name": "Last full local scan"},
+      "last_complete_check": {
+        "name": "Last full local scan",
+        "state_attributes": {
+          "reason": {"name": "Why this hasn't updated"}
+        }
+      },
       "next_step": {
         "name": "Next step",
         "state": {

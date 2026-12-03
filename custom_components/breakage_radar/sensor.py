@@ -369,3 +369,38 @@ class LastCheckedSensor(PreviewEntity):
     def native_value(self) -> datetime | None:
         stamp = self._preview.get(self._stamp_key)
         return datetime.fromisoformat(stamp) if stamp else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self._attr_translation_key != "last_complete_check":
+            return None
+        if not self.coordinator.last_update_success:
+            return {"reason": "The latest index download failed."}
+        preview = self._preview
+        if preview.get("full_local_scan"):
+            return {}
+        coverage = preview.get("coverage_state")
+        if not preview or coverage == "checking":
+            reason = "A local scan is still running."
+        elif coverage == "failed":
+            reason = "The latest local scan failed. Check Home Assistant logs."
+        elif preview.get("index_stale"):
+            reason = "The public index is out of date."
+        elif coverage == "stale":
+            reason = "No current local scan has finished yet. Press Scan now."
+        elif coverage == "limited":
+            parts = []
+            if unchecked := len(preview.get("unchecked_details") or ()):
+                parts.append(f"{unchecked} {'component' if unchecked == 1 else 'components'} not fully checked locally")
+            if unconfirmed := preview.get("unconfirmed_count", 0):
+                parts.append(f"{unconfirmed} unconfirmed {'match' if unconfirmed == 1 else 'matches'}")
+            if unsupported := preview.get("unsupported_rule_count", preview.get("unchecked_rules", 0)):
+                parts.append(f"{unsupported} unsupported {'rule' if unsupported == 1 else 'rules'}")
+            detail = f" ({', '.join(parts)})" if parts else ""
+            reason = (
+                f"Latest scan had coverage gaps{detail}. "
+                "Only updates after a full local scan; see Upgrade preview details."
+            )
+        else:
+            reason = "No full local scan has completed since Radar loaded."
+        return {"reason": reason}
