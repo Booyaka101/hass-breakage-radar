@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.24.3 - 2026-12-03
+
+- Recognise annotated and aliased `UnitOfDensity`/`UnitOfRatio` concentration fallbacks, `Undefined` -> `UNDEFINED` `ImportError` fallbacks, and component-local Home Assistant version constants (such as `HA_VERSION = (MAJOR_VERSION, MINOR_VERSION)`) in older-version guards. (#91, #96)
+
 ## 1.24.2 - 2026-12-03
 
 - Add a `reason` attribute on the `Last full local scan` diagnostic sensor explaining why it is blank or behind `Last checked` (for example, when coverage is limited by minified or compressed card bundles). (#93, #94)
