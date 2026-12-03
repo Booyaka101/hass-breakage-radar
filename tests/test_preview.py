@@ -201,6 +201,11 @@ def test_public_index_coverage_never_counts_as_a_full_local_scan():
     )
     assert rows["ambiguous"]["index_match"] == "ambiguous"
     assert rows["missing"]["index_match"] == "none"
+    assert rows["partial"]["has_local_source"]
+    assert not rows["missing"].get("has_local_source")
+    assert not any(
+        row.get("has_local_source") for row in unchecked_details(coverage, "new-index", {}, set())
+    )
     stale_rows = unchecked_details(coverage, stamp, {}, set(), index_stale=True)
     indexed = next(row for row in stale_rows if row["name"] == "indexed")
     assert (indexed["state"], indexed["index_match"]) == ("not_checked", "stale")
