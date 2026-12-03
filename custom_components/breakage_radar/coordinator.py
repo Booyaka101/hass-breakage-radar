@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -23,6 +23,7 @@ from .const import (
     DOMAIN,
     FETCH_TIMEOUT,
     INDEX_URL,
+    REPORT_WINDOW_DAYS,
     UPDATE_INTERVAL,
 )
 from .discovery import discover_cards, discover_installed
@@ -50,7 +51,9 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         hass: HomeAssistant,
         index_url: str = INDEX_URL,
         alert_window_days: int = ALERT_WINDOW_DAYS,
+        report_window_days: int = REPORT_WINDOW_DAYS,
         ignored_domains: Iterable[str] = (),
+        snoozed_domains: Mapping[str, str] | None = None,
         preview_target: str = "",
         comparison_enabled: bool = False,
     ) -> None:
@@ -62,7 +65,9 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.index_url = index_url
         self.alert_window_days = alert_window_days
+        self.report_window_days = report_window_days
         self.ignored_domains = tuple(ignored_domains)
+        self.snoozed_domains = dict(snoozed_domains or {})
         self.preview_target = preview_target
         self.comparison_enabled = comparison_enabled
         self.last_error: str | None = None
@@ -289,7 +294,9 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             today=now.date(),
             now=now,
             alert_window_days=self.alert_window_days,
+            report_window_days=self.report_window_days,
             ignored_domains=self.ignored_domains,
+            snoozed_domains=self.snoozed_domains,
             cards=self._cards,
             local_card_scan=self._card_scan,
             preview_target=self.preview_target or next_stable(current_version),
@@ -325,13 +332,14 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             }
             for kind, part in report["scan_coverage"].items()
         }
-        report["repair_ignored_domains"] = self.ignored_domains
+        effective_ignored = tuple(sorted(set(self.ignored_domains) | report["snoozed_domains"].keys()))
+        report["repair_ignored_domains"] = effective_ignored
         if self.comparison_enabled:
             self._comparison_used_cache = bool(
                 (local_scan or {}).get("cached_domains") or (self._card_scan or {}).get("cached_cards")
             )
             self._comparison_snapshot = None if self._comparison_used_cache else snapshot(
-                report, rules_fingerprint(index.get("rules", []), ""), self.ignored_domains,
+                report, rules_fingerprint(index.get("rules", []), ""), effective_ignored,
             )
         _LOGGER.debug(
             "Breakage Radar: %d of %d custom integrations affected "
@@ -411,7 +419,11 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     for kind, result in (("integrations", scan), ("cards", card_scan))
                     if result is None or result.get("discovery_incomplete")
                 }
-                ignored = set(self.ignored_domains)
+                today_iso = datetime.now(UTC).date().isoformat()
+                ignored = set(self.ignored_domains) | {
+                    domain for domain, until in self.snoozed_domains.items()
+                    if isinstance(until, str) and until > today_iso
+                }
                 self._discovery_disagreements = {
                     "integrations": (
                         (scan or {}).get("domains", {}).keys() ^ discovered_versions.keys()

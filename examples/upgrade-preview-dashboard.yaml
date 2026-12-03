@@ -170,7 +170,8 @@ views:
           {% endif %}
           {% endif %}
 
-           {% set stamp = as_datetime(states('sensor.breakage_radar_last_complete'), none) %}
+           {% set raw = state_attr('sensor.breakage_radar_last_checked', 'last_full_local_scan') %}
+           {% set stamp = as_datetime(raw, none) if raw and raw != 'Not yet' else none %}
            **Last full local scan:** {{ as_local(stamp).strftime('%Y-%m-%d %H:%M') if stamp else 'Not yet' }}
       - type: entities
         title: Scan history and scope

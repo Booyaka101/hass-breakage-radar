@@ -9,7 +9,6 @@ from typing import Any
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .comparison import COMPARISON_STATES
@@ -75,7 +74,6 @@ async def async_setup_entry(
         PreviewDetailSensor(coordinator, entry, "target_release"),
         PreviewDetailSensor(coordinator, entry, "what_needs_attention"),
         LastCheckedSensor(coordinator, entry, "last_checked"),
-        LastCheckedSensor(coordinator, entry, "last_complete_check"),
         PreviewNextStepSensor(coordinator, entry, "next_step"),
     ]
     if coordinator.comparison_enabled:
@@ -143,7 +141,9 @@ class BreakageRadarSensor(RadarEntity, SensorEntity):
             "imminent_count": data.get("imminent_count", 0),
             "earliest_release": data.get("earliest_release"),
             "alert_window_days": data.get("alert_window_days", 0),
+            "report_window_days": data.get("report_window_days", 0),
             "ignored_domains": data.get("ignored_domains", []),
+            "snoozed_domains": data.get("snoozed_domains", {}),
             "total_findings": data.get("total_findings", 0),
             "details_truncated": data.get("total_findings", 0) > len(findings),
             "installed_count": data.get("installed_count", 0),
@@ -372,27 +372,30 @@ class LastCheckedSensor(PreviewEntity):
     ) -> None:
         super().__init__(coordinator, entry, key)
         self._attr_translation_key = key
-        self._stamp_key = "last_scan" if key == "last_checked" else key
-        if key == "last_complete_check":
-            self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def native_value(self) -> datetime | None:
-        stamp = self._preview.get(self._stamp_key)
+        stamp = self._preview.get("last_scan")
         return datetime.fromisoformat(stamp) if stamp else None
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any] | None:
-        if self._attr_translation_key != "last_complete_check":
-            return None
-        if self._scanning:
-            return {"reason": "A local scan is still running."}
-        if not self.coordinator.last_update_success:
-            return {"reason": "The latest index download failed."}
+    def extra_state_attributes(self) -> dict[str, Any]:
         preview = self._preview
-        if preview.get("full_local_scan"):
-            return {}
+        attrs: dict[str, Any] = {
+            "last_full_local_scan": preview.get("last_complete_check") or "Not yet",
+        }
+        if self._scanning:
+            attrs["coverage_state"] = "checking"
+            attrs["reason"] = "A local scan is still running."
+            return attrs
+        if not self.coordinator.last_update_success:
+            attrs["reason"] = "The latest index download failed."
+            return attrs
         coverage = preview.get("coverage_state")
+        if coverage:
+            attrs["coverage_state"] = coverage
+        if preview.get("full_local_scan"):
+            return attrs
         if not preview or coverage == "checking":
             reason = "A local scan is still running."
         elif coverage == "failed":
@@ -412,8 +415,9 @@ class LastCheckedSensor(PreviewEntity):
             detail = f" ({', '.join(parts)})" if parts else ""
             reason = (
                 f"Latest scan had coverage gaps{detail}. "
-                "Only updates after a full local scan; see Upgrade preview details."
+                "Full local scan only updates when every component is checked locally; see Upgrade preview details."
             )
         else:
             reason = "No full local scan has completed since Radar loaded."
-        return {"reason": reason}
+        attrs["reason"] = reason
+        return attrs

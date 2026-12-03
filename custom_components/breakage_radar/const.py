@@ -36,9 +36,20 @@ CONF_ALERT_WINDOW_DAYS: Final = "alert_window_days"
 #: Offered in the options flow, in days.
 ALERT_WINDOW_CHOICES: Final = (30, 60, 90, 180, 365)
 
+#: Optional horizon for Repairs and affected counts (0 = report all deadlines).
+REPORT_WINDOW_DAYS: Final = 0
+CONF_REPORT_WINDOW_DAYS: Final = "report_window_days"
+REPORT_WINDOW_CHOICES: Final = (0, 90, 180, 270, 365)
+
 #: Domains the user does not want reported at all. Empty by default; nothing is
 #: ever excluded on their behalf.
 CONF_IGNORED_DOMAINS: Final = "ignored_domains"
+#: Temporary per-domain suppressions stored as ``{domain: "YYYY-MM-DD"}``.
+CONF_SNOOZED_DOMAINS: Final = "snoozed_domains"
+CONF_SNOOZE_DOMAINS: Final = "snooze_domains"
+CONF_SNOOZE_DAYS: Final = "snooze_days"
+SNOOZE_DAYS_DEFAULT: Final = 30
+SNOOZE_DAYS_CHOICES: Final = (30, 60, 90, 180)
 CONF_PREVIEW_TARGET: Final = "preview_target"
 CONF_SCAN_COMPARISON: Final = "scan_comparison"
 

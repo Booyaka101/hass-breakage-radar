@@ -88,6 +88,11 @@ def test_verdicts(render, status, step, label, link):
     assert ("earlier warnings in Repairs" in headline) == (status == "index_unavailable")
     assert ("Unchecked code could still contain blockers" in findings) == (status == "no_blockers_limited")
     assert "**Last full local scan:** Not yet" in findings
+    _, with_full = render(
+        status, step, "1",
+        other={"last_checked": ("2026-12-03T12:00:00+00:00", {"last_full_local_scan": "2026-12-03T12:00:00+00:00"})},
+    )
+    assert "**Last full local scan:** 2026-12-03 12:00" in with_full
 
 
 @pytest.mark.parametrize("legacy", [False, True])
