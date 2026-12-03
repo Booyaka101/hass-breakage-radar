@@ -6,6 +6,8 @@ and `pyproject.toml` versions always agree (enforced by a test).
 
 ## Unreleased
 
+- Make it easier to find the full list of coverage gaps from Upgrade Preview. (#87)
+
 ## 1.23.2 - 2026-12-02
 
 - Show what Upgrade Preview could check when some integrations or cards cannot

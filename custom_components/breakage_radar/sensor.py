@@ -184,6 +184,7 @@ class UpgradePreviewSensor(PreviewEntity):
             attributes[f"unchecked_{number}"] = f"{row['name'][:72]}{kind}: {reason}.{evidence}"
         if len(rows) > DETAIL_ROWS:
             attributes["additional_unchecked"] = len(rows) - DETAIL_ROWS
+            attributes["coverage_details"] = "On the Breakage Radar integration page, choose Download diagnostics."
         return attributes
 
 
