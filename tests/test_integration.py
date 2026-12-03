@@ -12,11 +12,11 @@ import json
 import re
 
 import pytest
-from conftest import FakeCoordinator
+from conftest import FakeCoordinator, report_with_confirmed_fixtures as build_report
 
 from custom_components.breakage_radar.const import ATTR_SCHEDULE, MAX_DETAILS
 from custom_components.breakage_radar.discovery import discover_installed
-from custom_components.breakage_radar.report import build_report, validate_index
+from custom_components.breakage_radar.report import validate_index
 from custom_components.breakage_radar.sensor import BreakageRadarSensor
 
 # --------------------------------------------------------------------------- #
@@ -196,7 +196,7 @@ def test_worked_example_report(sample_index):
             "file": "custom_components/fixture_tracker/device_tracker.py",
             "line": 12,
             "confidence": "high",
-            "source": "index",
+            "source": "local",
             "when": "upcoming",
             "days_until": None,
             "due": "May 2027",

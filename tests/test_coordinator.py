@@ -89,7 +89,7 @@ def test_first_update_does_not_wait_for_the_scan(coordinator, monkeypatch):
     # ...but scheduled it in the background,
     assert len(coordinator.hass.background_tasks) == 1
     # and still produced a usable index-based report meanwhile.
-    assert report["affected_domains"] == ["fixture_tracker"]
+    assert report["affected_domains"] == []
     assert report["details"][0]["source"] == "index"
     assert report["local_scan_enabled"] is False
     assert report["upgrade_preview"]["status"] == "scanning"
@@ -182,7 +182,7 @@ def test_preview_discloses_unsupported_rules(coordinator, sample_index, deadline
     assert preview["unchecked_rules"] == missing
 
 
-def test_partial_local_hit_does_not_hide_a_different_index_blocker(coordinator, sample_index):
+def test_partial_local_hit_does_not_hide_a_different_index_match(coordinator, sample_index):
     coordinator.preview_target = "2027.5"
     sample_index["generated_utc"] = datetime.now(UTC).isoformat()
     sample_index["rules"].append({
@@ -205,9 +205,10 @@ def test_partial_local_hit_does_not_hide_a_different_index_blocker(coordinator, 
     async def run():
         await refresh()
         report = coordinator.data
-        assert report["upgrade_preview"]["status"] == "action_needed_incomplete"
+        assert report["upgrade_preview"]["status"] == "incomplete"
+        assert report["upgrade_preview"]["unconfirmed_count"] == 1
         assert [(d["breaks_in"], d["source"]) for d in report["details"]] == [
-            ("2027.4", "index"), ("2027.6", "local"),
+            ("2027.6", "local"), ("2027.4", "index"),
         ]
 
         unreadable.write_text("VALUE = 1\n", encoding="utf-8")
@@ -406,7 +407,7 @@ def test_a_failed_scan_keeps_the_index_results(coordinator, monkeypatch):
         return report
 
     report = asyncio.run(run())
-    assert report["affected_domains"] == ["fixture_tracker"]
+    assert report["affected_domains"] == []
     assert report["details"][0]["source"] == "index"
     # Keep the index evidence, but don't leave the preview stuck on "Checking".
     assert coordinator.data["details"] == report["details"]
@@ -476,9 +477,10 @@ def test_version_change_after_discovery_cannot_hide_index_warning(coordinator, s
         (path / "device_tracker.py").write_text("VALUE = 1\n", encoding="utf-8")
         await coordinator.hass.background_tasks.pop()
         preview = coordinator.data["upgrade_preview"]
-        assert preview["status"] == "action_needed_incomplete"
+        assert preview["status"] == "incomplete"
         assert preview["next_step"] == "inventory_changed"
-        assert preview["blocker_details"][0]["source"] == "index"
+        assert preview["blocker_count"] == 0
+        assert preview["unconfirmed_details"][0]["name"] == "fixture_tracker"
         assert preview["last_complete_check"] is None
         assert coordinator.data["scan_coverage"]["integrations"]["discovered_versions"] == {
             "fixture_tracker": "0.2.0",
@@ -550,7 +552,7 @@ def test_summary_drops_verified_fix_while_retaining_an_unchecked_warning(
         (other / "device_tracker.py").write_text("def incomplete(\n", encoding="utf-8")
         issue = await refresh()
         assert issue["translation_key"] == "integrations_affected_incomplete"
-        assert issue["data"] == {"integrations:other_tracker": 1}
+        assert issue["data"] == {"integrations:other_tracker": 2}
         assert issue["translation_placeholders"]["count"] == "1"
         assert "fixture_tracker" not in issue["translation_placeholders"]["resolution_summary"]
         (other / "device_tracker.py").write_text("VALUE = 1\n", encoding="utf-8")

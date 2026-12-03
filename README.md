@@ -982,6 +982,12 @@ relevant existing report if there is one. That is what lets a notification say
 the same issue. A closed issue can include GitHub's closure reason, but even
 “completed” is not evidence that a fix shipped. This metadata is optional.
 
+Repairs and confirmed Upgrade preview blockers require a match in the installed
+source. Matches from the public index alone, or matches whose receiver or
+operation could not be verified, are listed for review instead. Radar skips
+recognised older-version fallbacks, but a scan is not a runtime test. These
+rules for Home Assistant notifications do not change the CLI's exit-code policy.
+
 If a local scan still finds a problem in an installed integration, Repairs can
 point to a newer HACS catalog tag whose source Radar scanned without detecting
 the finding. Evidence is specific to that Python finding: other findings can

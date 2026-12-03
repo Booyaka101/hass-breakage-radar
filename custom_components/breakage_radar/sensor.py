@@ -84,7 +84,7 @@ async def async_setup_entry(
 
 
 class BreakageRadarSensor(RadarEntity, SensorEntity):
-    """Number of installed custom integrations with at least one finding."""
+    """Number of installed custom integrations with a locally verified finding."""
 
     _attr_translation_key = "affected"
     _attr_icon = "mdi:radar"
@@ -132,7 +132,7 @@ class BreakageRadarSensor(RadarEntity, SensorEntity):
             for detail in data.get("details", [])[:MAX_SENSOR_FINDINGS]
         ]
         attributes: dict[str, Any] = {
-            "count_scope": "Integrations with findings across all deadlines. Cards are not counted here.",
+            "count_scope": "Integrations with locally verified findings across all deadlines. Cards are not counted here.",
             ATTR_SCHEDULE: data.get("schedule", []),
             ATTR_DETAILS: findings,
             ATTR_INDEX_GENERATED: data.get("index_generated_utc", ""),
@@ -198,9 +198,12 @@ class UpgradePreviewSensor(PreviewEntity):
         attributes.update(_checklist_attributes(self._preview))
         if coverage_state := self._preview.get("coverage_state"):
             attributes["coverage_state"] = coverage_state
-        for key in ("unchecked_rules", "unknown_deadlines", "later_deadlines"):
+        for key in ("unchecked_rules", "unknown_deadlines", "later_deadlines", "unconfirmed_count"):
             if self._preview.get(key):
                 attributes[key] = self._preview[key]
+        for number, row in enumerate(self._preview.get("unconfirmed_details", [])[:DETAIL_ROWS], 1):
+            kind = " (card)" if row["kind"] == "card" else ""
+            attributes[f"unconfirmed_{number}"] = f"{row['name'][:72]}{kind}: {row['reason'][:150]}"
         if counts := self._preview.get("coverage_counts"):
             summary = " · ".join(
                 f"{counts[key]} {label}" for key, label in (

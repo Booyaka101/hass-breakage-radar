@@ -21,7 +21,8 @@ from custom_components.breakage_radar.repairs import (
     MAX_SCHEDULE_LINES,
     format_schedule,
 )
-from custom_components.breakage_radar.report import build_report, describe_when
+from conftest import report_with_confirmed_fixtures as build_report
+from custom_components.breakage_radar.report import describe_when
 
 
 @pytest.fixture
@@ -654,7 +655,6 @@ def test_without_upstream_facts_it_still_links_the_search(sample_index):
 def test_the_link_searches_for_the_bare_name_of_a_dotted_symbol(sample_index):
     """An issue search for `StateVacuumEntity.battery_level` whole finds
     nothing anyone wrote; `battery_level` finds the report."""
-    from custom_components.breakage_radar.report import build_report
 
     index = json.loads(json.dumps(sample_index))
     for rule in index["rules"]:

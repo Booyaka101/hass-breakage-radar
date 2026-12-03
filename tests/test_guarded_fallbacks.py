@@ -145,7 +145,7 @@ def test_fallback_analysis_only_runs_for_a_matching_call(monkeypatch, shipped_ma
     def unexpected(*_):
         pytest.fail("No finding means there is no fallback to classify.")
 
-    monkeypatch.setattr(rules_engine, "_guarded_fallback_lines", unexpected)
+    monkeypatch.setattr(rules_engine._MatchEvidence, "paired_fallback", unexpected)
     assert not _hits(_DEVICE.replace(_OLD_DEVICE, "pass"), _DEVICE_RULE, shipped_matchable_rules)
     assert not _hits(
         _ASTRAL.replace("get_astral_location(hass)[0]", "None"),

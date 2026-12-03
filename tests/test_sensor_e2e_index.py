@@ -34,7 +34,8 @@ def test_the_published_index_drives_the_shipped_sensor(published_index):
 
     report = build_report(published_index, installed, current_version="2026.9")
     assert report["installed_count"] == len(installed)
-    assert report["affected_count"] == len(installed)
-    assert sorted(report["affected_domains"]) == sorted(installed)
+    assert report["affected_count"] == 0
+    assert {detail["domain"] for detail in report["details"]} == set(installed)
+    assert all(detail["when"] == "unconfirmed" for detail in report["details"])
     assert report["total_findings"] >= len(installed)
-    assert report["schedule"], "an affected box must get a dated schedule"
+    assert not report["schedule"], "public matches alone do not establish deadlines for installed code"

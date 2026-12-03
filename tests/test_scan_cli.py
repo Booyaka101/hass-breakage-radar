@@ -519,6 +519,11 @@ def test_newer_tag_evidence_reaches_repairs_without_clearing_the_warning(tmp_pat
         },
         current_version="2027.5",
     )
+    if case in ("scan_version_changed", "stale_local_rules"):
+        assert report["broken_now"] == {}
+        assert report["links"] == {}
+        assert report["details"][0]["when"] == "unconfirmed"
+        return
     assert report["broken_now"] == {"one": "2027.5"}
     assert report["total_findings"] == len(local_findings)
     where = describe_links(report["links"]["one"])

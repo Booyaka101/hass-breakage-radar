@@ -215,7 +215,10 @@ def _with_scan_note(previous: str) -> str:
 def _retain_issue(hass: HomeAssistant, issue_id: str, issue) -> None:
     """Keep a live warning, or leave a stored dismissal alone until a new finding."""
     # Home Assistant only stores the dismissal for nonpersistent issues.
-    if issue is None or issue.severity is None or issue.translation_key is None:
+    if (
+        issue is None or issue.severity is None or issue.translation_key is None
+        or not (issue.data or {}).get("local_evidence")
+    ):
         return
     placeholders = dict(issue.translation_placeholders or {})
     placeholders["where"] = _with_scan_note(placeholders.get("where", ""))
@@ -266,6 +269,7 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
                 is_fixable=False,
                 is_persistent=False,
                 severity=ir.IssueSeverity.ERROR,
+                data={"local_evidence": True},
                 translation_key=key,
                 translation_placeholders={
                     "domain": name,
@@ -295,6 +299,7 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
                 is_fixable=False,
                 is_persistent=False,
                 severity=ir.IssueSeverity.WARNING,
+                data={"local_evidence": True},
                 translation_key=key,
                 translation_placeholders={
                     "domain": name,
@@ -328,7 +333,11 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
                 name = issue_id[len(prefix):]
                 if name not in current:
                     if name not in promoted and _unverified(report, kind, name):
-                        _retain_issue(hass, issue_id, registry.async_get_issue(DOMAIN, issue_id))
+                        issue = registry.async_get_issue(DOMAIN, issue_id)
+                        if issue and (issue.data or {}).get("local_evidence"):
+                            _retain_issue(hass, issue_id, issue)
+                        elif issue and issue.severity is not None:
+                            ir.async_delete_issue(hass, DOMAIN, issue_id)
                     else:
                         ir.async_delete_issue(hass, DOMAIN, issue_id)
                 break
@@ -345,7 +354,7 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
     summarised_cards = report.get("summarised_cards") or []
     everything = set(summarised) | set(summarised_cards)
     members = {
-        f"{kind}:{name}": 1
+        f"{kind}:{name}": 2
         for kind, names in (("integrations", summarised), ("cards", summarised_cards))
         for name in names
     }
@@ -358,11 +367,12 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
                 own_alerts = ("broken_now", "imminent") if kind == "integrations" else (
                     "broken_now_cards", "imminent_cards"
                 )
-                if _unverified(report, kind, name) and not any(
+                # v1.24 and earlier used 1 even for public-index-only warnings.
+                if previous.data[member] == 2 and _unverified(report, kind, name) and not any(
                     name in report.get(bucket, {}) for bucket in own_alerts
                 ):
                     retained.append((kind, name))
-                    members[member] = 1
+                    members[member] = 2
     if not members:
         ir.async_delete_issue(hass, DOMAIN, ISSUE_ID)
         return

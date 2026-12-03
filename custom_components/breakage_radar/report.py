@@ -8,7 +8,7 @@ scanning in :mod:`.scanner`.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import date
 from typing import Any
 
@@ -178,13 +178,14 @@ def build_report(
     cards: Iterable[str] = (),
     local_card_scan: dict[str, Any] | None = None,
     preview_target: str = "",
+    unavailable_scans: Collection[str] = (),
 ) -> dict[str, Any]:
     """Match installed custom integrations against the published index.
 
     Local scan results replace the index's for the same domain, since they
     describe the bytes actually installed. A domain the scan could not read
-    falls back to the index, and a local "clean" reached with no rules in play
-    never overrides an index finding.
+    falls back to the index for context, not for Repairs or confirmed blockers.
+    A local "clean" reached with no rules never overrides an index finding.
 
     Findings are levelled as ``broken_now`` (running version has reached the
     deadline, decided by version comparison so it is exact), ``imminent``
@@ -263,6 +264,7 @@ def build_report(
     details: list[dict[str, Any]] = []
     preview_deadlines: set[tuple[str, str, str]] = set()
     preview_findings: list[tuple[str, dict[str, Any]]] = []
+    preview_uncertain: dict[tuple[str, str], dict[str, str]] = {}
     affected: list[str] = []
     clean: list[str] = []
     unknown: list[str] = []
@@ -280,12 +282,19 @@ def build_report(
     link_ranks: dict[tuple[str, str], tuple[tuple[int, ...], int]] = {}
     local_versions = (local_scan or {}).get("discovered_versions") or {}
     scanned_index = (local_scan or {}).get("index_generated_utc")
-    scanned_rules = (local_scan or {}).get("rules_fingerprint")
+    expected_rules = rules_fingerprint(
+        index.get("rules", []), current_version or index.get("core_version", ""),
+    )
+
+    def _same_scan_rules(scan: dict[str, Any] | None) -> bool:
+        fingerprint = (scan or {}).get("rules_fingerprint")
+        return not fingerprint or fingerprint == expected_rules
+
     # Today's index need not have different rules from yesterday's. Compare
     # the scan input, not just the timestamp, when the scanner provides it.
     comparable_scan = bool(release_scans and local_versions) and (
-        scanned_rules == rules_fingerprint(index.get("rules", []), current_version)
-        if scanned_rules
+        _same_scan_rules(local_scan)
+        if (local_scan or {}).get("rules_fingerprint")
         else not scanned_index or scanned_index == index.get("generated_utc")
     )
 
@@ -310,14 +319,13 @@ def build_report(
         source: str,
         entry: dict[str, Any] | None,
         kind: str = "integration",
+        *, local_current: bool = True,
     ) -> None:
         if kind == "card":
-            if domain not in affected_cards:
-                affected_cards.append(domain)
+            affected_names = affected_cards
             broken_bucket, imminent_bucket = broken_now_cards, imminent_cards
         else:
-            if domain not in affected:
-                affected.append(domain)
+            affected_names = affected
             broken_bucket, imminent_bucket = broken_now, imminent
         installed_version = installed.get(domain, "") if kind == "integration" else ""
         candidate = {}
@@ -336,14 +344,27 @@ def build_report(
         } if candidate else set()
         for finding in findings:
             release = str(finding.get("breaks_in", ""))
-            bucket = by_release.setdefault(release, [])
-            if domain not in bucket:
-                bucket.append(domain)
-            when = _when(release)
+            uncertainty = (
+                "Public index match; installed source did not confirm it" if source == "index"
+                else "Installed source was not verified in the current scan" if not local_current
+                else finding.get("uncertainty", "")
+            )
+            if not uncertainty:
+                if domain not in affected_names:
+                    affected_names.append(domain)
+                bucket = by_release.setdefault(release, [])
+                if domain not in bucket:
+                    bucket.append(domain)
+            when = "unconfirmed" if uncertainty else _when(release)
             days = _days_until(release)
             rule = rules.get(finding.get("rule_id"), {})
-            if preview_target:
-                preview_deadlines.add((kind, domain, str(rule.get("breaks_in", release))))
+            rule_deadline = str(rule.get("breaks_in", release))
+            if not uncertainty and preview_target:
+                preview_deadlines.add((kind, domain, rule_deadline))
+            elif uncertainty and valid_target(preview_target) and deadline_in_scope(rule_deadline, preview_target):
+                preview_uncertain.setdefault((kind, domain), {
+                    "kind": kind, "name": domain, "reason": uncertainty,
+                })
             symbol = rule_search_term(rule)
             upstream = (entry or {}).get("upstream") or {}
             upstream_report = (
@@ -360,7 +381,7 @@ def build_report(
                     if kind == "integration" else ""
                 )
             release_hint = {**candidate, "symbol": rule.get("symbol") or symbol or ""} if (
-                candidate
+                candidate and not uncertainty
                 and rule.get("matchable")
                 and (rule.get("match") or {}).get("type") in PYTHON_MATCHER_TYPES
                 and finding.get("rule_id") not in tagged_hits
@@ -408,13 +429,18 @@ def build_report(
                 "source": source,
                 "when": when,
                 "days_until": days,
-                "due": describe_when(release, days) if when != "unscheduled" else "Removal date unknown",
+                "due": (
+                    "Needs verification" if uncertainty else
+                    "Removal date unknown" if when == "unscheduled" else describe_when(release, days)
+                ),
                 "repository": (entry or {}).get("full_name") or release_hint.get("repository", ""),
                 "scanned_version": scanned_version,
                 "installed_version": installed_version,
                 "message": clip(rule.get("message") or "", 300),
                 "learn_more": rule.get("source", ""),
             }
+            if uncertainty:
+                detail["uncertainty"] = uncertainty
             # Only carried when the API warns before it is removed, so a
             # consumer never has to decide when two dates are really one.
             if reports_before_removal(rule.get("reports_in"), rule.get("breaks_in", "")):
@@ -424,8 +450,8 @@ def build_report(
             if release_hint:
                 detail["release_hint"] = release_hint
             details.append(detail)
-            if preview_target:
-                preview_findings.append((str(rule.get("breaks_in", release)), {
+            if preview_target and not uncertainty:
+                preview_findings.append((rule_deadline, {
                     **detail,
                     "repo_url": (entry or {}).get("repo_url", ""),
                     "learn_more": rule.get("source_url") or detail["learn_more"],
@@ -445,11 +471,15 @@ def build_report(
             if local else []
         )
 
+        local_current = (
+            "integrations" not in unavailable_scans and not version_changed
+            and _same_scan_rules(local_scan)
+        )
         if local and local.get("status") == "affected":
-            _add_details(domain, local.get("findings", []), "local", entry)
+            _add_details(domain, local.get("findings", []), "local", entry, local_current=local_current)
             if unchecked:
                 _add_details(domain, unchecked, "index", entry)
-        elif local and local.get("status") == "clean" and rules_in_play > 0:
+        elif local and local_current and local.get("status") == "clean" and rules_in_play > 0:
             if unchecked:
                 _add_details(domain, unchecked, "index", entry)
             else:
@@ -472,11 +502,13 @@ def build_report(
 
         unchecked = _unchecked(index_findings, local_card_scan, local) if local else []
 
+        local_current = "cards" not in unavailable_scans and _same_scan_rules(local_card_scan)
         if local and local.get("status") == "affected":
-            _add_details(card, local.get("findings", []), "local", entry, kind="card")
+            _add_details(card, local.get("findings", []), "local", entry, kind="card",
+                         local_current=local_current)
             if unchecked:
                 _add_details(card, unchecked, "index", entry, kind="card")
-        elif local and local.get("status") == "clean" and card_rules_in_play > 0:
+        elif local and local_current and local.get("status") == "clean" and card_rules_in_play > 0:
             if unchecked:
                 _add_details(card, unchecked, "index", entry, kind="card")
             else:
@@ -491,7 +523,7 @@ def build_report(
                 card_reasons[card] = local["reason"]
 
     details.sort(
-        key=lambda d: (parse_version(d["breaks_in"]), d["domain"], d["file"], d["line"])
+        key=lambda d: (bool(d.get("uncertainty")), parse_version(d["breaks_in"]), d["domain"], d["file"], d["line"])
     )
     truncated = len(details) > MAX_DETAILS
 
@@ -527,6 +559,8 @@ def build_report(
 
     target = target_findings(preview_deadlines, preview_target)
     target["blocker_details"] = blocker_details(preview_findings, preview_target)
+    target["unconfirmed_count"] = len(preview_uncertain)
+    target["unconfirmed_details"] = list(preview_uncertain.values())
     # Advisory-only rules do not claim to be machine-checkable. A rule
     # published as matchable but newer than this engine is a coverage gap.
     unsupported_rules = [

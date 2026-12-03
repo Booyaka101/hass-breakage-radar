@@ -21,7 +21,7 @@ from custom_components.breakage_radar.const import (
     CONF_IGNORED_DOMAINS,
     DOMAIN,
 )
-from custom_components.breakage_radar.report import build_report
+from conftest import report_with_confirmed_fixtures as build_report
 
 INSTALLED = {"fixture_tracker": "0.1.0", "lookalike_tracker": "0.1.0"}
 

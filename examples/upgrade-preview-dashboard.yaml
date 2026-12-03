@@ -87,6 +87,21 @@ views:
           **Home Assistant target:** {{ target | e }}
           {% endif %}
 
+          {% set unconfirmed = state_attr(preview, 'unconfirmed_count') | int(0) %}
+          {% if unconfirmed %}
+          ### Matches to verify ({{ unconfirmed }})
+          These matches are not confirmed blockers and do not open Repairs.
+          {% for i in range(1, 5) %}
+          {% set match = state_attr(preview, 'unconfirmed_' ~ i) %}
+          {% if match %}
+          - {{ match | e }}
+          {% endif %}
+          {% endfor %}
+          {% if unconfirmed > 4 %}
+          Download Breakage Radar diagnostics for more details.
+          {% endif %}
+          {% endif %}
+
           {% set review = state_attr(preview, 'plan_review') %}
           {% set test_cards = state_attr(preview, 'plan_test') %}
           {% if review or test_cards %}

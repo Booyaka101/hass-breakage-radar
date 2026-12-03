@@ -260,7 +260,7 @@ def test_card_repairs_issues_carry_the_card_name_and_clear(repo_root, sample_ind
 
     from custom_components.breakage_radar.const import DOMAIN
     from custom_components.breakage_radar.repairs import async_sync_issue
-    from custom_components.breakage_radar.report import build_report
+    from conftest import report_with_confirmed_fixtures as build_report
 
     if not hasattr(ir, "created"):
         pytest.skip("real Home Assistant installed; covered by HA's own test harness")
