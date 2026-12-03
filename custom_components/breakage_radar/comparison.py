@@ -14,6 +14,12 @@ COMPARISON_STATES = (
 _KINDS = {"integration": "integrations", "card": "cards"}
 
 
+def _source(local: bool | None) -> str:
+    if local is None:
+        return "not_reported"
+    return "local" if local else "public_index"
+
+
 def snapshot(
     report: dict[str, Any], rules: str, ignored: tuple[str, ...],
 ) -> dict[str, Any] | None:
@@ -126,14 +132,19 @@ def compare(
     elif any(current[key] != baseline[key] for key in ("inventory", "ignored")):
         reason = "The component inventory or ignore settings changed."
 
-    def details(key):
+    def details(key, before: str, after: str):
         kind, name, rule, release = key
-        return {"kind": kind, "name": name, "rule": rule, "deadline": release}
+        return {
+            "kind": kind, "name": name, "rule": rule, "deadline": release,
+            "baseline_evidence": before, "current_evidence": after,
+        }
 
     if reason:
         return {
             **result, "status": "recheck_unavailable", "reason": reason,
-            "unverified": [details(row[:4]) for row in baseline["findings"]],
+            "unverified": [
+                details(row[:4], _source(row[4]), "not_compared") for row in baseline["findings"]
+            ],
         }
 
     result["current_scan"] = current["scan"]
@@ -146,20 +157,21 @@ def compare(
     for key in sorted(old.keys() | new.keys()):
         kind, name, _, _ = key
         reason = ""
-        if key in old and key in new and old[key] == new[key]:
+        before, after = old.get(key), new.get(key)
+        if before is True and after is True:
             group = "still_reported"
-        elif key in old and key in new:
+        elif before is False or after is False:
             group = "unverified"
-            reason = "Evidence changed between local files and the public index."
-        elif not (old.get(key) or new.get(key)):
-            group = "unverified"
-            reason = "Public index evidence only."
+            reason = (
+                "Evidence changed between local files and the public index."
+                if before or after else "Public index evidence only."
+            )
         elif name not in comparable[kind]:
             group = "unverified"
             reason = "Local coverage was incomplete in one or both scans."
         else:
             group = "not_found" if key in old else "new"
-        row = details(key)
+        row = details(key, _source(before), _source(after))
         if reason:
             row["reason"] = reason
         result[group].append(row)

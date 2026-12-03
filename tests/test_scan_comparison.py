@@ -145,6 +145,8 @@ def test_changed_scope_or_unavailable_evidence_cannot_verify_absence(cause):
     assert result["status"] == "recheck_unavailable"
     assert result["not_found"] == []
     assert [row["rule"] for row in result["unverified"]] == ["removed-api"]
+    assert result["unverified"][0]["baseline_evidence"] == "local"
+    assert result["unverified"][0]["current_evidence"] == "not_compared"
 
 
 @pytest.mark.parametrize("gap", ["old", "new", "index"])
@@ -221,31 +223,62 @@ def test_failed_persistence_keeps_existing_baseline():
     asyncio.run(run())
 
 
-def test_index_fallback_does_not_reverify_local_finding():
-    baseline = snapshot(report([FOUND], before=True), "rules", ())
-    current = snapshot(report([{**FOUND, "source": "index"}]), "rules", ())
+@pytest.mark.parametrize(
+    ("before", "after", "baseline_evidence", "current_evidence"),
+    [
+        ("local", "index", "local", "public_index"),
+        ("index", "local", "public_index", "local"),
+        ("index", "index", "public_index", "public_index"),
+        (None, "index", "not_reported", "public_index"),
+        ("index", None, "public_index", "not_reported"),
+    ],
+)
+def test_public_index_evidence_never_counts_as_a_local_result(before, after, baseline_evidence, current_evidence):
+    def for_source(source):
+        return [{**FOUND, "source": source}] if source else []
+
+    baseline = snapshot(report(for_source(before), before=True), "rules", ())
+    current = snapshot(report(for_source(after)), "rules", ())
     result = compare(baseline, current, NOW)
-    assert not result["still_reported"]
-    assert not result["not_found"]
-    assert "public index" in result["unverified"][0]["reason"]
+    assert result["status"] == "comparison_limited"
+    assert result["still_reported"] == result["not_found"] == result["new"] == []
+    [row] = result["unverified"]
+    assert "public index" in row["reason"].lower()
+    assert row["baseline_evidence"] == baseline_evidence
+    assert row["current_evidence"] == current_evidence
 
 
 def test_native_details_explain_gaps_and_point_to_overflow():
     rows = [
-        {"kind": "card", "name": f"card-{i}", "rule": "api", "reason": "Public index evidence only."}
+        {
+            "kind": "card", "name": f"card-{i}", "rule": "api",
+            "baseline_evidence": "local", "current_evidence": "public_index",
+        }
         for i in range(6)
     ]
     coordinator = SimpleNamespace(scan_comparison={"status": "comparison_limited", "unverified": rows})
     sensor = ScanComparisonSensor(coordinator, None, "scan_comparison")
     attrs = sensor.extra_state_attributes
     assert sensor.native_value == "comparison_limited"
-    assert "card-0 (card): api (Public index evidence only.)" in attrs["unverified"]
+    assert "card-0 (card): api (saved: local; latest: public index)" in attrs["unverified"]
     assert "card-4" not in attrs["unverified"]
     assert "2 more" in attrs["unverified"]
     assert "Download diagnostics" in attrs["comparison_details"]
     rows.pop()
     rows.pop()
     assert "comparison_details" not in sensor.extra_state_attributes
+
+
+def test_empty_comparison_points_to_coverage_without_claiming_compatibility():
+    gaps = [("cards", "minified")]
+    baseline = snapshot(report(before=True, unchecked=gaps), "rules", ())
+    current = snapshot(report(unchecked=gaps), "rules", ())
+    result = compare(baseline, current, NOW)
+    sensor = ScanComparisonSensor(SimpleNamespace(scan_comparison=result), None, "scan_comparison")
+    assert sensor.native_value == "comparison_limited"
+    assert sensor.extra_state_attributes["summary"] == (
+        "Neither scan reported findings for this target. See Upgrade Preview for coverage."
+    )
 
 
 def test_unreadable_store_does_not_enable_overwriting_it(monkeypatch):

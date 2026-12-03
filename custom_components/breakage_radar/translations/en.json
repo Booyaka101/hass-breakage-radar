@@ -64,10 +64,11 @@
           "current_scan": {"name": "Latest scan time"},
           "reason": {"name": "Why the scans could not be compared"},
           "new": {"name": "New in comparable local checks"},
-          "still_reported": {"name": "Still reported"},
+          "still_reported": {"name": "Still reported locally"},
           "not_found": {"name": "Not found in comparable local checks"},
           "unverified": {"name": "Could not reverify"},
-          "comparison_details": {"name": "Where to find the full comparison"}
+          "comparison_details": {"name": "Where to find the full comparison"},
+          "summary": {"name": "Findings summary"}
         }
       },
       "target_release": {"name": "Home Assistant target"},

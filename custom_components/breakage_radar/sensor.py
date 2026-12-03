@@ -207,15 +207,27 @@ class ScanComparisonSensor(PreviewEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         result = self.coordinator.scan_comparison
         attrs = {key: result[key] for key in ("target", "baseline_scan", "current_scan", "reason") if key in result}
-        for key in ("new", "still_reported", "not_found", "unverified"):
+        evidence = {
+            "local": "local", "public_index": "public index", "not_reported": "not reported",
+        }
+        groups = ("new", "still_reported", "not_found", "unverified")
+        for key in groups:
             if rows := result.get(key):
                 shown = []
                 for row in rows[:DETAIL_ROWS]:
                     label = row["name"][:48] + (" (card)" if row["kind"] == "card" else "")
                     if row["rule"]:
                         label += f": {row['rule'][:64]}"
-                    if row.get("reason"):
-                        label += f" ({row['reason']})"
+                    if key == "unverified":
+                        before = evidence[row["baseline_evidence"]]
+                        if row["current_evidence"] == "not_compared":
+                            label += f" (saved: {before})"
+                        else:
+                            after = evidence[row["current_evidence"]]
+                            if "public index" in (before, after):
+                                label += f" (saved: {before}; latest: {after})"
+                            else:
+                                label += f" (saved: {before}; latest: {after}; incomplete local check)"
                     shown.append(label)
                 if len(rows) > DETAIL_ROWS:
                     shown.append(f"{len(rows) - DETAIL_ROWS} more in diagnostics")
@@ -223,6 +235,8 @@ class ScanComparisonSensor(PreviewEntity):
                         "On the Breakage Radar integration page, open the entry menu and choose Download diagnostics."
                     )
                 attrs[key] = f"{len(rows)}: " + " · ".join(shown)
+        if "current_scan" in attrs and not any(result[key] for key in groups):
+            attrs["summary"] = "Neither scan reported findings for this target. See Upgrade Preview for coverage."
         return attrs
 
 

@@ -300,6 +300,8 @@ preview target for both scans instead of letting the target advance automaticall
 for the component. It does not certify a fix. If the target, rules or component
 inventory changed, the scan failed, or Radar could not fully check that
 component, missing findings are listed as **Could not reverify** instead. The
+same public index finding in both scans is not a local confirmation. Details
+shows what each scan reported for findings Radar could not reverify. The
 comparison does not change Repairs. Get the full comparison under **Download
 diagnostics** on the integration page.
 
