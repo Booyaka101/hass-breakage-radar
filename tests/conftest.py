@@ -415,8 +415,33 @@ def scan_components(components, index, **kwargs):
     return scan_installed(
         str(components),
         index["rules"],
-        current_version=index["core_version"],
+        current_version=kwargs.pop("current_version", index["core_version"]),
         **kwargs,
+    )
+
+
+def report_with_confirmed_fixtures(index, installed, local_scan=None, *, cards=(), **kwargs):
+    """Test presentation using synthetic findings already verified on disk."""
+    from custom_components.breakage_radar.report import build_report
+
+    local = {}
+    local_cards = {}
+    for entry in index.get("integrations", []):
+        if not isinstance(entry, dict):
+            continue
+        findings = entry.get("findings")
+        result = {"status": "affected", "findings": findings}
+        if findings and entry.get("category") == "plugin":
+            name = entry["full_name"].rsplit("/", 1)[-1]
+            if name in cards:
+                local_cards[name] = result
+        elif findings:
+            for name in [entry.get("domain"), *entry.get("domains", [])]:
+                if name in installed:
+                    local[name] = result
+    return build_report(
+        index, installed, local_scan if local_scan is not None else {"domains": local}, cards=cards,
+        local_card_scan={"cards": local_cards}, **kwargs,
     )
 
 

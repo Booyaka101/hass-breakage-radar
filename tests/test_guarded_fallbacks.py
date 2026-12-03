@@ -4,8 +4,8 @@ import json
 from textwrap import dedent
 
 import pytest
-
 from conftest import scan_components
+
 from custom_components.breakage_radar.report import build_report
 from tools import rules_engine
 from tools.rules_engine import match_source
@@ -15,8 +15,9 @@ _ASTRAL_RULE = "core-call-get-astral-location"
 _CHECK = 'hasattr(registry, "async_get_device_by_identifier")'
 _MODERN_DEVICE = "registry.async_get_or_create(via_device_id=parent.id)"
 _OLD_DEVICE = "registry.async_get_or_create(via_device=parent)"
+_IMPORT_REGISTRY = "from homeassistant.helpers.device_registry import DeviceRegistry\n"
 _RETURN_DEVICE = (
-    f"def register(registry, parent):\n    if {_CHECK}:\n        return {_MODERN_DEVICE}\n"
+    f"def register(registry: DeviceRegistry, parent):\n    if {_CHECK}:\n        return {_MODERN_DEVICE}\n"
     f"    return {_OLD_DEVICE}\n"
 )
 _DEVICE = f"""\
@@ -41,9 +42,15 @@ def locate(hass):
 
 
 def _hits(source, rule_id, rules):
+    source = dedent(source)
+    prefix = ""
+    if rule_id == _DEVICE_RULE:
+        prefix = _IMPORT_REGISTRY
+        if not source.startswith("def register("):
+            prefix += "registry: DeviceRegistry = registry_factory()\n"
     return [
-        hit.line
-        for hit in match_source("custom_components/example/setup.py", dedent(source), rules)
+        hit.line - prefix.count("\n")
+        for hit in match_source("custom_components/example/setup.py", prefix + source, rules)
         if hit.rule_id == rule_id
     ]
 
@@ -86,6 +93,7 @@ def test_device_registry_capability_guards(source, expected, shipped_matchable_r
     ("source", "expected"),
     [
         (_RETURN_DEVICE, []),
+        (_RETURN_DEVICE.replace(": DeviceRegistry", ""), [4]),
         (_RETURN_DEVICE.replace("if hasattr", "if not hasattr"), [4]),
         (_RETURN_DEVICE.replace("return " + _MODERN_DEVICE, _MODERN_DEVICE), [4]),
         (_RETURN_DEVICE.replace(f"    return {_OLD_DEVICE}", f"    log()\n    return {_OLD_DEVICE}"), [5]),
@@ -145,7 +153,7 @@ def test_fallback_analysis_only_runs_for_a_matching_call(monkeypatch, shipped_ma
     def unexpected(*_):
         pytest.fail("No finding means there is no fallback to classify.")
 
-    monkeypatch.setattr(rules_engine, "_guarded_fallback_lines", unexpected)
+    monkeypatch.setattr(rules_engine._MatchEvidence, "paired_fallback", unexpected)
     assert not _hits(_DEVICE.replace(_OLD_DEVICE, "pass"), _DEVICE_RULE, shipped_matchable_rules)
     assert not _hits(
         _ASTRAL.replace("get_astral_location(hass)[0]", "None"),
@@ -170,7 +178,7 @@ def test_installed_scan_supersedes_stale_fallback_but_keeps_an_unguarded_call(
     (source.parent / "manifest.json").write_text(
         json.dumps({"domain": domain, "version": "0.1.0"}), encoding="utf-8"
     )
-    source.write_text(_RETURN_DEVICE, encoding="utf-8")
+    source.write_text(_IMPORT_REGISTRY + _RETURN_DEVICE, encoding="utf-8")
     installed = {domain: "0.1.0"}
     components = tmp_path / "custom_components"
     cache = {}
@@ -179,9 +187,9 @@ def test_installed_scan_supersedes_stale_fallback_but_keeps_an_unguarded_call(
     checked = scan_components(components, sample_index, cache=cache)
     assert build_report(sample_index, installed, checked)["details"] == []
 
-    source.write_text(_RETURN_DEVICE + f"\n{_OLD_DEVICE}\n", encoding="utf-8")
+    source.write_text(_IMPORT_REGISTRY + _RETURN_DEVICE + f"\n{_OLD_DEVICE}\n", encoding="utf-8")
     checked = scan_components(components, sample_index, cache=cache)
     details = build_report(sample_index, installed, checked)["details"]
     assert [(item["rule_id"], item["source"], item["line"]) for item in details] == [
-        (_DEVICE_RULE, "local", 6)
+        (_DEVICE_RULE, "local", 7)
     ]

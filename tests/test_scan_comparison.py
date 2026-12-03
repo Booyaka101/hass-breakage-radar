@@ -108,6 +108,18 @@ def test_line_moves_and_duplicate_calls_are_not_missing_findings():
     assert result["not_found"] == result["new"] == []
 
 
+@pytest.mark.parametrize("other", [[], [FOUND]])
+def test_unconfirmed_local_evidence_does_not_prove_a_change(other):
+    before = snapshot(report(other, before=True), "rules", ())
+    ambiguous = {**FOUND, "uncertainty": "Unresolved receiver"}
+    after = snapshot(report([ambiguous]), "rules", ())
+    assert valid_baseline(after)
+    result = compare(before, after, NOW)
+    assert result["status"] == "comparison_limited"
+    assert not any(result[group] for group in ("new", "not_found", "still_reported"))
+    assert result["unverified"][0]["current_evidence"] == "unconfirmed"
+
+
 def test_local_rule_absence_and_new_findings_can_be_reported_independently():
     unrelated_gap = [("cards", "minified")]
     baseline = snapshot(report([FOUND], before=True, unchecked=unrelated_gap), "rules", ())

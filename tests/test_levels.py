@@ -10,12 +10,10 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from conftest import report_with_confirmed_fixtures as build_report
 
 from custom_components.breakage_radar.const import ALERT_WINDOW_DAYS, DOMAIN, ISSUE_ID
-from custom_components.breakage_radar.report import (
-    build_report,
-    release_estimated_date,
-)
+from custom_components.breakage_radar.report import release_estimated_date
 
 
 def _report(index, **kwargs):

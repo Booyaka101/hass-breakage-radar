@@ -14,12 +14,20 @@ import json
 import shutil
 
 import pytest
+from conftest import (
+    FakeCoordinator,
+    report_with_confirmed_fixtures,
+)
+from conftest import (
+    install_component as _install,
+)
+from conftest import (
+    scan_components as _scan,
+)
 
-from conftest import FakeCoordinator, install_component as _install, scan_components as _scan
 from custom_components.breakage_radar.report import build_report
 from custom_components.breakage_radar.scanner import scan_installed
 from custom_components.breakage_radar.sensor import BreakageRadarSensor
-
 
 # --------------------------------------------------------------------------- #
 # the worked example: a domain the index has never heard of
@@ -124,11 +132,11 @@ def test_local_clean_overrides_a_stale_index_finding(
     assert report["clean_domains"] == ["lookalike_tracker"]
 
 
-def test_without_a_local_scan_the_index_verdict_still_stands(sample_index):
-    """index-only matching (the pre-1.1.0 behaviour) is unchanged."""
+def test_without_a_local_scan_the_index_match_is_review_only(sample_index):
     report = build_report(sample_index, {"fixture_tracker": "0.1.0"})
-    assert report["affected_count"] == 1
+    assert report["affected_count"] == 0
     assert report["details"][0]["source"] == "index"
+    assert report["details"][0]["when"] == "unconfirmed"
     assert report["local_scan_enabled"] is False
 
 
@@ -224,7 +232,7 @@ def test_an_index_with_no_matchers_cannot_launder_domains_clean(
     assert local["rules_matchable"] == 0
     assert local["domains"]["fixture_tracker"]["status"] == "unknown"
     # The index finding survives, attributed to the index.
-    assert report["affected_domains"] == ["fixture_tracker"]
+    assert report["affected_domains"] == []
     assert report["details"][0]["source"] == "index"
     assert report["clean_domains"] == []
 
@@ -299,7 +307,7 @@ def test_a_clean_local_scan_cannot_bury_a_rule_it_could_not_run(
 
     report = build_report(sample_index, {"lookalike_tracker": "0.1.0"}, local)
     assert report["clean_domains"] == []
-    assert report["affected_domains"] == ["lookalike_tracker"]
+    assert report["affected_domains"] == []
     assert [d["rule_id"] for d in report["details"]] == ["from-the-future"]
     assert report["details"][0]["source"] == "index"
 
@@ -386,7 +394,7 @@ def test_passed_deadlines_stay_visible_and_escalate(
     """v1.1.0 dropped past-deadline rules from the local scan, so upgrading
     *onto* the breaking release flipped an affected domain to clean."""
     components = _install(tmp_path, fixtures_dir, "true_positive", "fixture_tracker")
-    local = _scan(components, sample_index)
+    local = _scan(components, sample_index, current_version=running)
     report = build_report(
         sample_index,
         {"fixture_tracker": "0.1.0"},
@@ -405,6 +413,6 @@ def test_passed_deadlines_stay_visible_and_escalate(
 
 
 def test_without_a_version_everything_is_conservatively_upcoming(sample_index):
-    report = build_report(sample_index, {"fixture_tracker": "0.1.0"})
+    report = report_with_confirmed_fixtures(sample_index, {"fixture_tracker": "0.1.0"})
     assert report["details"][0]["when"] == "upcoming"
     assert report["broken_now"] == {}

@@ -23,6 +23,7 @@ NEXT_STEPS = (
     "wait_for_scan", "review_blockers", "recheck_after_updates", "choose_target",
     "retry_download", "wait_for_index", "check_logs", "update_radar",
     "review_unchecked_files", "review_unknown_deadlines", "rescan", "inventory_changed",
+    "review_unconfirmed",
 )
 DETAIL_ROWS = 4
 _GAP_ORDER = {"not_checked": 0, "partial_local": 1, "public_index_only": 2}
@@ -282,11 +283,12 @@ def build_preview(
         (target_report.get("unchecked_rules"), "update_radar"),
         (scan_stale, "rescan"),
         (target_report["unknown_deadlines"], "review_unknown_deadlines"),
+        (target_report.get("unconfirmed_count"), "review_unconfirmed"),
         (rows, "review_unchecked_files"),
     ) if applies), None)
     incomplete = reason is not None and not pending
     unsupported = target_report.get("unsupported_rule_count", target_report.get("unchecked_rules", 0))
-    coverage_limited = rows or unsupported
+    coverage_limited = rows or unsupported or target_report.get("unconfirmed_count")
     if pending:
         status = "scanning"
     elif target_report["blocker_count"]:

@@ -255,11 +255,13 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             local_scan,
             current_version=current_version,
             today=now.date(),
+            now=now,
             alert_window_days=self.alert_window_days,
             ignored_domains=self.ignored_domains,
             cards=self._cards,
             local_card_scan=self._card_scan,
             preview_target=self.preview_target or next_stable(current_version),
+            unavailable_scans={kind for kind, error in self.scan_errors.items() if error},
         )
         preview = report["upgrade_preview"] = build_preview(
             report.pop("target_findings"),
