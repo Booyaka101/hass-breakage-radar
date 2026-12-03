@@ -186,6 +186,8 @@ class UpgradePreviewSensor(PreviewEntity):
 
     @property
     def native_value(self) -> str:
+        if getattr(self.coordinator, "is_scanning", False):
+            return "scanning"
         if not self.coordinator.last_update_success:
             return "index_unavailable"
         return self._preview.get("status", "scanning")
@@ -294,6 +296,8 @@ class PreviewNextStepSensor(PreviewEntity):
 
     @property
     def native_value(self) -> str:
+        if getattr(self.coordinator, "is_scanning", False):
+            return "wait_for_scan"
         if not self.coordinator.last_update_success:
             return "retry_download"
         return self._preview.get("next_step", "wait_for_scan")
@@ -374,6 +378,8 @@ class LastCheckedSensor(PreviewEntity):
     def extra_state_attributes(self) -> dict[str, Any] | None:
         if self._attr_translation_key != "last_complete_check":
             return None
+        if getattr(self.coordinator, "is_scanning", False):
+            return {"reason": "A local scan is still running."}
         if not self.coordinator.last_update_success:
             return {"reason": "The latest index download failed."}
         preview = self._preview

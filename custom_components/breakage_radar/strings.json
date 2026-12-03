@@ -151,6 +151,9 @@
         }
       }
     },
+    "binary_sensor": {
+      "scan_in_progress": {"name": "Scan in progress"}
+    },
     "button": {
       "save_scan_baseline": {"name": "Save scan baseline"},
       "scan_now": {

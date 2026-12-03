@@ -82,6 +82,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._force_next_scan = False
         self._force_scan_generation = -1
         self._completed_generation = -1
+        self._refresh_requests = 0
+        self._local_scan_running = False
         self._last_scan: datetime | None = None
         self._last_complete_check: datetime | None = None
         self._scan_failed = False
@@ -198,11 +200,31 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(f"Index at {self.index_url} is unusable: {problem}")
         return payload
 
+    @property
+    def is_scanning(self) -> bool:
+        """True from the moment a scan starts until the background check finishes."""
+        return bool(
+            self._refresh_requests
+            or self._local_scan_running
+            or (
+                self._scan_generation > 0
+                and self._completed_generation != self._scan_generation
+                and self.last_error is None
+            )
+        )
+
     async def async_request_scan(self) -> None:
         """Refresh, bypassing the scan cache only for comparison users."""
         if self.comparison_enabled:
             self._force_next_scan = True
-        await self.async_request_refresh()
+        self._refresh_requests += 1
+        self.async_update_listeners()
+        try:
+            await self.async_request_refresh()
+        finally:
+            self._refresh_requests -= 1
+            if not self.is_scanning:
+                self.async_update_listeners()
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -337,73 +359,79 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             generation = self._scan_generation
             if index is None or self._completed_generation == generation:
                 return
-            if generation == self._force_scan_generation:
-                self._scan_cache.clear()
-            current_version = getattr(ha_const, "__version__", "") or index.get(
-                "core_version", ""
-            )
-            discovered_versions = dict(self._installed)
-            discovered_cards = set(self._cards)
-            scan = await self.hass.async_add_executor_job(
-                self._scan_local,
-                self.hass.config.path("custom_components"),
-                index,
-                current_version,
-            )
-            scan_completed = datetime.now(UTC).isoformat()
-            card_scan = await self.hass.async_add_executor_job(
-                self._scan_local_cards,
-                self.hass.config.path("www/community"),
-                index,
-                current_version,
-            )
-            if card_scan is not None:
-                self._card_scan = {
-                    **card_scan,
-                    "completed_utc": datetime.now(UTC).isoformat(),
-                    "index_generated_utc": index.get("generated_utc"),
+            self._local_scan_running = True
+            published = False
+            try:
+                if generation == self._force_scan_generation:
+                    self._scan_cache.clear()
+                current_version = getattr(ha_const, "__version__", "") or index.get(
+                    "core_version", ""
+                )
+                discovered_versions = dict(self._installed)
+                discovered_cards = set(self._cards)
+                scan = await self.hass.async_add_executor_job(
+                    self._scan_local,
+                    self.hass.config.path("custom_components"),
+                    index,
+                    current_version,
+                )
+                scan_completed = datetime.now(UTC).isoformat()
+                card_scan = await self.hass.async_add_executor_job(
+                    self._scan_local_cards,
+                    self.hass.config.path("www/community"),
+                    index,
+                    current_version,
+                )
+                if card_scan is not None:
+                    self._card_scan = {
+                        **card_scan,
+                        "completed_utc": datetime.now(UTC).isoformat(),
+                        "index_generated_utc": index.get("generated_utc"),
+                    }
+                scanned_versions = (scan or {}).get("manifest_versions", discovered_versions)
+                if scan is not None:
+                    self._local_scan = {
+                        **scan,
+                        "completed_utc": scan_completed,
+                        "index_generated_utc": index.get("generated_utc"),
+                        "discovered_versions": scanned_versions,
+                    }
+                self._incomplete_discovery = {
+                    kind
+                    for kind, result in (("integrations", scan), ("cards", card_scan))
+                    if result is None or result.get("discovery_incomplete")
                 }
-            scanned_versions = (scan or {}).get("manifest_versions", discovered_versions)
-            if scan is not None:
-                self._local_scan = {
-                    **scan,
-                    "completed_utc": scan_completed,
-                    "index_generated_utc": index.get("generated_utc"),
-                    "discovered_versions": scanned_versions,
+                ignored = set(self.ignored_domains)
+                self._discovery_disagreements = {
+                    "integrations": (
+                        (scan or {}).get("domains", {}).keys() ^ discovered_versions.keys()
+                    ) | {
+                        name for name in scanned_versions.keys() & discovered_versions.keys()
+                        if scanned_versions[name] != discovered_versions[name]
+                    },
+                    "cards": (card_scan or {}).get("cards", {}).keys() ^ discovered_cards,
                 }
-            self._incomplete_discovery = {
-                kind
-                for kind, result in (("integrations", scan), ("cards", card_scan))
-                if result is None or result.get("discovery_incomplete")
-            }
-            ignored = set(self.ignored_domains)
-            self._discovery_disagreements = {
-                "integrations": (
-                    (scan or {}).get("domains", {}).keys() ^ discovered_versions.keys()
-                ) | {
-                    name for name in scanned_versions.keys() & discovered_versions.keys()
-                    if scanned_versions[name] != discovered_versions[name]
-                },
-                "cards": (card_scan or {}).get("cards", {}).keys() ^ discovered_cards,
-            }
-            for names in self._discovery_disagreements.values():
-                names.difference_update(ignored)
-            self._scan_failed = bool(
-                self._incomplete_discovery or any(self._discovery_disagreements.values())
-            )
-            if self._index is index and self._scan_generation == generation:
-                self._completed_generation = generation
-                if not self._scan_failed and self.last_error is None:
-                    self._last_scan = datetime.now(UTC)
-            # Publishing scan results marks the coordinator healthy in HA.
-            # Retain the scan, but only a successful fetch may clear this failure.
-            if self.last_error is not None:
-                return
-            self.async_set_updated_data(
-                # A refresh can fetch a newer index while the executor runs.
-                # Keep its scan context, but never roll the report back to it.
-                self._compose(self._index or index, self._installed, self._local_scan)
-            )
+                for names in self._discovery_disagreements.values():
+                    names.difference_update(ignored)
+                self._scan_failed = bool(
+                    self._incomplete_discovery or any(self._discovery_disagreements.values())
+                )
+                if self._index is index and self._scan_generation == generation:
+                    self._completed_generation = generation
+                    if not self._scan_failed and self.last_error is None:
+                        self._last_scan = datetime.now(UTC)
+                # Publishing scan results marks the coordinator healthy in HA.
+                # Retain the scan, but only a successful fetch may clear this failure.
+                if self.last_error is not None:
+                    return
+                report = self._compose(self._index or index, self._installed, self._local_scan)
+                self._local_scan_running = False
+                published = True
+                self.async_set_updated_data(report)
+            finally:
+                self._local_scan_running = False
+                if not published:
+                    self.async_update_listeners()
 
     def _scan_local(
         self, components_dir: str, index: dict[str, Any], current_version: str
