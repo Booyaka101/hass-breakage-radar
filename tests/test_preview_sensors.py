@@ -156,18 +156,41 @@ def test_last_complete_check_reason_is_translated(repo_root):
 
 
 def test_scan_in_progress_feedback_across_entities():
-    from custom_components.breakage_radar.binary_sensor import ScanInProgressBinarySensor
-    from custom_components.breakage_radar.button import ScanNowButton
+    import asyncio
 
+    from homeassistant.const import Platform
+
+    from custom_components.breakage_radar import PLATFORMS
+    from custom_components.breakage_radar.binary_sensor import (
+        ScanInProgressBinarySensor, async_setup_entry as setup_binary_sensor,
+    )
+    from custom_components.breakage_radar.button import ScanNowButton
+    from custom_components.breakage_radar.const import DOMAIN
+
+    assert Platform.BINARY_SENSOR in PLATFORMS
     entry = SimpleNamespace(entry_id="test")
     coordinator = SimpleNamespace(
         last_update_success=True,
         is_scanning=True,
-        data={"upgrade_preview": {"status": "no_known_blockers", "next_step": "recheck_after_updates", "full_local_scan": True}},
+        data={
+            "upgrade_preview": {
+                "target_release": "2027.5",
+                "status": "no_known_blockers",
+                "next_step": "recheck_after_updates",
+                "coverage_state": "complete",
+                "full_local_scan": True,
+                "blocker_count": 0,
+            },
+        },
     )
-    binary = ScanInProgressBinarySensor(coordinator, entry, "scan_in_progress")
+    added = []
+    hass = SimpleNamespace(data={DOMAIN: {"test": coordinator}})
+    asyncio.run(setup_binary_sensor(hass, entry, added.extend))
+    assert len(added) == 1 and isinstance(added[0], ScanInProgressBinarySensor)
+    binary = added[0]
     button = ScanNowButton(coordinator, entry, "scan_now")
     preview = UpgradePreviewSensor(coordinator, entry, "upgrade_preview")
+    detail = PreviewDetailSensor(coordinator, entry, "what_needs_attention")
     step = PreviewNextStepSensor(coordinator, entry, "next_step")
     complete = LastCheckedSensor(coordinator, entry, "last_complete_check")
 
@@ -175,6 +198,8 @@ def test_scan_in_progress_feedback_across_entities():
     assert binary.is_on is True
     assert button.available is False
     assert preview.native_value == "scanning"
+    assert preview.extra_state_attributes == {"target_release": "2027.5", "coverage_state": "checking"}
+    assert detail.native_value is None
     assert step.native_value == "wait_for_scan"
     assert "still running" in complete.extra_state_attributes["reason"]
 
@@ -182,6 +207,7 @@ def test_scan_in_progress_feedback_across_entities():
     assert binary.is_on is False
     assert button.available is True
     assert preview.native_value == "no_known_blockers"
+    assert detail.native_value == "0"
     assert step.native_value == "recheck_after_updates"
     assert complete.extra_state_attributes == {}
 
@@ -189,4 +215,5 @@ def test_scan_in_progress_feedback_across_entities():
     assert binary.available is True
     assert button.available is True
     assert preview.native_value == "index_unavailable"
+    assert detail.native_value is None
     assert step.native_value == "retry_download"

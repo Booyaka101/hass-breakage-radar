@@ -175,6 +175,10 @@ class PreviewEntity(RadarEntity, SensorEntity):
     def _preview(self) -> dict[str, Any]:
         return (self.coordinator.data or {}).get("upgrade_preview", {})
 
+    @property
+    def _scanning(self) -> bool:
+        return bool(getattr(self.coordinator, "is_scanning", False))
+
 
 class UpgradePreviewSensor(PreviewEntity):
     """Result of checking known removals against a target HA release."""
@@ -186,7 +190,7 @@ class UpgradePreviewSensor(PreviewEntity):
 
     @property
     def native_value(self) -> str:
-        if getattr(self.coordinator, "is_scanning", False):
+        if self._scanning:
             return "scanning"
         if not self.coordinator.last_update_success:
             return "index_unavailable"
@@ -195,6 +199,9 @@ class UpgradePreviewSensor(PreviewEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         attributes = {"target_release": self._preview.get("target_release")}
+        if self._scanning:
+            attributes["coverage_state"] = "checking"
+            return attributes
         if not self.coordinator.last_update_success:
             return attributes
         attributes.update(_checklist_attributes(self._preview))
@@ -296,7 +303,7 @@ class PreviewNextStepSensor(PreviewEntity):
 
     @property
     def native_value(self) -> str:
-        if getattr(self.coordinator, "is_scanning", False):
+        if self._scanning:
             return "wait_for_scan"
         if not self.coordinator.last_update_success:
             return "retry_download"
@@ -317,7 +324,7 @@ class PreviewDetailSensor(PreviewEntity):
     def native_value(self) -> str | None:
         if self._attr_translation_key == "target_release":
             return self._preview.get("target_release") or None
-        if not self.coordinator.last_update_success or self._preview.get("status") == "scanning":
+        if self._scanning or not self.coordinator.last_update_success or self._preview.get("status") == "scanning":
             return None
         count = self._preview.get("blocker_count", 0)
         if not count:
@@ -331,7 +338,7 @@ class PreviewDetailSensor(PreviewEntity):
         attributes: dict[str, Any] = {
             "count_scope": "Integrations and cards with findings due by the selected Home Assistant release.",
         }
-        if not self.coordinator.last_update_success or self._preview.get("status") == "scanning":
+        if self._scanning or not self.coordinator.last_update_success or self._preview.get("status") == "scanning":
             return attributes
         rows = self._preview.get("blocker_details", [])
         for number, row in enumerate(rows[:DETAIL_ROWS], 1):
@@ -378,7 +385,7 @@ class LastCheckedSensor(PreviewEntity):
     def extra_state_attributes(self) -> dict[str, Any] | None:
         if self._attr_translation_key != "last_complete_check":
             return None
-        if getattr(self.coordinator, "is_scanning", False):
+        if self._scanning:
             return {"reason": "A local scan is still running."}
         if not self.coordinator.last_update_success:
             return {"reason": "The latest index download failed."}

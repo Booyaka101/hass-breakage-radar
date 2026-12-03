@@ -115,14 +115,23 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def can_save_baseline(self) -> bool:
-        return self._baseline_store is not None and not self.hass.is_stopping and fresh_scan(
-            self._current_snapshot, datetime.now(UTC),
+        return (
+            not self.is_scanning
+            and self._baseline_store is not None
+            and not self.hass.is_stopping
+            and fresh_scan(self._current_snapshot, datetime.now(UTC))
         )
 
     async def async_save_baseline(self) -> None:
         async with self._baseline_lock:
             store, candidate = self._baseline_store, self._current_snapshot
-            if store is None or candidate is None or self.hass.is_stopping or not fresh_scan(candidate, datetime.now(UTC)):
+            if (
+                self.is_scanning
+                or store is None
+                or candidate is None
+                or self.hass.is_stopping
+                or not fresh_scan(candidate, datetime.now(UTC))
+            ):
                 raise HomeAssistantError("Run Scan now and wait for a current scan before saving a baseline.")
             try:
                 await store.async_save(candidate)
@@ -159,7 +168,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             reason = ""
         return compare(
             self._baseline, self._current_snapshot, datetime.now(UTC),
-            pending=self.last_update_success and coverage == "checking", unavailable_reason=reason,
+            pending=self.is_scanning or (self.last_update_success and coverage == "checking"),
+            unavailable_reason=reason,
         )
 
     async def _fetch_index(self) -> dict[str, Any]:
