@@ -11,6 +11,7 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from .const import (
@@ -18,9 +19,11 @@ from .const import (
     CONF_ALERT_WINDOW_DAYS,
     CONF_IGNORED_DOMAINS,
     CONF_PREVIEW_TARGET,
+    CONF_SCAN_COMPARISON,
     DOMAIN,
 )
 from .coordinator import BreakageRadarCoordinator, baseline_store
+from .entity import radar_unique_id
 from .repairs import async_sync_issue
 
 _LOGGER = logging.getLogger(__name__)
@@ -37,8 +40,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ),
         ignored_domains=entry.options.get(CONF_IGNORED_DOMAINS) or (),
         preview_target=entry.options.get(CONF_PREVIEW_TARGET, ""),
+        comparison_enabled=entry.options.get(CONF_SCAN_COMPARISON, False),
     )
-    await coordinator.async_load_baseline(entry.entry_id)
+    if coordinator.comparison_enabled:
+        await coordinator.async_load_baseline(entry.entry_id)
+    else:
+        # Unloading alone leaves registered entities visible as unavailable.
+        registry = er.async_get(hass)
+        for platform, key in ((Platform.SENSOR, "scan_comparison"), (Platform.BUTTON, "save_scan_baseline")):
+            if entity_id := registry.async_get_entity_id(platform, DOMAIN, radar_unique_id(entry, key)):
+                registry.async_remove(entity_id)
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator

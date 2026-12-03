@@ -128,6 +128,11 @@ def test_scan_button_rechecks_installed_update(coordinator, monkeypatch, sample_
         await refresh()
         first = coordinator.data["upgrade_preview"]
         assert first["status"] == "action_needed"
+        await ScanNowButton(coordinator, SimpleNamespace(entry_id="test"), "scan_now").async_press()
+        assert coordinator._local_scan["cached_domains"] == 1
+        assert coordinator._comparison_snapshot is None
+        coordinator.comparison_enabled = True
+        await ScanNowButton(coordinator, SimpleNamespace(entry_id="test"), "scan_now").async_press()
         coordinator._baseline = coordinator._comparison_snapshot
         await refresh()
         assert coordinator._local_scan["cached_domains"] == 1

@@ -31,7 +31,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up the existing count and the target-specific preview."""
     coordinator: BreakageRadarCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([
+    sensors = [
         BreakageRadarSensor(coordinator, entry),
         UpgradePreviewSensor(coordinator, entry, "upgrade_preview"),
         PreviewDetailSensor(coordinator, entry, "target_release"),
@@ -39,8 +39,10 @@ async def async_setup_entry(
         LastCheckedSensor(coordinator, entry, "last_checked"),
         LastCheckedSensor(coordinator, entry, "last_complete_check"),
         PreviewNextStepSensor(coordinator, entry, "next_step"),
-        ScanComparisonSensor(coordinator, entry, "scan_comparison"),
-    ])
+    ]
+    if coordinator.comparison_enabled:
+        sensors.append(ScanComparisonSensor(coordinator, entry, "scan_comparison"))
+    async_add_entities(sensors)
 
 
 class BreakageRadarSensor(RadarEntity, SensorEntity):

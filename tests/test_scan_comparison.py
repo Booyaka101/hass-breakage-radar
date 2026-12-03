@@ -9,8 +9,11 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
+from custom_components.breakage_radar import button, sensor
 from custom_components.breakage_radar.comparison import compare, snapshot, valid_baseline
+from custom_components.breakage_radar.const import DOMAIN
 from custom_components.breakage_radar.coordinator import BreakageRadarCoordinator
+from custom_components.breakage_radar.diagnostics import async_get_config_entry_diagnostics
 from custom_components.breakage_radar.sensor import ScanComparisonSensor
 
 NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
@@ -18,6 +21,25 @@ FOUND = {
     "kind": "integration", "domain": "example", "rule_id": "removed-api",
     "breaks_in": "2026.12", "file": "first.py", "line": 16, "source": "local",
 }
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_comparison_controls_and_diagnostics_follow_opt_in(enabled):
+    async def run():
+        entry = SimpleNamespace(entry_id="test")
+        coordinator = BreakageRadarCoordinator(None, comparison_enabled=enabled)
+        hass = SimpleNamespace(data={DOMAIN: {entry.entry_id: coordinator}})
+        entities = []
+        await button.async_setup_entry(hass, entry, entities.extend)
+        await sensor.async_setup_entry(hass, entry, entities.extend)
+        keys = {entity._attr_translation_key for entity in entities}
+        assert {"scan_now", "upgrade_preview"} <= keys
+        assert ("save_scan_baseline" in keys) is enabled
+        assert ("scan_comparison" in keys) is enabled
+        export = await async_get_config_entry_diagnostics(hass, entry)
+        assert ("scan_comparison" in export) is enabled
+
+    asyncio.run(run())
 
 
 def report(findings=(), *, before=False, unchecked=()):

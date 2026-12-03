@@ -14,10 +14,10 @@ async def async_setup_entry(
 ) -> None:
     """Add Scan now to the Breakage Radar device."""
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([
-        ScanNowButton(coordinator, entry, "scan_now"),
-        SaveScanBaselineButton(coordinator, entry, "save_scan_baseline"),
-    ])
+    buttons = [ScanNowButton(coordinator, entry, "scan_now")]
+    if coordinator.comparison_enabled:
+        buttons.append(SaveScanBaselineButton(coordinator, entry, "save_scan_baseline"))
+    async_add_entities(buttons)
 
 
 class ScanNowButton(RadarEntity, ButtonEntity):
@@ -32,7 +32,7 @@ class ScanNowButton(RadarEntity, ButtonEntity):
         return True
 
     async def async_press(self) -> None:
-        await self.coordinator.async_request_full_scan()
+        await self.coordinator.async_request_scan()
 
 
 class SaveScanBaselineButton(RadarEntity, ButtonEntity):

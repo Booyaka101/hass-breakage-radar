@@ -8,6 +8,10 @@ from .const import DOMAIN, NAME
 from .coordinator import BreakageRadarCoordinator
 
 
+def radar_unique_id(entry: ConfigEntry | None, key: str) -> str:
+    return f"{DOMAIN}_{entry.entry_id if entry else 'default'}_{key}"
+
+
 class RadarEntity(CoordinatorEntity[BreakageRadarCoordinator]):
     """An entity belonging to the Breakage Radar service device."""
 
@@ -18,7 +22,7 @@ class RadarEntity(CoordinatorEntity[BreakageRadarCoordinator]):
     ) -> None:
         super().__init__(coordinator)
         unique_suffix = entry.entry_id if entry else "default"
-        self._attr_unique_id = f"{DOMAIN}_{unique_suffix}_{key}"
+        self._attr_unique_id = radar_unique_id(entry, key)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, unique_suffix)},
             name=NAME,

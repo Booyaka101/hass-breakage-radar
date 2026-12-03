@@ -6,7 +6,7 @@ and `pyproject.toml` versions always agree (enforced by a test).
 
 ## Unreleased
 
-- Compare a saved local scan with a later recheck, without treating unavailable evidence as a fix.
+- Opt in to experimental scan comparison to compare a saved local scan with a later recheck without treating unavailable evidence as a fix.
 
 ## 1.23.2 - 2026-12-02
 

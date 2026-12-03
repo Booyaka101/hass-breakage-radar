@@ -52,6 +52,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         alert_window_days: int = ALERT_WINDOW_DAYS,
         ignored_domains: Iterable[str] = (),
         preview_target: str = "",
+        comparison_enabled: bool = False,
     ) -> None:
         super().__init__(
             hass,
@@ -63,6 +64,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.alert_window_days = alert_window_days
         self.ignored_domains = tuple(ignored_domains)
         self.preview_target = preview_target
+        self.comparison_enabled = comparison_enabled
         self.last_error: str | None = None
         self.scan_errors: dict[str, str | None] = {"integrations": None, "cards": None}
         self._index: dict[str, Any] | None = None
@@ -188,9 +190,10 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(f"Index at {self.index_url} is unusable: {problem}")
         return payload
 
-    async def async_request_full_scan(self) -> None:
-        """Request a refresh that reads the installed source again."""
-        self._force_next_scan = True
+    async def async_request_scan(self) -> None:
+        """Refresh, bypassing the scan cache only for comparison users."""
+        if self.comparison_enabled:
+            self._force_next_scan = True
         await self.async_request_refresh()
 
     async def _async_update_data(self) -> dict[str, Any]:
@@ -281,12 +284,13 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for kind, part in report["scan_coverage"].items()
         }
         report["repair_ignored_domains"] = self.ignored_domains
-        self._comparison_used_cache = bool(
-            (local_scan or {}).get("cached_domains") or (self._card_scan or {}).get("cached_cards")
-        )
-        self._comparison_snapshot = None if self._comparison_used_cache else snapshot(
-            report, rules_fingerprint(index.get("rules", []), ""), self.ignored_domains,
-        )
+        if self.comparison_enabled:
+            self._comparison_used_cache = bool(
+                (local_scan or {}).get("cached_domains") or (self._card_scan or {}).get("cached_cards")
+            )
+            self._comparison_snapshot = None if self._comparison_used_cache else snapshot(
+                report, rules_fingerprint(index.get("rules", []), ""), self.ignored_domains,
+            )
         _LOGGER.debug(
             "Breakage Radar: %d of %d custom integrations affected "
             "(%d broken now, %d imminent, %d summarised; "

@@ -19,12 +19,14 @@
         "data": {
           "alert_window_days": "Alert me this far ahead",
           "ignored_domains": "Integrations and cards to leave out",
-          "preview_target": "Home Assistant release to preview"
+          "preview_target": "Home Assistant release to preview",
+          "scan_comparison": "Enable experimental scan comparison"
         },
         "data_description": {
           "alert_window_days": "Home Assistant releases once a month, on the first Wednesday, so each 30 days is roughly one release of warning.",
           "ignored_domains": "These won't appear in the preview, counts, or Repairs.",
-          "preview_target": "Leave blank to check the next stable release, or enter a year and month such as 2027.5. This doesn't change which Repairs alerts you receive."
+          "preview_target": "Leave blank to check the next stable release, or enter a year and month such as 2027.5. This doesn't change which Repairs alerts you receive.",
+          "scan_comparison": "Adds controls for comparing scans and makes Scan now reread installed files. Turning this off removes the controls but keeps your last saved baseline on this device."
         }
       }
     },

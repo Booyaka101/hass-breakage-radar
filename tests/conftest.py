@@ -193,6 +193,7 @@ def _install_homeassistant_stubs() -> None:
 
     helpers = module("homeassistant.helpers")
     helpers.__path__ = []
+    module("homeassistant.helpers.entity_registry").async_get = lambda hass: None
     module("homeassistant.helpers.storage").Store = object
 
     entity = module("homeassistant.helpers.entity")
