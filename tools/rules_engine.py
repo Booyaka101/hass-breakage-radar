@@ -2235,9 +2235,23 @@ def _module_location(path: str) -> tuple[tuple[str, ...], str]:
     parts = PurePosixPath(path).with_suffix("").parts
     if not parts:
         return (), ""
-    package = parts[:-1] if parts[-1] != "__init__" else parts[:-1]
+    package = parts[:-1]
     module = ".".join(package if parts[-1] == "__init__" else parts)
     return package, module
+
+
+def _inline_version_kind(node: ast.expr, resolve: Callable[[ast.expr], str | None]) -> str | None:
+    if isinstance(node, ast.Tuple) and len(node.elts) == 2 and [
+        resolve(part) for part in node.elts
+    ] == ["homeassistant.const.MAJOR_VERSION", "homeassistant.const.MINOR_VERSION"]:
+        return "tuple"
+    if (
+        isinstance(node, ast.Call) and resolve(node.func) == "awesomeversion.AwesomeVersion"
+        and len(node.args) == 1 and not node.keywords
+        and resolve(node.args[0]) == "homeassistant.const.__version__"
+    ):
+        return "awesome"
+    return None
 
 
 def _extract_version_symbols(
@@ -2261,19 +2275,9 @@ def _extract_version_symbols(
     found: dict[str, str] = {}
     for stmt in tree.body:
         pair = _simple_assign(stmt)
-        if not pair or len(bindings.get(pair[0], ())) != 1:
-            continue
-        name, value = pair
-        if isinstance(value, ast.Tuple) and len(value.elts) == 2 and [
-            stable(part) for part in value.elts
-        ] == ["homeassistant.const.MAJOR_VERSION", "homeassistant.const.MINOR_VERSION"]:
-            found[f"{module}.{name}"] = "tuple"
-        elif (
-            isinstance(value, ast.Call) and stable(value.func) == "awesomeversion.AwesomeVersion"
-            and len(value.args) == 1 and not value.keywords
-            and stable(value.args[0]) == "homeassistant.const.__version__"
-        ):
-            found[f"{module}.{name}"] = "awesome"
+        if pair and len(bindings.get(pair[0], ())) == 1:
+            if kind := _inline_version_kind(pair[1], stable):
+                found[f"{module}.{pair[0]}"] = kind
     return found
 
 
@@ -2327,17 +2331,8 @@ class _MatchEvidence:
         return None
 
     def _version_kind(self, node: ast.expr) -> str | None:
-        if isinstance(node, ast.Tuple) and len(node.elts) == 2 and [
-            self._stable_import(part) for part in node.elts
-        ] == ["homeassistant.const.MAJOR_VERSION", "homeassistant.const.MINOR_VERSION"]:
-            return "tuple"
-        if (
-            isinstance(node, ast.Call)
-            and self._stable_import(node.func) == "awesomeversion.AwesomeVersion"
-            and len(node.args) == 1 and not node.keywords
-            and self._stable_import(node.args[0]) == "homeassistant.const.__version__"
-        ):
-            return "awesome"
+        if kind := _inline_version_kind(node, self._stable_import):
+            return kind
         symbol = self._resolve_symbol(node)
         return self.version_symbols.get(symbol) if symbol else None
 
@@ -2394,11 +2389,10 @@ class _MatchEvidence:
     def _older_version_branch(self, test: ast.expr, field: str, negate: bool, deadline: str) -> bool:
         if not VERSION_RE.fullmatch(deadline):
             return False
-        if isinstance(test, ast.BoolOp) and not negate:
-            if (field == "body" and isinstance(test.op, ast.And)) or (
-                field == "orelse" and isinstance(test.op, ast.Or)
-            ):
-                return any(self._older_version_branch(v, field, False, deadline) for v in test.values)
+        if isinstance(test, ast.BoolOp):
+            conjoin = isinstance(test.op, ast.And) != negate
+            if conjoin == (field == "body"):
+                return any(self._older_version_branch(v, field, negate, deadline) for v in test.values)
             return False
         if not (isinstance(test, ast.Compare) and len(test.ops) == 1):
             return False
