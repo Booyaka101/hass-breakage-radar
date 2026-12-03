@@ -14,10 +14,12 @@ COMPARISON_STATES = (
 _KINDS = {"integration": "integrations", "card": "cards"}
 
 
-def _source(local: bool | None) -> str:
-    if local is None:
+def _source(evidence: bool | str | None) -> str:
+    if evidence is None:
         return "not_reported"
-    return "local" if local else "public_index"
+    if evidence == "unconfirmed":
+        return evidence
+    return "local" if evidence else "public_index"
 
 
 def snapshot(
@@ -46,12 +48,19 @@ def snapshot(
         kind: [name for name in names if (_KINDS[kind], name) not in unchecked]
         for kind, names in inventory.items()
     }
-    findings = {}
+    findings: dict[tuple[str, str, str, str], bool | str] = {}
     for item in details:
         release = item["breaks_in"]
         if deadline_in_scope(release, target):
             key = (item["kind"], item["domain"], item["rule_id"], release)
-            findings[key] = findings.get(key, False) or item["source"] == "local"
+            evidence = (
+                False if item["source"] != "local" else
+                "unconfirmed" if item.get("uncertainty") else True
+            )
+            if key not in findings or evidence is True or (
+                evidence == "unconfirmed" and findings[key] is False
+            ):
+                findings[key] = evidence
     return {
         "target": target,
         "scan": preview["last_scan"],
@@ -91,7 +100,8 @@ def valid_baseline(value: Any) -> bool:
     findings = value.get("findings")
     return isinstance(findings, list) and all(
         isinstance(row, list) and len(row) == 5 and names(row[:4])
-        and row[0] in _KINDS and row[1] in value["inventory"][row[0]] and isinstance(row[4], bool)
+        and row[0] in _KINDS and row[1] in value["inventory"][row[0]]
+        and (isinstance(row[4], bool) or row[4] == "unconfirmed")
         for row in findings
     )
 
@@ -160,6 +170,9 @@ def compare(
         before, after = old.get(key), new.get(key)
         if before is True and after is True:
             group = "still_reported"
+        elif "unconfirmed" in (before, after):
+            group = "unverified"
+            reason = "At least one scan could not verify the local match."
         elif before is False or after is False:
             group = "unverified"
             reason = (

@@ -176,8 +176,8 @@ def test_plugin_repo_scan_dedupes_and_counts_skips(
 
 
 def test_card_scanner_and_report_raise_a_card_issue(repo_root, fixtures_dir, tmp_path, sample_index):
-    from custom_components.breakage_radar.scanner import scan_cards
     from custom_components.breakage_radar.report import build_report
+    from custom_components.breakage_radar.scanner import scan_cards
 
     community = tmp_path / "www" / "community"
     shutil.copytree(
@@ -256,11 +256,11 @@ def test_a_type_declaration_is_not_a_read(repo_root):
 
 def test_card_repairs_issues_carry_the_card_name_and_clear(repo_root, sample_index):
     import pytest
+    from conftest import report_with_confirmed_fixtures as build_report
     from homeassistant.helpers import issue_registry as ir
 
     from custom_components.breakage_radar.const import DOMAIN
     from custom_components.breakage_radar.repairs import async_sync_issue
-    from conftest import report_with_confirmed_fixtures as build_report
 
     if not hasattr(ir, "created"):
         pytest.skip("real Home Assistant installed; covered by HA's own test harness")

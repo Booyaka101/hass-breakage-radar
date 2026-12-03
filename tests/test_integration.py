@@ -12,7 +12,8 @@ import json
 import re
 
 import pytest
-from conftest import FakeCoordinator, report_with_confirmed_fixtures as build_report
+from conftest import FakeCoordinator
+from conftest import report_with_confirmed_fixtures as build_report
 
 from custom_components.breakage_radar.const import ATTR_SCHEDULE, MAX_DETAILS
 from custom_components.breakage_radar.discovery import discover_installed

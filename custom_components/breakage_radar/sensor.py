@@ -252,6 +252,7 @@ class ScanComparisonSensor(PreviewEntity):
         attrs = {key: result[key] for key in ("target", "baseline_scan", "current_scan", "reason") if key in result}
         evidence = {
             "local": "local", "public_index": "public index", "not_reported": "not reported",
+            "unconfirmed": "unconfirmed local match",
         }
         groups = ("new", "still_reported", "not_found", "unverified")
         for key in groups:
@@ -267,7 +268,7 @@ class ScanComparisonSensor(PreviewEntity):
                             label += f" (saved: {before})"
                         else:
                             after = evidence[row["current_evidence"]]
-                            if "public index" in (before, after):
+                            if {before, after} & {"public index", "unconfirmed local match"}:
                                 label += f" (saved: {before}; latest: {after})"
                             else:
                                 label += f" (saved: {before}; latest: {after}; incomplete local check)"

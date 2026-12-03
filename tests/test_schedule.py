@@ -11,6 +11,7 @@ import json
 from datetime import date
 
 import pytest
+from conftest import report_with_confirmed_fixtures as build_report
 
 from custom_components.breakage_radar.const import (
     DOMAIN,
@@ -21,7 +22,6 @@ from custom_components.breakage_radar.repairs import (
     MAX_SCHEDULE_LINES,
     format_schedule,
 )
-from conftest import report_with_confirmed_fixtures as build_report
 from custom_components.breakage_radar.report import describe_when
 
 

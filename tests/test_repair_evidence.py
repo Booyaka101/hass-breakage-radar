@@ -1,6 +1,6 @@
 """A fallback, a reachable use and an unresolved match are different evidence."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from textwrap import dedent
 
 import pytest
@@ -129,6 +129,7 @@ def test_modern_registry_walrus_requires_the_same_registry(shipped_matchable_rul
     ('return connection.sendMessagePromise({ type: "config/device_registry/remove_config_entry" })', False),
     ('const msg = "config/device_registry/remove_config_entry"; other.callWS({type: "ping"});', True),
     ('const msg = `connection.callWS({type: "config/device_registry/remove_config_entry"})`;', True),
+    ('return hass.callWS({type: "config/device_registry/remove_config_entry" + suffix});', True),
 ])
 def test_ws_token_is_not_automatically_a_command(source, uncertain, shipped_matchable_rules):
     [finding] = match_js_source("card.js", source, shipped_matchable_rules)
@@ -183,3 +184,33 @@ def test_uncertainty_does_not_look_like_a_clean_preview():
     )
     assert preview["status"] == "incomplete"
     assert preview["next_step"] == "review_unconfirmed"
+
+
+@pytest.mark.parametrize("condition", ["fresh", "aged", "failed", "changed_rules"])
+def test_old_local_hits_are_not_new_repairs_and_do_not_mask_the_index(sample_index, condition):
+    now = datetime.fromisoformat("2026-12-03T12:00:00+00:00")
+    entry = sample_index["integrations"][0]
+    domain = entry["domain"]
+    sample_index["generated_utc"] = now.isoformat()
+    completed = now - timedelta(days=2 if condition == "aged" else 0)
+    local = {
+        "domains": {domain: {"status": "affected", "findings": entry["findings"]}},
+        "rules_matchable": 1,
+        "completed_utc": completed.isoformat(),
+        "index_generated_utc": sample_index["generated_utc"],
+        **({"rules_fingerprint": "different"} if condition == "changed_rules" else {}),
+    }
+    report = build_report(
+        sample_index, {domain: entry["version"]}, local, now=now, preview_target="2027.5",
+        unavailable_scans={"integrations"} if condition == "failed" else (),
+    )
+    coverage = report["scan_coverage"]["integrations"]["components"][domain]
+    if condition == "fresh":
+        assert report["affected_domains"] == [domain]
+        assert coverage["status"] == "affected"
+        assert {item["source"] for item in report["details"]} == {"local"}
+    else:
+        assert not report["affected_domains"]
+        assert coverage["status"] == "unknown"
+        assert {item["source"] for item in report["details"]} == {"index", "local"}
+        assert {item["when"] for item in report["details"]} == {"unconfirmed"}

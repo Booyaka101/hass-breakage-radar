@@ -14,6 +14,7 @@ from datetime import date
 from types import SimpleNamespace
 
 import pytest
+from conftest import report_with_confirmed_fixtures as build_report
 
 from custom_components.breakage_radar.config_flow import BreakageRadarOptionsFlow
 from custom_components.breakage_radar.const import (
@@ -21,7 +22,6 @@ from custom_components.breakage_radar.const import (
     CONF_IGNORED_DOMAINS,
     DOMAIN,
 )
-from conftest import report_with_confirmed_fixtures as build_report
 
 INSTALLED = {"fixture_tracker": "0.1.0", "lookalike_tracker": "0.1.0"}
 

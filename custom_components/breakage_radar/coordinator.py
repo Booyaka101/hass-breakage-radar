@@ -255,6 +255,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             local_scan,
             current_version=current_version,
             today=now.date(),
+            now=now,
             alert_window_days=self.alert_window_days,
             ignored_domains=self.ignored_domains,
             cards=self._cards,

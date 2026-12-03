@@ -601,10 +601,19 @@ def test_scan_context_is_retained_when_index_and_discovery_change(coordinator):
     index = {**coordinator._index, "generated_utc": "2027-01-01T00:00:00Z"}
     report = coordinator._compose(index, {"fixture_tracker": "0.2.0"}, coordinator._local_scan)
     assert report["index_generated_utc"] != first["index_generated_utc"]
-    assert report["scan_coverage"]["integrations"] == first
+    coverage = report["scan_coverage"]["integrations"]
+    assert coverage == {
+        **first, "components": {"fixture_tracker": {
+            **first["components"]["fixture_tracker"],
+            "status": "unknown", "reason": "Installed integration version changed",
+        }},
+    }
     assert report["installed_versions"] == {"fixture_tracker": "0.2.0"}
-    assert report["details"][0]["scanned_version"] == "0.1.0"
-    assert report["details"][0]["installed_version"] == "0.2.0"
+    local, = [item for item in report["details"] if item["source"] == "local"]
+    assert local["scanned_version"] == "0.1.0"
+    assert local["installed_version"] == "0.2.0"
+    assert local["when"] == "unconfirmed"
+    assert any(item["source"] == "index" for item in report["details"])
 
 
 @pytest.mark.parametrize("kind,method,scanner", [

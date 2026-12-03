@@ -85,7 +85,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 18
+ENGINE_VERSION = 19
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -1920,13 +1920,13 @@ def _js_registry_use(text: str, token: str) -> re.Match[str] | None:
     ws = r"""\.(?:callWS|sendMessagePromise)\s*\(\s*\{\s*(?:type|["']type["'])\s*:\s*"""
     identifier = r"[A-Za-z_$][\w$]*"
     if "/" in token:
-        pattern = rf"""{ws}(?P<quote>["'])(?P<token>{re.escape(token)})(?P=quote)"""
+        pattern = rf"""{ws}(?P<quote>["'])(?P<token>{re.escape(token)})(?P=quote)(?=\s*[,}}])"""
     else:
         pattern = (
             rf"\bconst\s+(?P<devices>{identifier})\s*=\s*await\s+{identifier}{ws}"
             r"""["']config/device_registry/list["']\s*}\s*\);\s*(?:return\s+)?"""
             rf"(?P=devices)\.(?:filter|find|map|some|every)\(\s*\(?(?P<device>{identifier})"
-            rf"\)?\s*=>\s*(?P=device)\.(?P<token>{re.escape(token)})\b"
+            rf"\)?\s*=>\s*(?P=device)\.(?P<token>{re.escape(token)})(?![\w$])"
         )
     strings = re.compile(r"""(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1""")
     literals = list(strings.finditer(text))
@@ -2229,6 +2229,10 @@ class _MatchEvidence:
         self.tree = tree
         self.imports = imports
         self.bindings, self.parents = _source_context(ast.walk(tree))
+        self.external_bindings = {
+            name for node in self.parents if isinstance(node, (ast.Global, ast.Nonlocal))
+            for name in node.names
+        }
         self.types: dict[ast.AST, tuple[set[str], set[str]]] | None = None
         self.astral_flags: dict[str, tuple[str, str]] | None = None
 
@@ -2278,7 +2282,9 @@ class _MatchEvidence:
 
         for test, fallback, modern in _fallback_branches(call, self.parents):
             if via_device and _via_device_fallback(call, test, fallback, modern):
-                return True
+                receiver = call.func.value
+                if self._unrebound_name(call, receiver.id) and self._receiver(call, receiver, "registry"):
+                    return True
             if isinstance(test, ast.Name) and self.astral_flags and test.id in self.astral_flags:
                 new_name, old_name = self.astral_flags[test.id]
                 if isinstance(call.func, ast.Name) and call.func.id == old_name and any(
@@ -2482,6 +2488,8 @@ class _MatchEvidence:
         return None
 
     def _unrebound_name(self, use: ast.AST, name: str) -> bool:
+        if name in self.external_bindings:
+            return False
         owners = set()
         current = use
         while current in self.parents:

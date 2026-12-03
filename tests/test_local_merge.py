@@ -14,17 +14,20 @@ import json
 import shutil
 
 import pytest
-
 from conftest import (
     FakeCoordinator,
-    install_component as _install,
     report_with_confirmed_fixtures,
+)
+from conftest import (
+    install_component as _install,
+)
+from conftest import (
     scan_components as _scan,
 )
+
 from custom_components.breakage_radar.report import build_report
 from custom_components.breakage_radar.scanner import scan_installed
 from custom_components.breakage_radar.sensor import BreakageRadarSensor
-
 
 # --------------------------------------------------------------------------- #
 # the worked example: a domain the index has never heard of

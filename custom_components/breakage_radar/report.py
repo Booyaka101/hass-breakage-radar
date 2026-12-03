@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Collection, Iterable
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from .const import (
@@ -133,6 +133,8 @@ def _scan_coverage(
     scan: dict[str, Any] | None, key: str, names: Iterable[str],
     index_matches: set[str], ambiguous_matches: set[str] = frozenset(),
     zero_file_matches: set[str] = frozenset(),
+    *,
+    outdated: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Export local coverage without copying findings or installed source."""
     results = (scan or {}).get(key, {})
@@ -155,6 +157,7 @@ def _scan_coverage(
                         "file_size_skips", "source_files", "unreadable_directories",
                     )
                 },
+                **({"status": "unknown", "reason": outdated[name]} if outdated and name in outdated else {}),
                 "index_match": (
                     "ambiguous" if name.lower() in ambiguous_matches
                     else "zero_files" if name.lower() in zero_file_matches
@@ -173,6 +176,7 @@ def build_report(
     *,
     current_version: str = "",
     today: date | None = None,
+    now: datetime | None = None,
     alert_window_days: int = ALERT_WINDOW_DAYS,
     ignored_domains: Iterable[str] = (),
     cards: Iterable[str] = (),
@@ -235,7 +239,7 @@ def build_report(
 
     def _unchecked(
         index_findings: list[dict[str, Any]], scan: dict[str, Any] | None,
-        local: dict[str, Any], *, version_changed: bool = False,
+        local: dict[str, Any], *, stale: bool = False,
     ) -> list[dict[str, Any]]:
         """Index findings the local scan was never able to look for.
 
@@ -249,9 +253,10 @@ def build_report(
         predates the field; there is nothing to compare against, so it keeps
         the old behaviour rather than resurrecting every index finding.
         """
-        if version_changed or has_coverage_gaps(local):
-            # A hit does not disprove other rules when source was skipped or
-            # the scanned version does not match the discovered installation.
+        if stale:
+            return index_findings
+        if has_coverage_gaps(local):
+            # A hit does not disprove other rules when some source was skipped.
             found = {f.get("rule_id") for f in local.get("findings", [])}
             return [f for f in index_findings if f.get("rule_id") not in found]
         ran = (scan or {}).get("rule_ids")
@@ -277,6 +282,8 @@ def build_report(
     broken_now_cards: dict[str, str] = {}
     imminent_cards: dict[str, dict[str, Any]] = {}
     card_reasons: dict[str, str] = {}
+    outdated_integrations: dict[str, str] = {}
+    outdated_cards: dict[str, str] = {}
     links: dict[str, dict[str, Any]] = {}
     card_links: dict[str, dict[str, Any]] = {}
     link_ranks: dict[tuple[str, str], tuple[tuple[int, ...], int]] = {}
@@ -288,7 +295,27 @@ def build_report(
 
     def _same_scan_rules(scan: dict[str, Any] | None) -> bool:
         fingerprint = (scan or {}).get("rules_fingerprint")
-        return not fingerprint or fingerprint == expected_rules
+        if fingerprint:
+            return fingerprint == expected_rules
+        scanned = (scan or {}).get("index_generated_utc")
+        return not scanned or scanned == index.get("generated_utc")
+
+    def _outdated_reason(kind: str, scan: dict[str, Any] | None) -> str:
+        if kind in unavailable_scans:
+            return "The latest local scan failed"
+        if not _same_scan_rules(scan):
+            return "Scan rules or the running Home Assistant version changed"
+        if now and (completed := (scan or {}).get("completed_utc")):
+            try:
+                if timedelta(0) <= now - datetime.fromisoformat(completed) <= timedelta(days=1):
+                    return ""
+            except (TypeError, ValueError):
+                pass
+            return "The local scan is out of date"
+        return ""
+
+    integration_scan_reason = _outdated_reason("integrations", local_scan)
+    card_scan_reason = _outdated_reason("cards", local_card_scan)
 
     # Today's index need not have different rules from yesterday's. Compare
     # the scan input, not just the timestamp, when the scanner provides it.
@@ -319,7 +346,7 @@ def build_report(
         source: str,
         entry: dict[str, Any] | None,
         kind: str = "integration",
-        *, local_current: bool = True,
+        *, outdated_reason: str = "",
     ) -> None:
         if kind == "card":
             affected_names = affected_cards
@@ -346,7 +373,7 @@ def build_report(
             release = str(finding.get("breaks_in", ""))
             uncertainty = (
                 "Public index match; installed source did not confirm it" if source == "index"
-                else "Installed source was not verified in the current scan" if not local_current
+                else outdated_reason if outdated_reason
                 else finding.get("uncertainty", "")
             )
             if not uncertainty:
@@ -466,20 +493,19 @@ def build_report(
         local = scanned_locally.get(domain)
 
         version_changed = domain in local_versions and local_versions[domain] != installed[domain]
-        unchecked = (
-            _unchecked(index_findings, local_scan, local, version_changed=version_changed)
-            if local else []
+        outdated_reason = (
+            "Installed integration version changed" if version_changed else integration_scan_reason
         )
-
-        local_current = (
-            "integrations" not in unavailable_scans and not version_changed
-            and _same_scan_rules(local_scan)
+        if outdated_reason and local:
+            outdated_integrations[domain] = outdated_reason
+        unchecked = (
+            _unchecked(index_findings, local_scan, local, stale=bool(outdated_reason)) if local else []
         )
         if local and local.get("status") == "affected":
-            _add_details(domain, local.get("findings", []), "local", entry, local_current=local_current)
+            _add_details(domain, local.get("findings", []), "local", entry, outdated_reason=outdated_reason)
             if unchecked:
                 _add_details(domain, unchecked, "index", entry)
-        elif local and local_current and local.get("status") == "clean" and rules_in_play > 0:
+        elif local and not outdated_reason and local.get("status") == "clean" and rules_in_play > 0:
             if unchecked:
                 _add_details(domain, unchecked, "index", entry)
             else:
@@ -500,15 +526,17 @@ def build_report(
         ]
         local = cards_scanned_locally.get(card)
 
-        unchecked = _unchecked(index_findings, local_card_scan, local) if local else []
-
-        local_current = "cards" not in unavailable_scans and _same_scan_rules(local_card_scan)
+        if card_scan_reason and local:
+            outdated_cards[card] = card_scan_reason
+        unchecked = (
+            _unchecked(index_findings, local_card_scan, local, stale=bool(card_scan_reason)) if local else []
+        )
         if local and local.get("status") == "affected":
             _add_details(card, local.get("findings", []), "local", entry, kind="card",
-                         local_current=local_current)
+                         outdated_reason=card_scan_reason)
             if unchecked:
                 _add_details(card, unchecked, "index", entry, kind="card")
-        elif local and local_current and local.get("status") == "clean" and card_rules_in_play > 0:
+        elif local and not card_scan_reason and local.get("status") == "clean" and card_rules_in_play > 0:
             if unchecked:
                 _add_details(card, unchecked, "index", entry, kind="card")
             else:
@@ -618,11 +646,13 @@ def build_report(
         "scan_coverage": {
             "integrations": _scan_coverage(
                 local_scan, "domains", installed, affected_by_domain.keys() | clean_domains,
+                outdated=outdated_integrations,
             ),
             "cards": _scan_coverage(
                 local_card_scan, "cards", installed_cards,
                 affected_by_card.keys() | index_clean_cards, ambiguous_cards,
                 zero_file_cards,
+                outdated=outdated_cards,
             ),
         },
         "installed_versions": installed,
