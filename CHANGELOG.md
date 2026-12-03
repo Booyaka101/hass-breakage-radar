@@ -7,6 +7,7 @@ and `pyproject.toml` versions always agree (enforced by a test).
 ## Unreleased
 
 - Make it easier to find the full list of coverage gaps from Upgrade Preview. (#87)
+- Add an upgrade checklist for current target blockers and cards to test manually.
 
 ## 1.23.2 - 2026-12-02
 

@@ -87,6 +87,20 @@ views:
           **Home Assistant target:** {{ target | e }}
           {% endif %}
 
+          {% set review = state_attr(preview, 'plan_review') %}
+          {% set test_cards = state_attr(preview, 'plan_test') %}
+          {% if review or test_cards %}
+          ### Upgrade checklist
+
+          {% if review %}
+          - **Review before upgrading:** {{ review | e }}. See Target blockers below for evidence and links.
+          {% endif %}
+          {% if test_cards %}
+          - **Plan a manual test on the target release** for cards you use: {{ test_cards | e }}. See Coverage gaps below for what Radar could not check.
+          {% endif %}
+          - {{ state_attr(preview, 'plan_recheck') | e }}
+          {% endif %}
+
           {% if status == 'index_stale' or states(step) == 'wait_for_index' %}
           The index is out of date. These findings are not a complete check.
           {% elif state_attr(preview, 'coverage_state') == 'stale' %}

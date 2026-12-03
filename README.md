@@ -279,6 +279,13 @@ that a fix shipped. Each list shows up to four entries. For the full lists, use
 **Download diagnostics** on the integration page. A partial recheck keeps
 warnings it could not verify and clears independently verified fixes.
 
+When there are current target blockers or cards Radar could not fully check,
+the **Upgrade preview** details also show a short checklist. Review blockers in
+deadline order, plan a manual test for the listed cards you use, and press
+**Scan now** after changing installed packages. The optional dashboard repeats
+the checklist above findings. It does not recommend specific package versions
+or certify that an upgrade will work.
+
 #### Optional: Pin Upgrade preview to your sidebar
 
 For a verdict-first view, use the [native dashboard example](examples/upgrade-preview-dashboard.yaml).

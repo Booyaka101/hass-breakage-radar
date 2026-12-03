@@ -114,6 +114,20 @@ def test_partial_details(render, legacy):
     assert "**Later removal dates:** 3" in findings
 
 
+def test_checklist_appears_before_findings_when_present(render):
+    headline, findings = render("action_needed_incomplete", "review_blockers", "1", attrs={
+        "plan_review": "review <this> (2026.12)",
+        "plan_test": "test <this>",
+        "plan_recheck": "Press Scan now after making changes.",
+    })
+    assert "Upgrade checklist" not in headline
+    assert findings.index("### Upgrade checklist") < findings.index("### Target blockers")
+    assert "review &lt;this&gt; (2026.12)" in findings
+    assert "test &lt;this&gt;" in findings
+    assert "Press Scan now after making changes." in findings
+    assert "Upgrade checklist" not in render("no_known_blockers", "recheck_after_updates", "0")[1]
+
+
 @pytest.mark.parametrize("count", ["0", None])
 def test_existing_blocker_sensor_does_not_fall_back_to_old_count(render, count):
     headline, findings = render(
