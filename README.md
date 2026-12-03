@@ -285,6 +285,8 @@ On the Breakage Radar service page, run **Scan now** and wait for it to finish.
 Press **Save scan baseline** before changing integrations or cards. After
 making changes, press **Scan now** again and open **Scan comparison → ⋮ → Details**.
 Radar keeps one baseline on this Home Assistant instance until you replace it.
+**Scan now** reads the files again. Scheduled checks may reuse cached results;
+if they do, run a fresh scan to compare or save a baseline.
 If you are comparing across a Home Assistant upgrade, set the same explicit
 preview target for both scans instead of letting the target advance automatically.
 

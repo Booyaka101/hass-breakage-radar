@@ -48,6 +48,7 @@ def snapshot(
     return {
         "target": target,
         "scan": preview["last_scan"],
+        "limited": preview["coverage_state"] == "limited",
         "index": report["index_generated_utc"],
         "rules": rules,
         "ignored": sorted(set(ignored)),
@@ -59,7 +60,7 @@ def snapshot(
 
 def valid_baseline(value: Any) -> bool:
     """Reject incomplete saved data instead of trusting an invalid baseline."""
-    if not isinstance(value, dict) or not all(
+    if not isinstance(value, dict) or not isinstance(value.get("limited"), bool) or not all(
         isinstance(value.get(key), str) and value[key] for key in ("index", "scan", "target", "rules")
     ):
         return False
@@ -143,18 +144,28 @@ def compare(
     }
     for key in sorted(old.keys() | new.keys()):
         kind, name, _, _ = key
-        if key in old and key in new:
+        reason = ""
+        if key in old and key in new and old[key] == new[key]:
             group = "still_reported"
-        elif name not in comparable[kind] or not (old.get(key) or new.get(key)):
+        elif key in old and key in new:
             group = "unverified"
+            reason = "Evidence changed between local files and the public index."
+        elif not (old.get(key) or new.get(key)):
+            group = "unverified"
+            reason = "Public index evidence only."
+        elif name not in comparable[kind]:
+            group = "unverified"
+            reason = "Local coverage was incomplete in one or both scans."
         else:
             group = "not_found" if key in old else "new"
-        result[group].append(details(key))
+        row = details(key)
+        if reason:
+            row["reason"] = reason
+        result[group].append(row)
     return {
         **result,
         "status": (
-            "comparison_limited" if result["unverified"] or any(
-                len(comparable[kind]) != len(current["inventory"][kind]) for kind in _KINDS
-            ) else "compared"
+            "comparison_limited" if result["unverified"] or baseline["limited"] or current["limited"]
+            else "compared"
         ),
     }

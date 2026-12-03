@@ -207,13 +207,19 @@ class ScanComparisonSensor(PreviewEntity):
         attrs = {key: result[key] for key in ("target", "baseline_scan", "current_scan", "reason") if key in result}
         for key in ("new", "still_reported", "not_found", "unverified"):
             if rows := result.get(key):
-                shown = [
-                    f"{row['name'][:48]}{' (card)' if row['kind'] == 'card' else ''}: {row['rule'][:64]}"
-                    if row["rule"] else row["name"][:48]
-                    for row in rows[:DETAIL_ROWS]
-                ]
+                shown = []
+                for row in rows[:DETAIL_ROWS]:
+                    label = row["name"][:48] + (" (card)" if row["kind"] == "card" else "")
+                    if row["rule"]:
+                        label += f": {row['rule'][:64]}"
+                    if row.get("reason"):
+                        label += f" ({row['reason']})"
+                    shown.append(label)
                 if len(rows) > DETAIL_ROWS:
                     shown.append(f"{len(rows) - DETAIL_ROWS} more in diagnostics")
+                    attrs["comparison_details"] = (
+                        "On the Breakage Radar integration page, open the entry menu and choose Download diagnostics."
+                    )
                 attrs[key] = f"{len(rows)}: " + " · ".join(shown)
         return attrs
 

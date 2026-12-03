@@ -77,6 +77,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._cards: list[str] = []
         self._scan_lock = asyncio.Lock()
         self._scan_generation = 0
+        self._force_next_scan = False
+        self._force_scan_generation = -1
         self._completed_generation = -1
         self._last_scan: datetime | None = None
         self._last_complete_check: datetime | None = None
@@ -86,6 +88,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._baseline_store: Store | None = None
         self._baseline: dict[str, Any] | None = None
         self._comparison_snapshot: dict[str, Any] | None = None
+        self._comparison_used_cache = False
         self._baseline_lock = asyncio.Lock()
 
     async def async_load_baseline(self, entry_id: str) -> None:
@@ -105,16 +108,24 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def can_save_baseline(self) -> bool:
-        return self._baseline_store is not None and fresh_scan(
+        return self._baseline_store is not None and not self.hass.is_stopping and fresh_scan(
             self._current_snapshot, datetime.now(UTC),
         )
 
     async def async_save_baseline(self) -> None:
         async with self._baseline_lock:
             store, candidate = self._baseline_store, self._current_snapshot
-            if store is None or candidate is None or not fresh_scan(candidate, datetime.now(UTC)):
+            if store is None or candidate is None or self.hass.is_stopping or not fresh_scan(candidate, datetime.now(UTC)):
                 raise HomeAssistantError("Run Scan now and wait for a current scan before saving a baseline.")
-            await store.async_save(candidate)
+            try:
+                await store.async_save(candidate)
+                # Store can log and swallow write errors. Confirm the persisted value
+                # before replacing the in-memory baseline or updating the button.
+                persisted = await store.async_load()
+            except (HomeAssistantError, OSError) as err:
+                raise HomeAssistantError("Could not save the scan baseline. Check Home Assistant logs.") from err
+            if persisted != candidate:
+                raise HomeAssistantError("Could not save the scan baseline. Check Home Assistant logs.")
             self._baseline = candidate
             self.async_update_listeners()
 
@@ -130,6 +141,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             reason = "The local check failed. Check Home Assistant logs."
         elif preview.get("next_step") == "inventory_changed":
             reason = "The local check could not confirm the installed inventory."
+        elif self._comparison_used_cache:
+            reason = "The scheduled check reused cached results. Run Scan now to recheck files."
         else:
             reason = ""
         return compare(
@@ -175,6 +188,11 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(f"Index at {self.index_url} is unusable: {problem}")
         return payload
 
+    async def async_request_full_scan(self) -> None:
+        """Request a refresh that reads the installed source again."""
+        self._force_next_scan = True
+        await self.async_request_refresh()
+
     async def _async_update_data(self) -> dict[str, Any]:
         try:
             index = await self._fetch_index()
@@ -204,6 +222,9 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._installed = installed
         self._cards = cards
         self._scan_generation += 1
+        if self._force_next_scan or self._force_scan_generation > self._completed_generation:
+            self._force_next_scan = False
+            self._force_scan_generation = self._scan_generation
         self._schedule_local_scan()
         return self._compose(index, self._installed, self._local_scan)
 
@@ -260,7 +281,10 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for kind, part in report["scan_coverage"].items()
         }
         report["repair_ignored_domains"] = self.ignored_domains
-        self._comparison_snapshot = snapshot(
+        self._comparison_used_cache = bool(
+            (local_scan or {}).get("cached_domains") or (self._card_scan or {}).get("cached_cards")
+        )
+        self._comparison_snapshot = None if self._comparison_used_cache else snapshot(
             report, rules_fingerprint(index.get("rules", []), ""), self.ignored_domains,
         )
         _LOGGER.debug(
@@ -299,6 +323,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             generation = self._scan_generation
             if index is None or self._completed_generation == generation:
                 return
+            if generation == self._force_scan_generation:
+                self._scan_cache.clear()
             current_version = getattr(ha_const, "__version__", "") or index.get(
                 "core_version", ""
             )

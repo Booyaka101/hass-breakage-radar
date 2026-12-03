@@ -3,6 +3,7 @@
 import asyncio
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -10,6 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.breakage_radar.comparison import compare, snapshot, valid_baseline
 from custom_components.breakage_radar.coordinator import BreakageRadarCoordinator
+from custom_components.breakage_radar.sensor import ScanComparisonSensor
 
 NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
 FOUND = {
@@ -115,13 +117,14 @@ def test_later_removals_are_out_of_scope_and_saved_payload_is_validated():
 
 def test_save_requires_fresh_evidence_and_does_not_overwrite_on_failed_check():
     async def run():
-        coordinator = BreakageRadarCoordinator(None)
+        coordinator = BreakageRadarCoordinator(SimpleNamespace(is_stopping=False))
         store = coordinator._baseline_store = AsyncMock()
         coordinator.async_update_listeners = Mock()
         now = datetime.now(UTC).isoformat()
         data = report([FOUND])
         data["index_generated_utc"] = data["upgrade_preview"]["last_scan"] = now
         candidate = coordinator._comparison_snapshot = snapshot(data, "rules", ())
+        store.async_load.return_value = candidate
         assert coordinator.can_save_baseline
         await coordinator.async_save_baseline()
         store.async_save.assert_awaited_once_with(candidate)
@@ -136,6 +139,53 @@ def test_save_requires_fresh_evidence_and_does_not_overwrite_on_failed_check():
         assert "download failed" in comparison["reason"]
 
     asyncio.run(run())
+
+
+def test_failed_persistence_keeps_existing_baseline():
+    async def run():
+        coordinator = BreakageRadarCoordinator(SimpleNamespace(is_stopping=False))
+        store = coordinator._baseline_store = AsyncMock()
+        coordinator.async_update_listeners = Mock()
+        now = datetime.now(UTC).isoformat()
+        before = snapshot(report([FOUND], before=True), "rules", ())
+        data = report()
+        data["index_generated_utc"] = data["upgrade_preview"]["last_scan"] = now
+        coordinator._baseline = before
+        coordinator._comparison_snapshot = snapshot(data, "rules", ())
+        store.async_load.return_value = before
+        with pytest.raises(HomeAssistantError, match="Could not save"):
+            await coordinator.async_save_baseline()
+        assert coordinator._baseline == before
+        coordinator.async_update_listeners.assert_not_called()
+
+    asyncio.run(run())
+
+
+def test_index_fallback_does_not_reverify_local_finding():
+    baseline = snapshot(report([FOUND], before=True), "rules", ())
+    current = snapshot(report([{**FOUND, "source": "index"}]), "rules", ())
+    result = compare(baseline, current, NOW)
+    assert not result["still_reported"]
+    assert not result["not_found"]
+    assert "public index" in result["unverified"][0]["reason"]
+
+
+def test_native_details_explain_gaps_and_point_to_overflow():
+    rows = [
+        {"kind": "card", "name": f"card-{i}", "rule": "api", "reason": "Public index evidence only."}
+        for i in range(6)
+    ]
+    coordinator = SimpleNamespace(scan_comparison={"status": "comparison_limited", "unverified": rows})
+    sensor = ScanComparisonSensor(coordinator, None, "scan_comparison")
+    attrs = sensor.extra_state_attributes
+    assert sensor.native_value == "comparison_limited"
+    assert "card-0 (card): api (Public index evidence only.)" in attrs["unverified"]
+    assert "card-4" not in attrs["unverified"]
+    assert "2 more" in attrs["unverified"]
+    assert "Download diagnostics" in attrs["comparison_details"]
+    rows.pop()
+    rows.pop()
+    assert "comparison_details" not in sensor.extra_state_attributes
 
 
 def test_unreadable_store_does_not_enable_overwriting_it(monkeypatch):

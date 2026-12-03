@@ -32,7 +32,7 @@ class ScanNowButton(RadarEntity, ButtonEntity):
         return True
 
     async def async_press(self) -> None:
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_request_full_scan()
 
 
 class SaveScanBaselineButton(RadarEntity, ButtonEntity):
