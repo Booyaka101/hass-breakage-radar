@@ -5,7 +5,7 @@ import pytest
 
 from custom_components.breakage_radar.preview import DETAIL_ROWS
 from custom_components.breakage_radar.sensor import (
-    PreviewDetailSensor, PreviewNextStepSensor, UpgradePreviewSensor,
+    LastCheckedSensor, PreviewDetailSensor, PreviewNextStepSensor, UpgradePreviewSensor,
 )
 
 
@@ -112,3 +112,43 @@ def test_checklist_requires_current_actionable_evidence(target, coverage, step, 
     assert {key for key in sensor.extra_state_attributes if key.startswith("plan_")} == (
         {"plan_test", "plan_recheck"} if shown else set()
     )
+
+
+@pytest.mark.parametrize(("preview", "index_available", "expected"), [
+    ({"full_local_scan": True, "coverage_state": "complete"}, True, None),
+    ({"coverage_state": "checking"}, True, "still running"),
+    ({"coverage_state": "failed"}, True, "failed"),
+    ({"coverage_state": "stale", "index_stale": True}, True, "out of date"),
+    ({"coverage_state": "stale", "index_stale": False}, True, "Scan now"),
+    (
+        {
+            "coverage_state": "limited",
+            "unchecked_details": [coverage_row("card-a"), coverage_row("card-b")],
+            "unconfirmed_count": 1,
+            "unsupported_rule_count": 1,
+        },
+        True,
+        "2 components not fully checked locally, 1 unconfirmed match, 1 unsupported rule",
+    ),
+    ({"coverage_state": "complete"}, False, "index download failed"),
+])
+def test_last_complete_check_explains_why_it_has_not_updated(preview, index_available, expected):
+    sensor = preview_sensor(
+        LastCheckedSensor, preview, index_available=index_available, key="last_complete_check",
+    )
+    attrs = sensor.extra_state_attributes
+    if expected is None:
+        assert attrs == {}
+    else:
+        assert expected in attrs["reason"]
+    last_checked = preview_sensor(
+        LastCheckedSensor, preview, index_available=index_available, key="last_checked",
+    )
+    assert last_checked.extra_state_attributes is None
+
+
+def test_last_complete_check_reason_is_translated(repo_root):
+    component = repo_root / "custom_components/breakage_radar"
+    for name in ("strings.json", "translations/en.json"):
+        sensors = json.loads((component / name).read_text(encoding="utf-8"))["entity"]["sensor"]
+        assert sensors["last_complete_check"]["state_attributes"]["reason"]["name"]
