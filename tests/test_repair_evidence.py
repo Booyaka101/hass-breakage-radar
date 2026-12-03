@@ -7,7 +7,7 @@ import pytest
 
 from custom_components.breakage_radar.preview import build_preview
 from custom_components.breakage_radar.report import build_report
-from tools.rules_engine import match_js_source, match_source
+from tools.rules_engine import match_js_source, match_source, scan_sources
 
 _REGISTRY = "device-registry-async-get-device"
 _UPDATE = "device-registry-config-entry-mutation-params"
@@ -299,3 +299,128 @@ def test_only_a_current_local_scan_can_mark_a_card_clean(sample_index):
         )
         assert report["clean_cards"] == (["example"] if completed == now else [])
         assert report["cards_not_analysed"] == ([] if completed == now else ["example"])
+
+
+def test_annotated_concentration_and_undefined_import_fallbacks(shipped_matchable_rules):
+    hon_source = dedent("""\
+        try:
+            from homeassistant.const import UnitOfDensity, UnitOfRatio
+            MICROGRAMS_PER_CUBIC_METER: str = UnitOfDensity.MICROGRAMS_PER_CUBIC_METER
+            PARTS_PER_MILLION: str = UnitOfRatio.PARTS_PER_MILLION
+        except ImportError:
+            from homeassistant.const import (
+                CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+                CONCENTRATION_PARTS_PER_MILLION,
+            )
+            MICROGRAMS_PER_CUBIC_METER = CONCENTRATION_MICROGRAMS_PER_CUBIC_METER
+            PARTS_PER_MILLION = CONCENTRATION_PARTS_PER_MILLION
+    """)
+    assert not match_source("custom_components/hon/sensor.py", hon_source, shipped_matchable_rules)
+    assert match_source(
+        "custom_components/hon/sensor.py",
+        hon_source.replace("except ImportError:", "except Exception:"),
+        shipped_matchable_rules,
+    )
+    assert match_source(
+        "custom_components/hon/sensor.py",
+        hon_source.replace("UnitOfRatio.PARTS_PER_MILLION", "UnitOfRatio.PARTS_PER_BILLION"),
+        shipped_matchable_rules,
+    )
+
+    undefined_source = dedent("""\
+        try:
+            from homeassistant.helpers.typing import Undefined as UNDEFINED
+        except ImportError:
+            from homeassistant.helpers.typing import UNDEFINED
+    """)
+    assert not match_source("custom_components/example/entity.py", undefined_source, shipped_matchable_rules)
+    assert match_source(
+        "custom_components/example/entity.py",
+        undefined_source.replace("Undefined as UNDEFINED", "Undefined as OTHER"),
+        shipped_matchable_rules,
+    )
+    assert match_source(
+        "custom_components/example/entity.py",
+        undefined_source.replace("Undefined as UNDEFINED", "Undefined as UNDEFINED, ConfigType"),
+        shipped_matchable_rules,
+    )
+
+
+@pytest.mark.parametrize(("guard", "const_source", "expected_hits"), [
+    (
+        "if mlc.HA_VERSION >= (2026, 9):\n    pass\nelse:\n    reg.async_get_device(identifiers=ids)\n",
+        "from homeassistant import const as hac\nHA_VERSION: tuple[int, int] = (hac.MAJOR_VERSION, hac.MINOR_VERSION)\n",
+        0,
+    ),
+    (
+        "if ready and (mlc.HA_VERSION < (2026, 9)):\n    reg.async_get_device(identifiers=ids)\n",
+        "from homeassistant import const as hac\nHA_VERSION = (hac.MAJOR_VERSION, hac.MINOR_VERSION)\n",
+        0,
+    ),
+    (
+        "if ready or (mlc.HA_VERSION < (2026, 9)):\n    reg.async_get_device(identifiers=ids)\n",
+        "from homeassistant import const as hac\nHA_VERSION = (hac.MAJOR_VERSION, hac.MINOR_VERSION)\n",
+        1,
+    ),
+    (
+        "if mlc.HA_VERSION <= (2027, 7):\n    reg.async_get_device(identifiers=ids)\n",
+        "from homeassistant import const as hac\nHA_VERSION = (hac.MAJOR_VERSION, hac.MINOR_VERSION)\n",
+        0,
+    ),
+    (
+        "if mlc.HA_VERSION <= (2027, 8):\n    reg.async_get_device(identifiers=ids)\n",
+        "from homeassistant import const as hac\nHA_VERSION = (hac.MAJOR_VERSION, hac.MINOR_VERSION)\n",
+        1,
+    ),
+    (
+        "if mlc.HA_VERSION >= (2028, 1):\n    pass\nelse:\n    reg.async_get_device(identifiers=ids)\n",
+        "from homeassistant import const as hac\nHA_VERSION = (hac.MAJOR_VERSION, hac.MINOR_VERSION)\n",
+        1,
+    ),
+    (
+        "if mlc.HA_VERSION >= (2026, 9):\n    pass\nelse:\n    reg.async_get_device(identifiers=ids)\n",
+        "HA_VERSION = (2026, 12)\n",
+        1,
+    ),
+    (
+        "if mlc.HA_VERSION >= (2026, 9):\n    pass\nelse:\n    reg.async_get_device(identifiers=ids)\n",
+        "from homeassistant import const as hac\nHA_VERSION = (hac.MAJOR_VERSION, hac.MINOR_VERSION)\nHA_VERSION = (1, 0)\n",
+        1,
+    ),
+])
+def test_cross_module_ha_version_constant_guards(guard, const_source, expected_hits, shipped_matchable_rules):
+    files = [
+        ("custom_components/example/const.py", const_source),
+        (
+            "custom_components/example/helpers/device.py",
+            "from homeassistant.helpers.device_registry import DeviceRegistry\n"
+            "from .. import const as mlc\n"
+            "def lookup(reg: DeviceRegistry, ids, ready):\n"
+            + "\n".join(f"    {line}" for line in guard.splitlines())
+            + "\n",
+        ),
+    ]
+    hits = [f for f in scan_sources(files, (), shipped_matchable_rules) if f.rule_id == _REGISTRY]
+    assert len(hits) == expected_hits
+
+
+def test_same_file_awesomeversion_constant_guard(shipped_matchable_rules):
+    source = dedent("""\
+        from awesomeversion import AwesomeVersion
+        from homeassistant.const import __version__ as HA_VER
+        from homeassistant.helpers.device_registry import DeviceRegistry
+
+        CURRENT_HA = AwesomeVersion(HA_VER)
+
+        def lookup(reg: DeviceRegistry, ids):
+            if CURRENT_HA >= "2026.9":
+                return None
+            else:
+                return reg.async_get_device(identifiers=ids)
+    """)
+    assert not match_source("custom_components/example/setup.py", source, shipped_matchable_rules)
+    assert match_source(
+        "custom_components/example/setup.py",
+        source.replace('"2026.9"', '"2028.1"'),
+        shipped_matchable_rules,
+    )

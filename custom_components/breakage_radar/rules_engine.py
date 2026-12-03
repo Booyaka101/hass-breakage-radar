@@ -86,7 +86,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 20
+ENGINE_VERSION = 21
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -2223,13 +2223,77 @@ _REGISTRY_FEATURES = {
 }
 
 
+def _simple_assign(stmt: ast.stmt) -> tuple[str, ast.expr] | None:
+    if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+        return stmt.targets[0].id, stmt.value
+    if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+        return stmt.target.id, stmt.value
+    return None
+
+
+def _module_location(path: str) -> tuple[tuple[str, ...], str]:
+    parts = PurePosixPath(path).with_suffix("").parts
+    if not parts:
+        return (), ""
+    package = parts[:-1]
+    module = ".".join(package if parts[-1] == "__init__" else parts)
+    return package, module
+
+
+def _inline_version_kind(node: ast.expr, resolve: Callable[[ast.expr], str | None]) -> str | None:
+    if isinstance(node, ast.Tuple) and len(node.elts) == 2 and [
+        resolve(part) for part in node.elts
+    ] == ["homeassistant.const.MAJOR_VERSION", "homeassistant.const.MINOR_VERSION"]:
+        return "tuple"
+    if (
+        isinstance(node, ast.Call) and resolve(node.func) == "awesomeversion.AwesomeVersion"
+        and len(node.args) == 1 and not node.keywords
+        and resolve(node.args[0]) == "homeassistant.const.__version__"
+    ):
+        return "awesome"
+    return None
+
+
+def _extract_version_symbols(
+    path: str, tree: ast.Module, imports: dict[str, str], bindings: dict[str, list[ast.AST]],
+) -> dict[str, str]:
+    """Record module-level aliases of Home Assistant's version tuple or AwesomeVersion."""
+    if "*" in bindings:
+        return {}
+    _, module = _module_location(path)
+    if not module:
+        return {}
+
+    def stable(node: ast.expr) -> str | None:
+        if not (name := _dotted(node)):
+            return None
+        bound = bindings.get(name.split(".")[0], [])
+        if len(bound) == 1 and isinstance(bound[0], ast.alias):
+            return resolve_imported_name(node, imports)
+        return None
+
+    found: dict[str, str] = {}
+    for stmt in tree.body:
+        pair = _simple_assign(stmt)
+        if pair and len(bindings.get(pair[0], ())) == 1:
+            if kind := _inline_version_kind(pair[1], stable):
+                found[f"{module}.{pair[0]}"] = kind
+    return found
+
+
 class _MatchEvidence:
     """Prove only small, local absence guards. Keep other matches visible."""
 
-    def __init__(self, tree: ast.Module, imports: dict[str, str]) -> None:
+    def __init__(
+        self, tree: ast.Module, imports: dict[str, str], *,
+        path: str = "", version_symbols: dict[str, str] | None = None,
+    ) -> None:
         self.tree = tree
         self.imports = imports
         self.bindings, self.parents = _source_context(ast.walk(tree))
+        self.package, self.module = _module_location(path)
+        self.version_symbols = dict(version_symbols or {})
+        self.version_symbols.update(_extract_version_symbols(path, tree, imports, self.bindings))
         self.external_bindings = {
             name for node in self.parents if isinstance(node, (ast.Global, ast.Nonlocal))
             for name in node.names
@@ -2245,6 +2309,32 @@ class _MatchEvidence:
         if len(bindings) == 1 and isinstance(bindings[0], ast.alias):
             return resolve_imported_name(node, self.imports)
         return None
+
+    def _resolve_symbol(self, node: ast.expr) -> str | None:
+        if "*" in self.bindings or not (name := _dotted(node)):
+            return None
+        if isinstance(node, ast.Name) and len(self.bindings.get(node.id, ())) == 1:
+            if self.module and f"{self.module}.{node.id}" in self.version_symbols:
+                return f"{self.module}.{node.id}"
+        head, dot, tail = name.partition(".")
+        bindings = self.bindings.get(head, [])
+        if len(bindings) == 1 and isinstance(bindings[0], ast.alias):
+            stmt, _ = self.parents.get(bindings[0], (None, ""))
+            if isinstance(stmt, ast.ImportFrom) and stmt.level:
+                if stmt.level > len(self.package):
+                    return None
+                prefix = ".".join(self.package[: len(self.package) - stmt.level + 1])
+                base = f"{prefix}.{stmt.module}" if stmt.module else prefix
+                full = f"{base}.{bindings[0].name}"
+                return f"{full}.{tail}" if dot else full
+            return resolve_imported_name(node, self.imports)
+        return None
+
+    def _version_kind(self, node: ast.expr) -> str | None:
+        if kind := _inline_version_kind(node, self._stable_import):
+            return kind
+        symbol = self._resolve_symbol(node)
+        return self.version_symbols.get(symbol) if symbol else None
 
     def inactive(self, node: ast.AST, rule: Rule | None = None) -> bool:
         current = node
@@ -2297,35 +2387,44 @@ class _MatchEvidence:
         return False
 
     def _older_version_branch(self, test: ast.expr, field: str, negate: bool, deadline: str) -> bool:
-        if not (isinstance(test, ast.Compare) and len(test.ops) == 1 and VERSION_RE.fullmatch(deadline)):
+        if not VERSION_RE.fullmatch(deadline):
+            return False
+        if isinstance(test, ast.BoolOp):
+            conjoin = isinstance(test.op, ast.And) != negate
+            if conjoin == (field == "body"):
+                return any(self._older_version_branch(v, field, negate, deadline) for v in test.values)
+            return False
+        if not (isinstance(test, ast.Compare) and len(test.ops) == 1):
             return False
         left, right = test.left, test.comparators[0]
-        if not (isinstance(test.ops[0], (ast.Lt, ast.GtE))):
+        op = test.ops[0]
+        if not isinstance(op, (ast.Lt, ast.LtE, ast.Gt, ast.GtE)):
             return False
-        older = isinstance(test.ops[0], ast.Lt) != negate
+        older = isinstance(op, (ast.Lt, ast.LtE)) != negate
         if older != (field == "body"):
             return False
-        if isinstance(left, ast.Tuple) and len(left.elts) == 2 and isinstance(right, ast.Tuple):
-            if [self._stable_import(part) for part in left.elts] != [
-                "homeassistant.const.MAJOR_VERSION", "homeassistant.const.MINOR_VERSION",
-            ]:
-                return False
+        strict_lt = isinstance(op, (ast.Lt, ast.GtE))
+        kind = self._version_kind(left)
+        if kind == "tuple" and isinstance(right, ast.Tuple):
             parts = [part.value for part in right.elts if isinstance(part, ast.Constant)]
-            return (
-                len(parts) == len(right.elts) == 2 and all(type(part) is int for part in parts)
-                and tuple(parts) <= parse_version(deadline)[:2]
-            )
-        if all(
-            isinstance(call, ast.Call) and self._stable_import(call.func) == "awesomeversion.AwesomeVersion"
-            and len(call.args) == 1 and not call.keywords for call in (left, right)
-        ):
-            threshold = right.args[0]
-            return (
-                self._stable_import(left.args[0]) == "homeassistant.const.__version__"
-                and isinstance(threshold, ast.Constant) and isinstance(threshold.value, str)
-                and VERSION_RE.fullmatch(threshold.value) is not None
-                and parse_version(threshold.value) <= parse_version(deadline)
-            )
+            if not (len(parts) == len(right.elts) == 2 and all(type(part) is int for part in parts)):
+                return False
+            limit = parse_version(deadline)[:2]
+            return tuple(parts) <= limit if strict_lt else tuple(parts) < limit
+        if kind == "awesome":
+            threshold = None
+            if (
+                isinstance(right, ast.Call)
+                and self._stable_import(right.func) == "awesomeversion.AwesomeVersion"
+                and len(right.args) == 1 and not right.keywords
+                and isinstance(right.args[0], ast.Constant) and isinstance(right.args[0].value, str)
+            ):
+                threshold = right.args[0].value
+            elif isinstance(right, ast.Constant) and isinstance(right.value, str):
+                threshold = right.value
+            if threshold and VERSION_RE.fullmatch(threshold) is not None:
+                limit = parse_version(deadline)
+                return parse_version(threshold) <= limit if strict_lt else parse_version(threshold) < limit
         return False
 
     def _modern_import_first(self, node: ast.ImportFrom, rule: Rule) -> bool:
@@ -2349,21 +2448,42 @@ class _MatchEvidence:
             enums = {alias.asname or alias.name: alias.name for alias in modern.names}
             assignments = {}
             for stmt in block.body[1:]:
+                pair = _simple_assign(stmt)
                 if not (
-                    isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
-                    and isinstance(stmt.targets[0], ast.Name) and isinstance(stmt.value, ast.Attribute)
-                    and isinstance(stmt.value.value, ast.Name) and stmt.value.value.id in enums
+                    pair and isinstance(pair[1], ast.Attribute)
+                    and isinstance(pair[1].value, ast.Name) and pair[1].value.id in enums
                 ):
                     return False
-                assignments[stmt.targets[0].id] = f"{enums[stmt.value.value.id]}.{stmt.value.attr}"
+                assignments[pair[0]] = f"{enums[pair[1].value.id]}.{pair[1].attr}"
+            aliases: dict[str, list[str]] = {}
+            for stmt in handler.body:
+                if (pair := _simple_assign(stmt)) and isinstance(pair[1], ast.Name):
+                    aliases.setdefault(pair[1].id, []).append(pair[0])
             candidates = [old for old in node.names if old.name in rule.match["names"]]
             return bool(candidates) and all(
                 old.name in _CONCENTRATION_MEMBERS
-                and assignments.get(old.asname or old.name) == _CONCENTRATION_MEMBERS[old.name]
+                and (
+                    assignments.get(bound := (old.asname or old.name)) == _CONCENTRATION_MEMBERS[old.name]
+                    or (
+                        bound in aliases
+                        and all(assignments.get(target) == _CONCENTRATION_MEMBERS[old.name] for target in aliases[bound])
+                    )
+                )
                 for old in candidates
             )
         if len(block.body) != 1:
             return False
+        if node.module == modern.module == "homeassistant.helpers.typing":
+            if {alias.name for alias in modern.names} != {"Undefined"}:
+                return False
+            candidates = [old for old in node.names if old.name in rule.match["names"]]
+            return bool(candidates) and all(
+                any(
+                    new.name == "Undefined" and (new.asname or new.name) == (old.asname or old.name)
+                    for new in modern.names
+                )
+                for old in candidates
+            )
         if node.module == f"{_TRACKER_MODULE}.config_entry":
             allowed = {_TRACKER_MODULE, f"{_TRACKER_MODULE}.entity", f"{_TRACKER_MODULE}.const"}
             # Every imported name must be part of this migration. An unrelated
@@ -2644,6 +2764,7 @@ class _MatchEvidence:
 def match_source(
     path: str, source: str | bytes, rules: Iterable[Rule], stats: ScanStats | None = None,
     *, _entity_scan: _EntityMemberScan | None = None,
+    _version_symbols: dict[str, str] | None = None,
 ) -> list[Finding]:
     """Parse ``source`` and return every finding for ``rules``.
 
@@ -2706,7 +2827,9 @@ def match_source(
             if line == notice_line:
                 continue
             if evidence is None:
-                evidence = _MatchEvidence(tree, imports)
+                evidence = _MatchEvidence(
+                    tree, imports, path=path, version_symbols=_version_symbols,
+                )
             if (
                 evidence.inactive(node, rule) or evidence.paired_fallback(rule, node)
                 or evidence.registry_fallback(rule, node)
@@ -2745,16 +2868,37 @@ def scan_sources(
     verdict whichever side looked at it.
     """
     rules = list(rules)
+    python_files = list(python)
+    version_symbols: dict[str, dict[str, str]] = {}
+    for path, source in python_files:
+        text = source.decode("utf-8", "ignore") if isinstance(source, bytes) else source
+        if "MAJOR_VERSION" not in text and "AwesomeVersion" not in text:
+            continue
+        try:
+            tree = ast.parse(text, filename=path)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            continue
+        parts = path.split("/", 2)
+        scope = parts[1] if len(parts) == 3 and parts[0] == "custom_components" else ""
+        imports = build_import_map(tree)
+        bindings, _ = _source_context(ast.walk(tree))
+        if found := _extract_version_symbols(path, tree, imports, bindings):
+            version_symbols.setdefault(scope, {}).update(found)
     scans: dict[str, _EntityMemberScan] = {}
     findings: list[Finding] = []
-    for path, source in python:
+    for path, source in python_files:
         # Cross-component dependencies may not be installed. Keep project
         # resolution scoped to the same component in every scanner.
         parts = path.split("/", 2)
         scope = parts[1] if len(parts) == 3 and parts[0] == "custom_components" else ""
         if scope not in scans:
             scans[scope] = _EntityMemberScan(rules)
-        findings.extend(match_source(path, source, rules, stats, _entity_scan=scans[scope]))
+        findings.extend(
+            match_source(
+                path, source, rules, stats,
+                _entity_scan=scans[scope], _version_symbols=version_symbols.get(scope),
+            )
+        )
     for scan in scans.values():
         findings.extend(scan.findings())
     js_findings = [
