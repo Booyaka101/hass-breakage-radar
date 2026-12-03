@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.24.2 - 2026-12-03
+
+- Add a `reason` attribute on the `Last full local scan` diagnostic sensor explaining why it is blank or behind `Last checked` (for example, when coverage is limited by minified or compressed card bundles). (#93, #94)
+
 ## 1.24.1 - 2026-12-03
 
 - Require a current, verified match in installed code before opening a Repair or showing a confirmed Upgrade Preview blocker. Public-index-only and ambiguous matches remain visible for review. (#91)
