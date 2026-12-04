@@ -354,7 +354,7 @@ def test_repairs_issue_is_raised_and_cleared(sample_index):
     placeholders = ir.created[(DOMAIN, ISSUE_ID)]["translation_placeholders"]
     assert placeholders["count"] == "1"
     assert placeholders["earliest"] == "2027.5"
-    assert ir.created[(DOMAIN, ISSUE_ID)]["is_fixable"] is False
+    assert ir.created[(DOMAIN, ISSUE_ID)]["is_fixable"] is True
 
     async_sync_issue(None, build_report(sample_index, {}))
     assert (DOMAIN, ISSUE_ID) not in ir.created
