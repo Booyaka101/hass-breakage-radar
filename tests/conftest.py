@@ -182,6 +182,14 @@ def _install_homeassistant_stubs() -> None:
     binary_sensor_mod.BinarySensorEntity = type("BinarySensorEntity", (), {})
     binary_sensor_mod.BinarySensorDeviceClass = types.SimpleNamespace(RUNNING="running")
 
+    repairs_mod = module("homeassistant.components.repairs")
+
+    class RepairsFlow(_FlowBase):  # noqa: D101
+        hass = HomeAssistant()
+        issue_id = ""
+
+    repairs_mod.RepairsFlow = RepairsFlow
+
     device_tracker_mod = module("homeassistant.components.device_tracker")
 
     class ScannerEntity:  # noqa: D101

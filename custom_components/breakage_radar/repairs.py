@@ -7,12 +7,30 @@ it upstream, or replace it before the deadline.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+from typing import Any
 from urllib.parse import quote_plus
 
+import voluptuous as vol
+from homeassistant.components.repairs import RepairsFlow
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 
-from .const import DOMAIN, ISSUE_ID
+from .const import (
+    CONF_IGNORED_DOMAINS,
+    CONF_SNOOZE_DAYS,
+    CONF_SNOOZE_DOMAINS,
+    CONF_SNOOZED_DOMAINS,
+    DOMAIN,
+    ISSUE_ID,
+    SNOOZE_DAYS_CHOICES,
+    SNOOZE_DAYS_DEFAULT,
+)
 
 LEARN_MORE_URL = "https://booyaka101.github.io/hass-breakage-radar/"
 
@@ -425,7 +443,7 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
         hass,
         DOMAIN,
         ISSUE_ID,
-        is_fixable=False,
+        is_fixable=True,
         is_persistent=False,
         severity=ir.IssueSeverity.WARNING,
         data=members,
@@ -445,3 +463,125 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
         },
         learn_more_url=LEARN_MORE_URL,
     )
+
+
+class ManageWarningsRepairFlow(RepairsFlow):
+    """Let users ignore, snooze, or rescan directly from the summary Repair."""
+
+    def __init__(self, data: dict[str, str | int | float | None] | None) -> None:
+        self._data = data or {}
+
+    def _entry_and_coordinator(self) -> tuple[Any, Any]:
+        entries = self.hass.config_entries.async_entries(DOMAIN)
+        entry = entries[0] if entries else None
+        coordinator = (
+            self.hass.data.get(DOMAIN, {}).get(entry.entry_id)
+            if entry is not None else None
+        )
+        return entry, coordinator
+
+    def _open_items(self, coordinator: Any) -> list[str]:
+        names = {
+            key.split(":", 1)[1]
+            for key in self._data
+            if ":" in key
+        }
+        if not names and coordinator is not None:
+            report = getattr(coordinator, "data", None) or {}
+            names.update(report.get("summarised_domains") or ())
+            names.update(report.get("summarised_cards") or ())
+        return sorted(names)
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """Manage the open warnings listed in the summary Repair."""
+        entry, coordinator = self._entry_and_coordinator()
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            ignore = list(user_input.get("ignore_domains") or ())
+            snooze = list(user_input.get(CONF_SNOOZE_DOMAINS) or ())
+            rescan = bool(user_input.get("rescan"))
+            if not ignore and not snooze and not rescan:
+                errors["base"] = "no_action_selected"
+            else:
+                if (ignore or snooze) and entry is not None:
+                    today = datetime.now(UTC).date()
+                    today_iso = today.isoformat()
+                    options = dict(entry.options)
+                    if ignore:
+                        existing_ignored = list(options.get(CONF_IGNORED_DOMAINS) or ())
+                        options[CONF_IGNORED_DOMAINS] = sorted({*existing_ignored, *ignore})
+                    ignore_set = set(ignore)
+                    existing_snoozed = {
+                        domain: expiry
+                        for domain, expiry in (options.get(CONF_SNOOZED_DOMAINS) or {}).items()
+                        if isinstance(domain, str) and isinstance(expiry, str)
+                        and expiry > today_iso and domain not in ignore_set
+                    }
+                    if snooze:
+                        snooze_days = int(user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT))
+                        until = (today + timedelta(days=snooze_days)).isoformat()
+                        for domain in snooze:
+                            if domain not in ignore_set:
+                                existing_snoozed[domain] = until
+                    if existing_snoozed:
+                        options[CONF_SNOOZED_DOMAINS] = existing_snoozed
+                    else:
+                        options.pop(CONF_SNOOZED_DOMAINS, None)
+                    # Updating options triggers the entry reload listener, which
+                    # rebuilds the summary Repair with only the remaining warnings.
+                    self.hass.config_entries.async_update_entry(entry, options=options)
+                elif rescan and coordinator is not None:
+                    self.hass.async_create_task(coordinator.async_request_scan())
+                return self.async_create_entry(data={})
+
+        options_list = self._open_items(coordinator)
+        issue = None
+        if (registry := getattr(ir, "async_get", lambda _: None)(self.hass)) is not None:
+            issue = registry.async_get_issue(DOMAIN, self.issue_id)
+        placeholders = dict(issue.translation_placeholders or {}) if issue else {}
+        schema = vol.Schema(
+            {
+                vol.Optional("ignore_domains", default=[]): SelectSelector(
+                    SelectSelectorConfig(
+                        options=options_list,
+                        multiple=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Optional(CONF_SNOOZE_DOMAINS, default=[]): SelectSelector(
+                    SelectSelectorConfig(
+                        options=options_list,
+                        multiple=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Optional(CONF_SNOOZE_DAYS, default=str(SNOOZE_DAYS_DEFAULT)): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[str(days) for days in SNOOZE_DAYS_CHOICES],
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key=CONF_SNOOZE_DAYS,
+                    )
+                ),
+                vol.Optional("rescan", default=False): bool,
+            }
+        )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=schema,
+            description_placeholders=placeholders,
+            errors=errors,
+        )
+
+
+async def async_create_fix_flow(
+    hass: HomeAssistant,
+    issue_id: str,
+    data: dict[str, str | int | float | None] | None,
+) -> RepairsFlow:
+    """Create a repair flow for the Breakage Radar summary warning."""
+    if issue_id == ISSUE_ID:
+        return ManageWarningsRepairFlow(data)
+    raise NotImplementedError(f"No repair flow for issue {issue_id}")

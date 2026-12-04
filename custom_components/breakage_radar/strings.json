@@ -188,11 +188,53 @@
   "issues": {
     "integrations_affected": {
       "title": "{count} custom {noun} will break in a future release",
-      "description": "{count} installed custom {noun} {verb} Home Assistant APIs that are scheduled for removal. The first deadline in this summary is {earliest_due}.\n\n**What breaks, and when**\n\n{schedule}{resolution_summary}\n\nCheck the affected repositories for updates. To change when findings get their own notification (currently {window} days before the deadline), open this integration's options.\n\nFor scan results and source locations, use **Download diagnostics** on the integration's page.\n\n[Look up any integration on the public board]({board_url})"
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Manage Breakage Radar warnings",
+            "description": "{count} installed custom {noun} {verb} Home Assistant APIs that are scheduled for removal. The first deadline in this summary is {earliest_due}.\n\n**What breaks, and when**\n\n{schedule}{resolution_summary}\n\nCheck the affected repositories for updates. To change when findings get their own notification (currently {window} days before the deadline), open this integration's options.\n\nFor scan results and source locations, use **Download diagnostics** on the integration's page.\n\n[Look up any integration on the public board]({board_url})",
+            "data": {
+              "ignore_domains": "Permanently ignore these",
+              "snooze_domains": "Snooze these temporarily",
+              "snooze_days": "Snooze duration",
+              "rescan": "Rescan now to clear fixed integrations"
+            },
+            "data_description": {
+              "ignore_domains": "Selected items are added to your ignore list and removed from future warnings.",
+              "snooze_domains": "Selected items are hidden until the snooze expires, then return automatically.",
+              "rescan": "Runs a fresh local check so anything you have already updated or removed clears from this warning."
+            }
+          }
+        },
+        "error": {
+          "no_action_selected": "Select at least one integration to ignore or snooze, or enable rescan."
+        }
+      }
     },
     "integrations_affected_incomplete": {
       "title": "{count} custom {noun}: upgrade warnings to review",
-      "description": "{schedule}{resolution_summary}\n\nReview these findings before upgrading. Upgrade preview shows what Radar could and could not check.\n\n[Look up any integration on the public board]({board_url})"
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Manage Breakage Radar warnings",
+            "description": "{schedule}{resolution_summary}\n\nReview these findings before upgrading. Upgrade preview shows what Radar could and could not check.\n\n[Look up any integration on the public board]({board_url})",
+            "data": {
+              "ignore_domains": "Permanently ignore these",
+              "snooze_domains": "Snooze these temporarily",
+              "snooze_days": "Snooze duration",
+              "rescan": "Rescan now to clear fixed integrations"
+            },
+            "data_description": {
+              "ignore_domains": "Selected items are added to your ignore list and removed from future warnings.",
+              "snooze_domains": "Selected items are hidden until the snooze expires, then return automatically.",
+              "rescan": "Runs a fresh local check so anything you have already updated or removed clears from this warning."
+            }
+          }
+        },
+        "error": {
+          "no_action_selected": "Select at least one integration to ignore or snooze, or enable rescan."
+        }
+      }
     },
     "integration_imminent": {
       "title": "{domain}: API removal in Home Assistant {release}",

@@ -424,3 +424,108 @@ def test_same_file_awesomeversion_constant_guard(shipped_matchable_rules):
         source.replace('"2026.9"', '"2028.1"'),
         shipped_matchable_rules,
     )
+
+
+def test_summary_repair_fix_flow_ignores_snoozes_and_rescans(monkeypatch):
+    import asyncio
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+
+    from homeassistant.helpers import issue_registry as ir
+
+    from custom_components.breakage_radar.const import (
+        CONF_IGNORED_DOMAINS,
+        CONF_SNOOZE_DAYS,
+        CONF_SNOOZE_DOMAINS,
+        CONF_SNOOZED_DOMAINS,
+        DOMAIN,
+        ISSUE_ID,
+    )
+    from custom_components.breakage_radar.repairs import (
+        ManageWarningsRepairFlow,
+        async_create_fix_flow,
+    )
+
+    updated_options = []
+    rescanned = []
+
+    class FakeEntries:
+        def __init__(self, entry):
+            self._entry = entry
+
+        def async_entries(self, domain):
+            return [self._entry] if domain == DOMAIN else []
+
+        def async_update_entry(self, entry, *, options):
+            entry.options = options
+            updated_options.append(options)
+
+    class FakeCoordinator:
+        data = {"summarised_domains": ["alpha", "beta"], "summarised_cards": ["gamma"]}
+
+        async def async_request_scan(self):
+            rescanned.append(True)
+
+    today = datetime.now(UTC).date()
+    kept_until = (today + timedelta(days=40)).isoformat()
+    entry = SimpleNamespace(
+        entry_id="entry-1",
+        options={
+            CONF_IGNORED_DOMAINS: ["existing"],
+            CONF_SNOOZED_DOMAINS: {"kept": kept_until, "expired": "2020-01-01"},
+        },
+    )
+    coordinator = FakeCoordinator()
+    tasks = []
+    hass = SimpleNamespace(
+        data={DOMAIN: {"entry-1": coordinator}},
+        config_entries=FakeEntries(entry),
+        async_create_task=lambda coro: tasks.append(coro),
+    )
+
+    fake_issue = SimpleNamespace(translation_placeholders={"count": "2", "noun": "integrations"})
+    monkeypatch.setattr(
+        ir,
+        "async_get",
+        lambda _: SimpleNamespace(async_get_issue=lambda d, i: fake_issue if (d, i) == (DOMAIN, ISSUE_ID) else None),
+        raising=False,
+    )
+
+    async def run():
+        flow = await async_create_fix_flow(hass, ISSUE_ID, {"integrations:alpha": "1.0", "cards:gamma": 2})
+        assert isinstance(flow, ManageWarningsRepairFlow)
+        flow.hass = hass
+        flow.issue_id = ISSUE_ID
+
+        form = await flow.async_step_init()
+        assert form["type"] == "form"
+        assert form["description_placeholders"] == {"count": "2", "noun": "integrations"}
+
+        empty = await flow.async_step_init({"ignore_domains": [], CONF_SNOOZE_DOMAINS: [], "rescan": False})
+        assert empty["type"] == "form"
+        assert empty["errors"] == {"base": "no_action_selected"}
+
+        done = await flow.async_step_init({
+            "ignore_domains": ["alpha"],
+            CONF_SNOOZE_DOMAINS: ["alpha", "gamma"],
+            CONF_SNOOZE_DAYS: "60",
+            "rescan": False,
+        })
+        assert done["type"] == "create_entry"
+        assert updated_options[-1][CONF_IGNORED_DOMAINS] == ["alpha", "existing"]
+        assert updated_options[-1][CONF_SNOOZED_DOMAINS] == {
+            "kept": kept_until,
+            "gamma": (today + timedelta(days=60)).isoformat(),
+        }
+
+        rescan_done = await flow.async_step_init({
+            "ignore_domains": [],
+            CONF_SNOOZE_DOMAINS: [],
+            "rescan": True,
+        })
+        assert rescan_done["type"] == "create_entry"
+        assert len(tasks) == 1
+        await tasks.pop()
+        assert rescanned == [True]
+
+    asyncio.run(run())

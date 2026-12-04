@@ -203,7 +203,10 @@ def test_every_placeholder_in_strings_is_supplied(repo_root):
     repairs_src = (base / "repairs.py").read_text(encoding="utf-8")
 
     for key, issue in strings["issues"].items():
-        used = set(re.findall(r"\{(\w+)\}", issue["title"] + issue["description"]))
+        text = issue["title"] + issue.get("description", "")
+        for step in (issue.get("fix_flow") or {}).get("step", {}).values():
+            text += step.get("title", "") + step.get("description", "")
+        used = set(re.findall(r"\{(\w+)\}", text))
         for name in used:
             assert f'"{name}"' in repairs_src, (
                 f"issue {key} uses {{{name}}} but repairs.py never supplies it"
