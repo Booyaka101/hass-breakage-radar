@@ -60,8 +60,9 @@ def _install_homeassistant_stubs() -> None:
     class _FlowBase:
         """Enough of HA's flow API to drive a flow in a test."""
 
-        async def async_set_unique_id(self, unique_id):
+        async def async_set_unique_id(self, unique_id, *, raise_on_progress=True):
             self._unique_id = unique_id
+            self._raise_on_progress = raise_on_progress
 
         def _abort_if_unique_id_configured(self):
             return None

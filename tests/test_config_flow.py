@@ -32,10 +32,13 @@ def test_config_flow_shows_a_confirmation_then_creates_one_entry():
     assert form["type"] == "form"
     assert form["step_id"] == "user"
     assert "index_url" in form["description_placeholders"]
+    assert not hasattr(flow, "_unique_id")
 
     created = asyncio.run(flow.async_step_user({}))
     assert created["type"] == "create_entry"
     assert created["title"] == NAME
+    assert flow._unique_id == "breakage_radar"
+    assert flow._raise_on_progress is False
 
 
 def test_options_flow_offers_the_documented_choices():
