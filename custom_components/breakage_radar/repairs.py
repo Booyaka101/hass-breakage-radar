@@ -513,17 +513,23 @@ class ManageWarningsRepairFlow(RepairsFlow):
                     if ignore:
                         existing_ignored = list(options.get(CONF_IGNORED_DOMAINS) or ())
                         options[CONF_IGNORED_DOMAINS] = sorted({*existing_ignored, *ignore})
+                    ignore_set = set(ignore)
+                    existing_snoozed = {
+                        domain: expiry
+                        for domain, expiry in (options.get(CONF_SNOOZED_DOMAINS) or {}).items()
+                        if isinstance(domain, str) and isinstance(expiry, str)
+                        and expiry > today_iso and domain not in ignore_set
+                    }
                     if snooze:
                         snooze_days = int(user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT))
                         until = (today + timedelta(days=snooze_days)).isoformat()
-                        existing_snoozed = {
-                            domain: expiry
-                            for domain, expiry in (options.get(CONF_SNOOZED_DOMAINS) or {}).items()
-                            if isinstance(domain, str) and isinstance(expiry, str) and expiry > today_iso
-                        }
                         for domain in snooze:
-                            existing_snoozed[domain] = until
+                            if domain not in ignore_set:
+                                existing_snoozed[domain] = until
+                    if existing_snoozed:
                         options[CONF_SNOOZED_DOMAINS] = existing_snoozed
+                    else:
+                        options.pop(CONF_SNOOZED_DOMAINS, None)
                     # Updating options triggers the entry reload listener, which
                     # rebuilds the summary Repair with only the remaining warnings.
                     self.hass.config_entries.async_update_entry(entry, options=options)

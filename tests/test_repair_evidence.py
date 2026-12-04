@@ -507,7 +507,7 @@ def test_summary_repair_fix_flow_ignores_snoozes_and_rescans(monkeypatch):
 
         done = await flow.async_step_init({
             "ignore_domains": ["alpha"],
-            CONF_SNOOZE_DOMAINS: ["gamma"],
+            CONF_SNOOZE_DOMAINS: ["alpha", "gamma"],
             CONF_SNOOZE_DAYS: "60",
             "rescan": False,
         })
