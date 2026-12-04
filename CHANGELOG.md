@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.24.6 - 2026-12-04
+
+- Claim the config flow `unique_id` only on submit with `raise_on_progress=False`, preventing an abandoned setup dialog from trapping retries in `already_in_progress`. (#100, #101)
+
 ## 1.24.5 - 2026-12-03
 
 - Fold `Last full local scan` into attributes on `Last checked` (`last_full_local_scan`, `coverage_state`, `reason`) and remove the standalone `last_complete_check` entity (including cleaning up existing entity registry entries on load) so HACS setups with minified cards no longer get a permanently-`unknown` diagnostic entity. (#93, #99)
