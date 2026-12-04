@@ -50,10 +50,11 @@ class BreakageRadarConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Confirm and create the single entry."""
-        await self.async_set_unique_id(DOMAIN)
-        self._abort_if_unique_id_configured()
-
         if user_input is not None:
+            # Claim the unique ID only on submit so an abandoned confirmation
+            # dialog never leaves a stuck in-progress flow blocking retries.
+            await self.async_set_unique_id(DOMAIN, raise_on_progress=False)
+            self._abort_if_unique_id_configured()
             return self.async_create_entry(title=NAME, data={})
 
         return self.async_show_form(
