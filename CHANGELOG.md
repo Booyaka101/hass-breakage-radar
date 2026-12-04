@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.24.7 - 2026-12-04
+
+- Make the Breakage Radar summary Repair actionable: clicking it in **Settings -> System -> Repairs** now opens a dialog to permanently ignore selected integrations/cards, snooze selected ones for 1 to 6 months, or trigger a fresh rescan to clear anything already fixed. (#102, #103)
+
 ## 1.24.6 - 2026-12-04
 
 - Claim the config flow `unique_id` only on submit with `raise_on_progress=False`, preventing an abandoned setup dialog from trapping retries in `already_in_progress`. (#100, #101)
