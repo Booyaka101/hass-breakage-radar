@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-03T03:30:50Z",
+  "generated_utc": "2026-12-04T03:23:45Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "5d09eb7a2824d86fd06a0fbbcbefaaaed303290f7d2f23fef392d30a0092bc4e",
+  "core_tarball_sha256": "ad4e7e925a880da9a65c9566fdd59ac15ed21c92f120115a616b0bb7d62bc4b3",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
     "total": 190,
     "future": 175,
     "matchable_future": 93,
-    "core_files_scanned": 11265,
+    "core_files_scanned": 11275,
     "core_files_unparsed": 0,
     "markers_discarded": 2,
     "markers_discarded_pending": 2,
@@ -119,13 +119,13 @@
       "symbol": "siren",
       "message": "`tplink` moves these entities to `siren`, and the ones on the old platform stop working in Home Assistant 2025.4.",
       "breaks_in": "2025.4",
-      "source": "homeassistant/components/tplink/button.py:37",
+      "source": "homeassistant/components/tplink/button.py:45",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 2,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tplink/button.py#L37"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tplink/button.py#L45"
     },
     {
       "id": "core-call-async-add-hass-job",
@@ -156,13 +156,13 @@
       "symbol": "ConfigEntries.async_update_issues",
       "message": "Home Assistant raises a repair issue, and the configuration it reports stops working in Home Assistant 2025.11.",
       "breaks_in": "2025.11",
-      "source": "homeassistant/config_entries.py:3333",
+      "source": "homeassistant/config_entries.py:3350",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3333"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3350"
     },
     {
       "id": "core-prose-chatlog-async-update-llm-data",
@@ -184,13 +184,13 @@
       "symbol": "creates a config entry when another entry with the same unique ID exists",
       "message": "creates a config entry when another entry with the same unique ID exists",
       "breaks_in": "2026.3",
-      "source": "homeassistant/config_entries.py:1943",
+      "source": "homeassistant/config_entries.py:1960",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L1943"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L1960"
     },
     {
       "id": "core-call-async-extract-config-entry-ids",
@@ -306,13 +306,13 @@
       "symbol": "unsupported_local_deps",
       "message": "`homeassistant` raises the `unsupported_local_deps` repair issue, and the configuration it reports stops working in Home Assistant 2026.11.",
       "breaks_in": "2026.11",
-      "source": "homeassistant/components/homeassistant/__init__.py:126",
+      "source": "homeassistant/components/homeassistant/__init__.py:128",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/homeassistant/__init__.py#L126"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/homeassistant/__init__.py#L128"
     },
     {
       "id": "core-call-async-register-info",
@@ -1699,13 +1699,13 @@
       "symbol": "deprecated_yaml",
       "message": "`ephember` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
       "breaks_in": "2027.7",
-      "source": "homeassistant/components/ephember/climate.py:120",
+      "source": "homeassistant/components/ephember/climate.py:116",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ephember/climate.py#L120"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ephember/climate.py#L116"
     },
     {
       "id": "core-issue-izone-deprecated-yaml-2027.7",
@@ -1741,13 +1741,13 @@
       "symbol": "_async_check_deprecated_mains_disconnected_repair._async_do_check",
       "message": "`zwave_js` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
       "breaks_in": "2027.7",
-      "source": "homeassistant/components/zwave_js/binary_sensor.py:430",
+      "source": "homeassistant/components/zwave_js/binary_sensor.py:397",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L430"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L397"
     },
     {
       "id": "device-tracker-battery-level",
@@ -3787,5 +3787,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L160"
     }
   ],
-  "blog_merged_utc": "2026-12-03T03:30:51Z"
+  "blog_merged_utc": "2026-12-04T03:23:46Z"
 }
