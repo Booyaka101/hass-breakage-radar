@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-04T03:23:45Z",
+  "generated_utc": "2026-12-05T03:22:10Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "ad4e7e925a880da9a65c9566fdd59ac15ed21c92f120115a616b0bb7d62bc4b3",
+  "core_tarball_sha256": "6871a53861a825db8b7c4e2177bddc12022e48f37a8c8c5e070da0263020d97d",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
     "total": 190,
     "future": 175,
     "matchable_future": 93,
-    "core_files_scanned": 11275,
+    "core_files_scanned": 11277,
     "core_files_unparsed": 0,
     "markers_discarded": 2,
     "markers_discarded_pending": 2,
@@ -1471,13 +1471,13 @@
       "symbol": "async_get_engine",
       "message": "`microsoft` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.6.",
       "breaks_in": "2027.6",
-      "source": "homeassistant/components/microsoft/tts.py:104",
+      "source": "homeassistant/components/microsoft/tts.py:109",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/microsoft/tts.py#L104"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/microsoft/tts.py#L109"
     },
     {
       "id": "core-issue-octoprint-deprecated-yaml-2027.6",
@@ -3787,5 +3787,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L160"
     }
   ],
-  "blog_merged_utc": "2026-12-04T03:23:46Z"
+  "blog_merged_utc": "2026-12-05T03:22:11Z"
 }
