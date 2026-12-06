@@ -252,5 +252,59 @@
       "title": "{domain} card uses an API that Home Assistant {release} removed",
       "description": "This system runs Home Assistant {release} or later, and the `{domain}` card still uses a WebSocket API field that release removed, so it is most likely failing right now.\n\n{where}\n\nThis notification clears itself once `{domain}` no longer uses the removed field."
     }
+  },
+  "services": {
+    "snooze": {
+      "name": "Snooze warnings",
+      "description": "Temporarily hide Breakage Radar warnings for one or more integrations or cards.",
+      "fields": {
+        "domains": {
+          "name": "Integrations or cards",
+          "description": "One or more integration domains or card folder names to snooze."
+        },
+        "days": {
+          "name": "Duration",
+          "description": "Number of days to snooze the selected items (1 to 365)."
+        }
+      }
+    },
+    "unsnooze": {
+      "name": "Unsnooze warnings",
+      "description": "Clear active snoozes for one or more integrations or cards immediately.",
+      "fields": {
+        "domains": {
+          "name": "Integrations or cards",
+          "description": "One or more integration domains or card folder names to unsnooze."
+        }
+      }
+    },
+    "ignore": {
+      "name": "Ignore warnings",
+      "description": "Permanently hide Breakage Radar warnings for one or more integrations or cards.",
+      "fields": {
+        "domains": {
+          "name": "Integrations or cards",
+          "description": "One or more integration domains or card folder names to ignore."
+        }
+      }
+    },
+    "unignore": {
+      "name": "Unignore warnings",
+      "description": "Stop ignoring one or more integrations or cards in Breakage Radar.",
+      "fields": {
+        "domains": {
+          "name": "Integrations or cards",
+          "description": "One or more integration domains or card folder names to stop ignoring."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_configured": {
+      "message": "Breakage Radar is not configured yet. Add the integration first."
+    },
+    "empty_domains": {
+      "message": "Provide at least one integration domain or card name."
+    }
   }
 }
