@@ -7,7 +7,6 @@ it upstream, or replace it before the deadline.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote_plus
 
@@ -22,15 +21,14 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
-    CONF_IGNORED_DOMAINS,
     CONF_SNOOZE_DAYS,
     CONF_SNOOZE_DOMAINS,
-    CONF_SNOOZED_DOMAINS,
     DOMAIN,
     ISSUE_ID,
     SNOOZE_DAYS_CHOICES,
     SNOOZE_DAYS_DEFAULT,
 )
+from .services import apply_suppression_options
 
 LEARN_MORE_URL = "https://booyaka101.github.io/hass-breakage-radar/"
 
@@ -507,29 +505,12 @@ class ManageWarningsRepairFlow(RepairsFlow):
                 errors["base"] = "no_action_selected"
             else:
                 if (ignore or snooze) and entry is not None:
-                    today = datetime.now(UTC).date()
-                    today_iso = today.isoformat()
-                    options = dict(entry.options)
-                    if ignore:
-                        existing_ignored = list(options.get(CONF_IGNORED_DOMAINS) or ())
-                        options[CONF_IGNORED_DOMAINS] = sorted({*existing_ignored, *ignore})
-                    ignore_set = set(ignore)
-                    existing_snoozed = {
-                        domain: expiry
-                        for domain, expiry in (options.get(CONF_SNOOZED_DOMAINS) or {}).items()
-                        if isinstance(domain, str) and isinstance(expiry, str)
-                        and expiry > today_iso and domain not in ignore_set
-                    }
-                    if snooze:
-                        snooze_days = int(user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT))
-                        until = (today + timedelta(days=snooze_days)).isoformat()
-                        for domain in snooze:
-                            if domain not in ignore_set:
-                                existing_snoozed[domain] = until
-                    if existing_snoozed:
-                        options[CONF_SNOOZED_DOMAINS] = existing_snoozed
-                    else:
-                        options.pop(CONF_SNOOZED_DOMAINS, None)
+                    options = apply_suppression_options(
+                        entry.options,
+                        ignore=ignore,
+                        snooze=snooze,
+                        snooze_days=int(user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT)),
+                    )
                     # Updating options triggers the entry reload listener, which
                     # rebuilds the summary Repair with only the remaining warnings.
                     self.hass.config_entries.async_update_entry(entry, options=options)

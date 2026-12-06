@@ -1,0 +1,50 @@
+snooze:
+  fields:
+    domains:
+      required: true
+      example:
+        - localtuya
+        - meross_cloud
+      selector:
+        text:
+          multiple: true
+    days:
+      required: false
+      default: 30
+      example: 90
+      selector:
+        number:
+          min: 1
+          max: 365
+          unit_of_measurement: days
+          mode: box
+
+unsnooze:
+  fields:
+    domains:
+      required: true
+      example:
+        - localtuya
+      selector:
+        text:
+          multiple: true
+
+ignore:
+  fields:
+    domains:
+      required: true
+      example:
+        - ef_ble
+      selector:
+        text:
+          multiple: true
+
+unignore:
+  fields:
+    domains:
+      required: true
+      example:
+        - ef_ble
+      selector:
+        text:
+          multiple: true

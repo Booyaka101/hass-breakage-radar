@@ -45,8 +45,22 @@ def _install_homeassistant_stubs() -> None:
 
     core.HomeAssistant = HomeAssistant
     core.callback = callback
+    core.ServiceCall = type("ServiceCall", (), {})
+    core.SupportsResponse = types.SimpleNamespace(NONE="none", OPTIONAL="optional", ONLY="only")
 
-    module("homeassistant.exceptions").HomeAssistantError = type("HomeAssistantError", (Exception,), {})
+    exceptions = module("homeassistant.exceptions")
+
+    class HomeAssistantError(Exception):  # noqa: D101
+        pass
+
+    class ServiceValidationError(HomeAssistantError):  # noqa: D101
+        def __init__(self, *args, translation_domain=None, translation_key=None, **kwargs):
+            super().__init__(translation_key or (args[0] if args else ""))
+            self.translation_domain = translation_domain
+            self.translation_key = translation_key
+
+    exceptions.HomeAssistantError = HomeAssistantError
+    exceptions.ServiceValidationError = ServiceValidationError
 
     config_entries = module("homeassistant.config_entries")
 
@@ -145,6 +159,10 @@ def _install_homeassistant_stubs() -> None:
         vol.Schema = Schema
         vol.Required = Marker
         vol.Optional = Marker
+        vol.Invalid = type("Invalid", (Exception,), {})
+        vol.Coerce = lambda typ: typ
+        vol.Range = lambda **kwargs: (lambda value: value)
+        vol.All = lambda *validators: (lambda value: value)
 
     const = module("homeassistant.const")
 
@@ -213,6 +231,7 @@ def _install_homeassistant_stubs() -> None:
         INTEGRATION="integration", USER="user", DEVICE="device",
     )
     module("homeassistant.helpers.storage").Store = object
+    module("homeassistant.helpers.typing").ConfigType = dict
 
     entity = module("homeassistant.helpers.entity")
     entity.EntityCategory = types.SimpleNamespace(DIAGNOSTIC="diagnostic")
