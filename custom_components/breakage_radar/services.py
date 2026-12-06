@@ -73,8 +73,8 @@ def apply_suppression_options(
     unsnooze_set = set(unsnooze)
 
     existing_ignored = set(updated.get(CONF_IGNORED_DOMAINS) or ())
-    new_ignored = sorted((existing_ignored | ignore_set) - unignore_set)
-    updated[CONF_IGNORED_DOMAINS] = new_ignored
+    new_ignored_set = (existing_ignored | ignore_set) - unignore_set
+    updated[CONF_IGNORED_DOMAINS] = sorted(new_ignored_set)
 
     existing_snoozed = {
         domain: expiry
@@ -82,13 +82,13 @@ def apply_suppression_options(
         if isinstance(domain, str)
         and isinstance(expiry, str)
         and expiry > today_iso
-        and domain not in ignore_set
+        and domain not in new_ignored_set
         and domain not in unsnooze_set
     }
     if snooze:
         until = (current_day + timedelta(days=int(snooze_days))).isoformat()
         for domain in snooze:
-            if domain not in ignore_set:
+            if domain not in new_ignored_set:
                 existing_snoozed[domain] = until
     if existing_snoozed:
         updated[CONF_SNOOZED_DOMAINS] = existing_snoozed
@@ -128,7 +128,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
         if action == SERVICE_SNOOZE:
             kwargs["snooze_days"] = int(call.data.get(ATTR_DAYS, SNOOZE_DAYS_DEFAULT))
         updated = apply_suppression_options(entry.options, **kwargs)
-        hass.config_entries.async_update_entry(entry, options=updated)
+        if updated != dict(entry.options):
+            hass.config_entries.async_update_entry(entry, options=updated)
         if call.return_response:
             return {
                 CONF_IGNORED_DOMAINS: updated.get(CONF_IGNORED_DOMAINS, []),

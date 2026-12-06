@@ -108,6 +108,10 @@ def test_snooze_unsnooze_ignore_and_unignore_actions():
         resp = await invoke(SERVICE_UNIGNORE, {ATTR_DOMAINS: ["localtuya"]}, return_response=True)
         assert resp == {CONF_IGNORED_DOMAINS: ["meross_cloud"], CONF_SNOOZED_DOMAINS: {}}
 
+        # Snoozing an already-permanently-ignored domain leaves it ignored (not snoozed).
+        resp = await invoke(SERVICE_SNOOZE, {ATTR_DOMAINS: ["meross_cloud"]}, return_response=True)
+        assert resp == {CONF_IGNORED_DOMAINS: ["meross_cloud"], CONF_SNOOZED_DOMAINS: {}}
+
         # Snooze + unsnooze round-trip.
         await invoke(SERVICE_SNOOZE, {ATTR_DOMAINS: ["ef_ble", "anker_solix"]})
         until_30 = (today + timedelta(days=30)).isoformat()
