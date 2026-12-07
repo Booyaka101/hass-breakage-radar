@@ -95,7 +95,7 @@ jobs:
       - name: Run the test suite against the fresh data
         id: verify
         run: |
-          python -m pip install --disable-pip-version-check --quiet pytest
+          python -m pip install --disable-pip-version-check --quiet pytest pyyaml jinja2
           python -m pytest
 
       - name: Commit the refreshed index and crawl state
