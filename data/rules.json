@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-06T03:22:59Z",
+  "generated_utc": "2026-12-07T11:33:13Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "79732b00bda025adf1fe63844f0ce9a4066fb0e1f96c11931ee83b8a921ee98e",
+  "core_tarball_sha256": "7bc61135ff41f55174b88c6395cdd17e08b56dceaa77e6256059cf4312ed7d13",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 190,
-    "future": 175,
+    "total": 194,
+    "future": 179,
     "matchable_future": 93,
-    "core_files_scanned": 11279,
+    "core_files_scanned": 11290,
     "core_files_unparsed": 0,
     "markers_discarded": 2,
     "markers_discarded_pending": 2,
     "retained": 0,
-    "from_core_ast": 163,
+    "from_core_ast": 167,
     "from_manual": 27,
     "from_blog": 0
   },
@@ -1144,6 +1144,20 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/sky_hub/device_tracker.py#L53"
     },
     {
+      "id": "core-issue-snmp-deprecated-yaml-device-tracker-2027.5",
+      "kind": "issue",
+      "symbol": "deprecated_yaml_device_tracker",
+      "message": "`snmp` raises the `deprecated_yaml_device_tracker` repair issue, and the configuration it reports stops working in Home Assistant 2027.5.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/snmp/device_tracker.py:197",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/snmp/device_tracker.py#L197"
+    },
+    {
       "id": "core-issue-ubus-deprecated-yaml-2027.5",
       "kind": "issue",
       "symbol": "deprecated_yaml",
@@ -1408,6 +1422,20 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/geonetnz_volcano/__init__.py#L62"
+    },
+    {
+      "id": "core-issue-google-wifi-deprecated-yaml-2027.6",
+      "kind": "issue",
+      "symbol": "deprecated_yaml",
+      "message": "`google_wifi` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.6.",
+      "breaks_in": "2027.6",
+      "source": "homeassistant/components/google_wifi/sensor.py:153",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/google_wifi/sensor.py#L153"
     },
     {
       "id": "core-issue-hlk-sw16-deprecated-yaml-2027.6",
@@ -1734,6 +1762,34 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/lifx/repairs.py#L67"
+    },
+    {
+      "id": "core-issue-lifx-lifxmanager-start-effect-sky-2027.7",
+      "kind": "issue",
+      "symbol": "LIFXManager._start_effect_sky",
+      "message": "`lifx` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/lifx/manager.py:534",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/lifx/manager.py#L534"
+    },
+    {
+      "id": "core-issue-nextdns-async-check-deprecated-switch-2027.7",
+      "kind": "issue",
+      "symbol": "_async_check_deprecated_switch",
+      "message": "`nextdns` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/nextdns/switch.py:651",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/nextdns/switch.py#L651"
     },
     {
       "id": "core-issue-zwave-js-async-check-deprecated-mains-disconnected-repair-async-do-check-2027.7",
@@ -3787,5 +3843,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L160"
     }
   ],
-  "blog_merged_utc": "2026-12-06T03:23:00Z"
+  "blog_merged_utc": "2026-12-07T11:33:14Z"
 }
