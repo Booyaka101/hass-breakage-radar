@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-08T03:23:09Z",
+  "generated_utc": "2026-12-09T03:27:57Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "eab9afab8a71bfcf503140d003b7b78a95267059909ca0e5ef7be4fee65559f6",
+  "core_tarball_sha256": "f84055789e04a05a8b1a9194cadabffb699574ead20290d63765306580237055",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 194,
-    "future": 179,
-    "matchable_future": 93,
-    "core_files_scanned": 11290,
+    "total": 230,
+    "future": 215,
+    "matchable_future": 127,
+    "core_files_scanned": 11296,
     "core_files_unparsed": 0,
     "markers_discarded": 2,
     "markers_discarded_pending": 2,
     "retained": 0,
-    "from_core_ast": 167,
+    "from_core_ast": 203,
     "from_manual": 27,
     "from_blog": 0
   },
@@ -35,7 +35,7 @@
       "symbol": "one",
       "reason": "not_a_keyword",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:4150"
+      "source": "homeassistant/helpers/device_registry.py:4152"
     }
   ],
   "rules": [
@@ -170,13 +170,13 @@
       "symbol": "ChatLog.async_update_llm_data",
       "message": "ChatLog.async_update_llm_data",
       "breaks_in": "2026.1",
-      "source": "homeassistant/components/conversation/chat_log.py:767",
+      "source": "homeassistant/components/conversation/chat_log.py:808",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L767"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L808"
     },
     {
       "id": "core-prose-creates-a-config-entry-when-another-entry-with-the-same-unique-id-exists",
@@ -1620,6 +1620,34 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/venstar/climate.py#L127"
     },
     {
+      "id": "core-issue-zoneminder-deprecated-yaml-2027.6",
+      "kind": "issue",
+      "symbol": "deprecated_yaml",
+      "message": "`zoneminder` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.6.",
+      "breaks_in": "2027.6",
+      "source": "homeassistant/components/zoneminder/__init__.py:139",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zoneminder/__init__.py#L139"
+    },
+    {
+      "id": "core-issue-zoneminder-deprecated-yaml-platform-2027.6",
+      "kind": "issue",
+      "symbol": "deprecated_yaml_platform",
+      "message": "`zoneminder` raises the `deprecated_yaml_platform` repair issue, and the configuration it reports stops working in Home Assistant 2027.6.",
+      "breaks_in": "2027.6",
+      "source": "homeassistant/components/zoneminder/__init__.py:158",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zoneminder/__init__.py#L158"
+    },
+    {
       "id": "core-issue-zwave-js-deprecated-ping-action-2027.6",
       "kind": "issue",
       "symbol": "deprecated_ping_action",
@@ -1653,13 +1681,13 @@
       "symbol": "sets a conversation agent that is not a conversation entity. Convert the convers...",
       "message": "sets a conversation agent that is not a conversation entity. Convert the conversation platform to use ConversationEntity",
       "breaks_in": "2027.6",
-      "source": "homeassistant/components/conversation/__init__.py:112",
+      "source": "homeassistant/components/conversation/__init__.py:116",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/__init__.py#L112"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/__init__.py#L116"
     },
     {
       "id": "core-prose-that-calls-the-mqtt-publish-api-with-none-for-qos-or-retain-the-qos-argumen",
@@ -2210,13 +2238,13 @@
       "symbol": "assigns an existing device to a different config subentry, by calling `async_get...",
       "message": "assigns an existing device to a different config subentry, by calling `async_get_or_create` or by adding entities from several subentries that share a device; this silently moves the device. A device belongs to one subentry - keep a shared device in a single subentry, or move it with `async_update_device`",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:2841",
+      "source": "homeassistant/helpers/device_registry.py:2843",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L2841"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L2843"
     },
     {
       "id": "core-prose-attempts-to-attach-a-device-to-an-entity",
@@ -2238,13 +2266,13 @@
       "symbol": "calls `device_registry.async_update_device` with one of `add_config_entry_id`, `...",
       "message": "calls `device_registry.async_update_device` with one of `add_config_entry_id`, `add_config_subentry_id`, `remove_config_entry_id` or `remove_config_subentry_id`; a device now belongs to a single config entry and subentry. Move a device with `new_config_entry_id` and/or `new_config_subentry_id`, or remove it with `async_remove_device`",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:4150",
+      "source": "homeassistant/helpers/device_registry.py:4152",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L4150"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L4152"
     },
     {
       "id": "core-prose-passes-home-assistant-start-to-async-initialize-triggers-which-is-deprecate",
@@ -2266,13 +2294,13 @@
       "symbol": "passes the id of a pre-migration composite device {...} as `via_device_id`; pass...",
       "message": "passes the id of a pre-migration composite device {...} as `via_device_id`; pass the id of a single device instead, e.g. one returned by async_get_device_by_identifier",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:2483",
+      "source": "homeassistant/helpers/device_registry.py:2485",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L2483"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L2485"
     },
     {
       "id": "core-prose-sets-disabled-by-to-deviceentrydisabler-config-entry-the-enabled-config-en",
@@ -2280,13 +2308,13 @@
       "symbol": "sets disabled_by to DeviceEntryDisabler.CONFIG_ENTRY {...} the enabled config en...",
       "message": "sets disabled_by to DeviceEntryDisabler.CONFIG_ENTRY {...} the enabled config entry {...}",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:3762",
+      "source": "homeassistant/helpers/device_registry.py:3764",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 2,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3762"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3764"
     },
     {
       "id": "core-prose-sets-disabled-by-to-deviceentrydisabler-device-enabled",
@@ -2294,13 +2322,13 @@
       "symbol": "sets disabled_by to DeviceEntryDisabler.DEVICE {...} enabled",
       "message": "sets disabled_by to DeviceEntryDisabler.DEVICE {...} enabled",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:3963",
+      "source": "homeassistant/helpers/device_registry.py:3965",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3963"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3965"
     },
     {
       "id": "core-prose-sets-disabled-by-to-none-disabled",
@@ -2308,13 +2336,13 @@
       "symbol": "sets disabled_by to None {...} disabled",
       "message": "sets disabled_by to None {...} disabled",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:3976",
+      "source": "homeassistant/helpers/device_registry.py:3978",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3976"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3978"
     },
     {
       "id": "core-prose-sets-disabled-by-to-none-the-disabled-config-entry",
@@ -2322,13 +2350,13 @@
       "symbol": "sets disabled_by to None {...} the disabled config entry {...}",
       "message": "sets disabled_by to None {...} the disabled config entry {...}",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:3751",
+      "source": "homeassistant/helpers/device_registry.py:3753",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 2,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3751"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3753"
     },
     {
       "id": "device-info-via-device",
@@ -2466,7 +2494,7 @@
       "symbol": "async_is_composite_device_id",
       "message": "calls `device_registry.async_is_composite_device_id`, which is deprecated; use `async_get` with `include_composite_devices=False` instead - a composite device id resolves with `async_get(device_id)` but not with `async_get(device_id, include_composite_devices=False)`",
       "breaks_in": "2027.9",
-      "source": "homeassistant/helpers/device_registry.py:2454",
+      "source": "homeassistant/helpers/device_registry.py:2456",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -2481,7 +2509,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L2454"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L2456"
     },
     {
       "id": "core-call-async-update-device-merge-connections",
@@ -2489,7 +2517,7 @@
       "symbol": "async_update_device(merge_connections=...)",
       "message": "calls `device_registry.async_update_device` with `merge_connections` or `merge_identifiers`; these only add to the device's existing connections or identifiers. Pass the full set as `new_connections` or `new_identifiers` instead",
       "breaks_in": "2027.9",
-      "source": "homeassistant/helpers/device_registry.py:4162",
+      "source": "homeassistant/helpers/device_registry.py:4164",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -2507,7 +2535,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L4162"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L4164"
     },
     {
       "id": "core-prose-accesses-childdeviceentry-which-does-not-exist-on-child-devices",
@@ -3424,13 +3452,13 @@
       "symbol": "accesses `ToolResultContent.tool_result`, which is deprecated; use `ToolResultCo...",
       "message": "accesses `ToolResultContent.tool_result`, which is deprecated; use `ToolResultContent.result` instead",
       "breaks_in": "2027.11",
-      "source": "homeassistant/components/conversation/chat_log.py:326",
+      "source": "homeassistant/components/conversation/chat_log.py:336",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L326"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L336"
     },
     {
       "id": "core-prose-does-not-provide-device-info-for-its-scannerentity-device-tracker-it-should-pro",
@@ -3466,13 +3494,13 @@
       "symbol": "sets `tool_result` on a tool result delta, which is deprecated; set `result` to ...",
       "message": "sets `tool_result` on a tool result delta, which is deprecated; set `result` to a ToolResult instead",
       "breaks_in": "2027.11",
-      "source": "homeassistant/components/conversation/chat_log.py:682",
+      "source": "homeassistant/components/conversation/chat_log.py:723",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L682"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L723"
     },
     {
       "id": "core-import-const-attr-configuration-url",
@@ -3841,7 +3869,789 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L160"
+    },
+    {
+      "id": "core-import-alarm-control-panel-attr-code",
+      "kind": "import",
+      "symbol": "ATTR_CODE",
+      "message": "ATTR_CODE imported from homeassistant.components.alarm_control_panel is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/alarm_control_panel/__init__.py:36",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.alarm_control_panel"
+        ],
+        "names": [
+          "ATTR_CODE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/__init__.py#L36"
+    },
+    {
+      "id": "core-import-alarm-control-panel-attr-code-format",
+      "kind": "import",
+      "symbol": "ATTR_CODE_FORMAT",
+      "message": "ATTR_CODE_FORMAT imported from homeassistant.components.alarm_control_panel is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/alarm_control_panel/__init__.py:39",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.alarm_control_panel"
+        ],
+        "names": [
+          "ATTR_CODE_FORMAT"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/__init__.py#L39"
+    },
+    {
+      "id": "core-import-alarm-control-panel-service-alarm-arm-away",
+      "kind": "import",
+      "symbol": "SERVICE_ALARM_ARM_AWAY",
+      "message": "SERVICE_ALARM_ARM_AWAY imported from homeassistant.components.alarm_control_panel is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/alarm_control_panel/__init__.py:42",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.alarm_control_panel"
+        ],
+        "names": [
+          "SERVICE_ALARM_ARM_AWAY"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/__init__.py#L42"
+    },
+    {
+      "id": "core-import-alarm-control-panel-service-alarm-arm-custom-bypass",
+      "kind": "import",
+      "symbol": "SERVICE_ALARM_ARM_CUSTOM_BYPASS",
+      "message": "SERVICE_ALARM_ARM_CUSTOM_BYPASS imported from homeassistant.components.alarm_control_panel is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/alarm_control_panel/__init__.py:45",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.alarm_control_panel"
+        ],
+        "names": [
+          "SERVICE_ALARM_ARM_CUSTOM_BYPASS"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/__init__.py#L45"
+    },
+    {
+      "id": "core-import-alarm-control-panel-service-alarm-arm-home",
+      "kind": "import",
+      "symbol": "SERVICE_ALARM_ARM_HOME",
+      "message": "SERVICE_ALARM_ARM_HOME imported from homeassistant.components.alarm_control_panel is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/alarm_control_panel/__init__.py:48",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.alarm_control_panel"
+        ],
+        "names": [
+          "SERVICE_ALARM_ARM_HOME"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/__init__.py#L48"
+    },
+    {
+      "id": "core-import-alarm-control-panel-service-alarm-arm-night",
+      "kind": "import",
+      "symbol": "SERVICE_ALARM_ARM_NIGHT",
+      "message": "SERVICE_ALARM_ARM_NIGHT imported from homeassistant.components.alarm_control_panel is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/alarm_control_panel/__init__.py:51",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.alarm_control_panel"
+        ],
+        "names": [
+          "SERVICE_ALARM_ARM_NIGHT"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/__init__.py#L51"
+    },
+    {
+      "id": "core-import-alarm-control-panel-service-alarm-arm-vacation",
+      "kind": "import",
+      "symbol": "SERVICE_ALARM_ARM_VACATION",
+      "message": "SERVICE_ALARM_ARM_VACATION imported from homeassistant.components.alarm_control_panel is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/alarm_control_panel/__init__.py:54",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.alarm_control_panel"
+        ],
+        "names": [
+          "SERVICE_ALARM_ARM_VACATION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/__init__.py#L54"
+    },
+    {
+      "id": "core-import-alarm-control-panel-service-alarm-disarm",
+      "kind": "import",
+      "symbol": "SERVICE_ALARM_DISARM",
+      "message": "SERVICE_ALARM_DISARM imported from homeassistant.components.alarm_control_panel is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/alarm_control_panel/__init__.py:57",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.alarm_control_panel"
+        ],
+        "names": [
+          "SERVICE_ALARM_DISARM"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/__init__.py#L57"
+    },
+    {
+      "id": "core-import-alarm-control-panel-service-alarm-trigger",
+      "kind": "import",
+      "symbol": "SERVICE_ALARM_TRIGGER",
+      "message": "SERVICE_ALARM_TRIGGER imported from homeassistant.components.alarm_control_panel is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/alarm_control_panel/__init__.py:60",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.alarm_control_panel"
+        ],
+        "names": [
+          "SERVICE_ALARM_TRIGGER"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/__init__.py#L60"
+    },
+    {
+      "id": "core-import-const-attr-aqi",
+      "kind": "import",
+      "symbol": "ATTR_AQI",
+      "message": "ATTR_AQI imported from homeassistant.components.air_quality.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/air_quality/const.py:33",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.air_quality.const"
+        ],
+        "names": [
+          "ATTR_AQI"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L33"
+    },
+    {
+      "id": "core-import-const-attr-attachments",
+      "kind": "import",
+      "symbol": "ATTR_ATTACHMENTS",
+      "message": "ATTR_ATTACHMENTS imported from homeassistant.components.ai_task.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/ai_task/const.py:89",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.ai_task.const"
+        ],
+        "names": [
+          "ATTR_ATTACHMENTS"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L89"
+    },
+    {
+      "id": "core-import-const-attr-changed-by",
+      "kind": "import",
+      "symbol": "ATTR_CHANGED_BY",
+      "message": "ATTR_CHANGED_BY imported from homeassistant.components.alarm_control_panel.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/alarm_control_panel/const.py:94",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.alarm_control_panel.const"
+        ],
+        "names": [
+          "ATTR_CHANGED_BY"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/const.py#L94"
+    },
+    {
+      "id": "core-import-const-attr-co",
+      "kind": "import",
+      "symbol": "ATTR_CO",
+      "message": "ATTR_CO imported from homeassistant.components.air_quality.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/air_quality/const.py:36",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.air_quality.const"
+        ],
+        "names": [
+          "ATTR_CO"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L36"
+    },
+    {
+      "id": "core-import-const-attr-co2",
+      "kind": "import",
+      "symbol": "ATTR_CO2",
+      "message": "ATTR_CO2 imported from homeassistant.components.air_quality.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/air_quality/const.py:39",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.air_quality.const"
+        ],
+        "names": [
+          "ATTR_CO2"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L39"
+    },
+    {
+      "id": "core-import-const-attr-code-arm-required",
+      "kind": "import",
+      "symbol": "ATTR_CODE_ARM_REQUIRED",
+      "message": "ATTR_CODE_ARM_REQUIRED imported from homeassistant.components.alarm_control_panel.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/alarm_control_panel/const.py:97",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.alarm_control_panel.const"
+        ],
+        "names": [
+          "ATTR_CODE_ARM_REQUIRED"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/const.py#L97"
+    },
+    {
+      "id": "core-import-const-attr-days",
+      "kind": "import",
+      "symbol": "ATTR_DAYS",
+      "message": "ATTR_DAYS imported from homeassistant.components.ai_task.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/ai_task/const.py:92",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.ai_task.const"
+        ],
+        "names": [
+          "ATTR_DAYS"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L92"
+    },
+    {
+      "id": "core-import-const-attr-instructions",
+      "kind": "import",
+      "symbol": "ATTR_INSTRUCTIONS",
+      "message": "ATTR_INSTRUCTIONS imported from homeassistant.components.ai_task.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/ai_task/const.py:93",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.ai_task.const"
+        ],
+        "names": [
+          "ATTR_INSTRUCTIONS"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L93"
+    },
+    {
+      "id": "core-import-const-attr-n2o",
+      "kind": "import",
+      "symbol": "ATTR_N2O",
+      "message": "ATTR_N2O imported from homeassistant.components.air_quality.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/air_quality/const.py:42",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.air_quality.const"
+        ],
+        "names": [
+          "ATTR_N2O"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L42"
+    },
+    {
+      "id": "core-import-const-attr-no",
+      "kind": "import",
+      "symbol": "ATTR_NO",
+      "message": "ATTR_NO imported from homeassistant.components.air_quality.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/air_quality/const.py:45",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.air_quality.const"
+        ],
+        "names": [
+          "ATTR_NO"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L45"
+    },
+    {
+      "id": "core-import-const-attr-no2",
+      "kind": "import",
+      "symbol": "ATTR_NO2",
+      "message": "ATTR_NO2 imported from homeassistant.components.air_quality.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/air_quality/const.py:48",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.air_quality.const"
+        ],
+        "names": [
+          "ATTR_NO2"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L48"
+    },
+    {
+      "id": "core-import-const-attr-ozone",
+      "kind": "import",
+      "symbol": "ATTR_OZONE",
+      "message": "ATTR_OZONE imported from homeassistant.components.air_quality.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/air_quality/const.py:51",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.air_quality.const"
+        ],
+        "names": [
+          "ATTR_OZONE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L51"
+    },
+    {
+      "id": "core-import-const-attr-pm-0-1",
+      "kind": "import",
+      "symbol": "ATTR_PM_0_1",
+      "message": "ATTR_PM_0_1 imported from homeassistant.components.air_quality.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/air_quality/const.py:54",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.air_quality.const"
+        ],
+        "names": [
+          "ATTR_PM_0_1"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L54"
+    },
+    {
+      "id": "core-import-const-attr-pm-10",
+      "kind": "import",
+      "symbol": "ATTR_PM_10",
+      "message": "ATTR_PM_10 imported from homeassistant.components.air_quality.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/air_quality/const.py:57",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.air_quality.const"
+        ],
+        "names": [
+          "ATTR_PM_10"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L57"
+    },
+    {
+      "id": "core-import-const-attr-pm-2-5",
+      "kind": "import",
+      "symbol": "ATTR_PM_2_5",
+      "message": "ATTR_PM_2_5 imported from homeassistant.components.air_quality.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/air_quality/const.py:60",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.air_quality.const"
+        ],
+        "names": [
+          "ATTR_PM_2_5"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L60"
+    },
+    {
+      "id": "core-import-const-attr-questions",
+      "kind": "import",
+      "symbol": "ATTR_QUESTIONS",
+      "message": "ATTR_QUESTIONS imported from homeassistant.components.ai_task.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/ai_task/const.py:96",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.ai_task.const"
+        ],
+        "names": [
+          "ATTR_QUESTIONS"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L96"
+    },
+    {
+      "id": "core-import-const-attr-so2",
+      "kind": "import",
+      "symbol": "ATTR_SO2",
+      "message": "ATTR_SO2 imported from homeassistant.components.air_quality.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/air_quality/const.py:63",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.air_quality.const"
+        ],
+        "names": [
+          "ATTR_SO2"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L63"
+    },
+    {
+      "id": "core-import-const-attr-structure",
+      "kind": "import",
+      "symbol": "ATTR_STRUCTURE",
+      "message": "ATTR_STRUCTURE imported from homeassistant.components.ai_task.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/ai_task/const.py:99",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.ai_task.const"
+        ],
+        "names": [
+          "ATTR_STRUCTURE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L99"
+    },
+    {
+      "id": "core-import-const-attr-task-name",
+      "kind": "import",
+      "symbol": "ATTR_TASK_NAME",
+      "message": "ATTR_TASK_NAME imported from homeassistant.components.ai_task.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/ai_task/const.py:102",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.ai_task.const"
+        ],
+        "names": [
+          "ATTR_TASK_NAME"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L102"
+    },
+    {
+      "id": "core-import-const-service-clear-images",
+      "kind": "import",
+      "symbol": "SERVICE_CLEAR_IMAGES",
+      "message": "SERVICE_CLEAR_IMAGES imported from homeassistant.components.ai_task.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/ai_task/const.py:77",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.ai_task.const"
+        ],
+        "names": [
+          "SERVICE_CLEAR_IMAGES"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L77"
+    },
+    {
+      "id": "core-import-const-service-evaluate",
+      "kind": "import",
+      "symbol": "SERVICE_EVALUATE",
+      "message": "SERVICE_EVALUATE imported from homeassistant.components.ai_task.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/ai_task/const.py:80",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.ai_task.const"
+        ],
+        "names": [
+          "SERVICE_EVALUATE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L80"
+    },
+    {
+      "id": "core-import-const-service-generate-data",
+      "kind": "import",
+      "symbol": "SERVICE_GENERATE_DATA",
+      "message": "SERVICE_GENERATE_DATA imported from homeassistant.components.ai_task.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/ai_task/const.py:83",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.ai_task.const"
+        ],
+        "names": [
+          "SERVICE_GENERATE_DATA"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L83"
+    },
+    {
+      "id": "core-import-const-service-generate-image",
+      "kind": "import",
+      "symbol": "SERVICE_GENERATE_IMAGE",
+      "message": "SERVICE_GENERATE_IMAGE imported from homeassistant.components.ai_task.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/ai_task/const.py:86",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.ai_task.const"
+        ],
+        "names": [
+          "SERVICE_GENERATE_IMAGE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L86"
+    },
+    {
+      "id": "core-import-const-service-press",
+      "kind": "import",
+      "symbol": "SERVICE_PRESS",
+      "message": "SERVICE_PRESS imported from homeassistant.components.button.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/button/const.py:46",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.button.const"
+        ],
+        "names": [
+          "SERVICE_PRESS"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/button/const.py#L46"
+    },
+    {
+      "id": "core-import-input-button-service-press",
+      "kind": "import",
+      "symbol": "SERVICE_PRESS",
+      "message": "SERVICE_PRESS imported from homeassistant.components.input_button is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/input_button/__init__.py:56",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.input_button"
+        ],
+        "names": [
+          "SERVICE_PRESS"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/input_button/__init__.py#L56"
     }
   ],
-  "blog_merged_utc": "2026-12-08T03:23:10Z"
+  "blog_merged_utc": "2026-12-09T03:27:57Z"
 }
