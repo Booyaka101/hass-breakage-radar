@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-09T03:27:57Z",
+  "generated_utc": "2026-12-10T03:28:26Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "f84055789e04a05a8b1a9194cadabffb699574ead20290d63765306580237055",
+  "core_tarball_sha256": "20884423eef493619c872e36d4e86e29d339aae869cde97a8f138cb0ade04651",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 230,
-    "future": 215,
-    "matchable_future": 127,
+    "total": 332,
+    "future": 317,
+    "matchable_future": 229,
     "core_files_scanned": 11296,
     "core_files_unparsed": 0,
     "markers_discarded": 2,
     "markers_discarded_pending": 2,
     "retained": 0,
-    "from_core_ast": 203,
+    "from_core_ast": 305,
     "from_manual": 27,
     "from_blog": 0
   },
@@ -170,13 +170,13 @@
       "symbol": "ChatLog.async_update_llm_data",
       "message": "ChatLog.async_update_llm_data",
       "breaks_in": "2026.1",
-      "source": "homeassistant/components/conversation/chat_log.py:808",
+      "source": "homeassistant/components/conversation/chat_log.py:854",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L808"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L854"
     },
     {
       "id": "core-prose-creates-a-config-entry-when-another-entry-with-the-same-unique-id-exists",
@@ -748,13 +748,13 @@
       "symbol": "deprecated_yaml",
       "message": "`geonetnz_quakes` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.4.",
       "breaks_in": "2027.4",
-      "source": "homeassistant/components/geonetnz_quakes/__init__.py:70",
+      "source": "homeassistant/components/geonetnz_quakes/__init__.py:71",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/geonetnz_quakes/__init__.py#L70"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/geonetnz_quakes/__init__.py#L71"
     },
     {
       "id": "core-issue-keyboard-remote-deprecated-yaml-2027.4",
@@ -2754,7 +2754,7 @@
       "symbol": "is_closed",
       "message": "hass.states.is_state(entity_id, 'closed')",
       "breaks_in": "2027.10",
-      "source": "homeassistant/components/cover/__init__.py:106",
+      "source": "homeassistant/components/cover/__init__.py:123",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -2769,7 +2769,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py#L106"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py#L123"
     },
     {
       "id": "device-entry-config-entries",
@@ -3494,13 +3494,13 @@
       "symbol": "sets `tool_result` on a tool result delta, which is deprecated; set `result` to ...",
       "message": "sets `tool_result` on a tool result delta, which is deprecated; set `result` to a ToolResult instead",
       "breaks_in": "2027.11",
-      "source": "homeassistant/components/conversation/chat_log.py:723",
+      "source": "homeassistant/components/conversation/chat_log.py:758",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L723"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L758"
     },
     {
       "id": "core-import-const-attr-configuration-url",
@@ -4078,6 +4078,305 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/__init__.py#L60"
     },
     {
+      "id": "core-import-automation-attr-last-triggered",
+      "kind": "import",
+      "symbol": "ATTR_LAST_TRIGGERED",
+      "message": "ATTR_LAST_TRIGGERED imported from homeassistant.components.automation is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/automation/__init__.py:35",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.automation"
+        ],
+        "names": [
+          "ATTR_LAST_TRIGGERED"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L35"
+    },
+    {
+      "id": "core-import-automation-service-reload",
+      "kind": "import",
+      "symbol": "SERVICE_RELOAD",
+      "message": "SERVICE_RELOAD imported from homeassistant.components.automation is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/automation/__init__.py:38",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.automation"
+        ],
+        "names": [
+          "SERVICE_RELOAD"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L38"
+    },
+    {
+      "id": "core-import-automation-service-toggle",
+      "kind": "import",
+      "symbol": "SERVICE_TOGGLE",
+      "message": "SERVICE_TOGGLE imported from homeassistant.components.automation is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/automation/__init__.py:41",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.automation"
+        ],
+        "names": [
+          "SERVICE_TOGGLE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L41"
+    },
+    {
+      "id": "core-import-automation-service-turn-off",
+      "kind": "import",
+      "symbol": "SERVICE_TURN_OFF",
+      "message": "SERVICE_TURN_OFF imported from homeassistant.components.automation is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/automation/__init__.py:44",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.automation"
+        ],
+        "names": [
+          "SERVICE_TURN_OFF"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L44"
+    },
+    {
+      "id": "core-import-automation-service-turn-on",
+      "kind": "import",
+      "symbol": "SERVICE_TURN_ON",
+      "message": "SERVICE_TURN_ON imported from homeassistant.components.automation is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/automation/__init__.py:47",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.automation"
+        ],
+        "names": [
+          "SERVICE_TURN_ON"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L47"
+    },
+    {
+      "id": "core-import-camera-conf-filename",
+      "kind": "import",
+      "symbol": "CONF_FILENAME",
+      "message": "CONF_FILENAME imported from homeassistant.components.camera is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/__init__.py:96",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera"
+        ],
+        "names": [
+          "CONF_FILENAME"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/__init__.py#L96"
+    },
+    {
+      "id": "core-import-camera-service-turn-off",
+      "kind": "import",
+      "symbol": "SERVICE_TURN_OFF",
+      "message": "SERVICE_TURN_OFF imported from homeassistant.components.camera is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/__init__.py:99",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera"
+        ],
+        "names": [
+          "SERVICE_TURN_OFF"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/__init__.py#L99"
+    },
+    {
+      "id": "core-import-camera-service-turn-on",
+      "kind": "import",
+      "symbol": "SERVICE_TURN_ON",
+      "message": "SERVICE_TURN_ON imported from homeassistant.components.camera is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/__init__.py:102",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera"
+        ],
+        "names": [
+          "SERVICE_TURN_ON"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/__init__.py#L102"
+    },
+    {
+      "id": "core-import-climate-attr-temperature",
+      "kind": "import",
+      "symbol": "ATTR_TEMPERATURE",
+      "message": "ATTR_TEMPERATURE imported from homeassistant.components.climate is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/__init__.py:97",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate"
+        ],
+        "names": [
+          "ATTR_TEMPERATURE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/__init__.py#L97"
+    },
+    {
+      "id": "core-import-climate-service-toggle",
+      "kind": "import",
+      "symbol": "SERVICE_TOGGLE",
+      "message": "SERVICE_TOGGLE imported from homeassistant.components.climate is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/__init__.py:100",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate"
+        ],
+        "names": [
+          "SERVICE_TOGGLE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/__init__.py#L100"
+    },
+    {
+      "id": "core-import-climate-service-turn-off",
+      "kind": "import",
+      "symbol": "SERVICE_TURN_OFF",
+      "message": "SERVICE_TURN_OFF imported from homeassistant.components.climate is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/__init__.py:101",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate"
+        ],
+        "names": [
+          "SERVICE_TURN_OFF"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/__init__.py#L101"
+    },
+    {
+      "id": "core-import-climate-service-turn-on",
+      "kind": "import",
+      "symbol": "SERVICE_TURN_ON",
+      "message": "SERVICE_TURN_ON imported from homeassistant.components.climate is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/__init__.py:104",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate"
+        ],
+        "names": [
+          "SERVICE_TURN_ON"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/__init__.py#L104"
+    },
+    {
+      "id": "core-import-const-attr-agent-id",
+      "kind": "import",
+      "symbol": "ATTR_AGENT_ID",
+      "message": "ATTR_AGENT_ID imported from homeassistant.components.conversation.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/conversation/const.py:71",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.conversation.const"
+        ],
+        "names": [
+          "ATTR_AGENT_ID"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/const.py#L71"
+    },
+    {
       "id": "core-import-const-attr-aqi",
       "kind": "import",
       "symbol": "ATTR_AQI",
@@ -4216,6 +4515,144 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/alarm_control_panel/const.py#L97"
     },
     {
+      "id": "core-import-const-attr-conversation-id",
+      "kind": "import",
+      "symbol": "ATTR_CONVERSATION_ID",
+      "message": "ATTR_CONVERSATION_ID imported from homeassistant.components.conversation.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/conversation/const.py:74",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.conversation.const"
+        ],
+        "names": [
+          "ATTR_CONVERSATION_ID"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/const.py#L74"
+    },
+    {
+      "id": "core-import-const-attr-current-humidity",
+      "kind": "import",
+      "symbol": "ATTR_CURRENT_HUMIDITY",
+      "message": "ATTR_CURRENT_HUMIDITY imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:227",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_CURRENT_HUMIDITY"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L227"
+    },
+    {
+      "id": "core-import-const-attr-current-position",
+      "kind": "import",
+      "symbol": "ATTR_CURRENT_POSITION",
+      "message": "ATTR_CURRENT_POSITION imported from homeassistant.components.cover.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/const.py:129",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover.const"
+        ],
+        "names": [
+          "ATTR_CURRENT_POSITION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/const.py#L129"
+    },
+    {
+      "id": "core-import-const-attr-current-temperature",
+      "kind": "import",
+      "symbol": "ATTR_CURRENT_TEMPERATURE",
+      "message": "ATTR_CURRENT_TEMPERATURE imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:230",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_CURRENT_TEMPERATURE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L230"
+    },
+    {
+      "id": "core-import-const-attr-current-tilt-position",
+      "kind": "import",
+      "symbol": "ATTR_CURRENT_TILT_POSITION",
+      "message": "ATTR_CURRENT_TILT_POSITION imported from homeassistant.components.cover.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/const.py:132",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover.const"
+        ],
+        "names": [
+          "ATTR_CURRENT_TILT_POSITION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/const.py#L132"
+    },
+    {
+      "id": "core-import-const-attr-datetime",
+      "kind": "import",
+      "symbol": "ATTR_DATETIME",
+      "message": "ATTR_DATETIME imported from homeassistant.components.datetime.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/datetime/const.py:36",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.datetime.const"
+        ],
+        "names": [
+          "ATTR_DATETIME"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/datetime/const.py#L36"
+    },
+    {
       "id": "core-import-const-attr-days",
       "kind": "import",
       "symbol": "ATTR_DAYS",
@@ -4239,6 +4676,213 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L92"
     },
     {
+      "id": "core-import-const-attr-direction",
+      "kind": "import",
+      "symbol": "ATTR_DIRECTION",
+      "message": "ATTR_DIRECTION imported from homeassistant.components.fan.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/fan/const.py:78",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.fan.const"
+        ],
+        "names": [
+          "ATTR_DIRECTION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/const.py#L78"
+    },
+    {
+      "id": "core-import-const-attr-fan-mode",
+      "kind": "import",
+      "symbol": "ATTR_FAN_MODE",
+      "message": "ATTR_FAN_MODE imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:233",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_FAN_MODE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L233"
+    },
+    {
+      "id": "core-import-const-attr-fan-modes",
+      "kind": "import",
+      "symbol": "ATTR_FAN_MODES",
+      "message": "ATTR_FAN_MODES imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:236",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_FAN_MODES"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L236"
+    },
+    {
+      "id": "core-import-const-attr-filename",
+      "kind": "import",
+      "symbol": "ATTR_FILENAME",
+      "message": "ATTR_FILENAME imported from homeassistant.components.camera.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/const.py:107",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera.const"
+        ],
+        "names": [
+          "ATTR_FILENAME"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/const.py#L107"
+    },
+    {
+      "id": "core-import-const-attr-format",
+      "kind": "import",
+      "symbol": "ATTR_FORMAT",
+      "message": "ATTR_FORMAT imported from homeassistant.components.camera.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/const.py:110",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera.const"
+        ],
+        "names": [
+          "ATTR_FORMAT"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/const.py#L110"
+    },
+    {
+      "id": "core-import-const-attr-humidity",
+      "kind": "import",
+      "symbol": "ATTR_HUMIDITY",
+      "message": "ATTR_HUMIDITY imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:239",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_HUMIDITY"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L239"
+    },
+    {
+      "id": "core-import-const-attr-hvac-action",
+      "kind": "import",
+      "symbol": "ATTR_HVAC_ACTION",
+      "message": "ATTR_HVAC_ACTION imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:242",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_HVAC_ACTION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L242"
+    },
+    {
+      "id": "core-import-const-attr-hvac-mode",
+      "kind": "import",
+      "symbol": "ATTR_HVAC_MODE",
+      "message": "ATTR_HVAC_MODE imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:245",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_HVAC_MODE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L245"
+    },
+    {
+      "id": "core-import-const-attr-hvac-modes",
+      "kind": "import",
+      "symbol": "ATTR_HVAC_MODES",
+      "message": "ATTR_HVAC_MODES imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:248",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_HVAC_MODES"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L248"
+    },
+    {
       "id": "core-import-const-attr-instructions",
       "kind": "import",
       "symbol": "ATTR_INSTRUCTIONS",
@@ -4260,6 +4904,167 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L93"
+    },
+    {
+      "id": "core-import-const-attr-is-closed",
+      "kind": "import",
+      "symbol": "ATTR_IS_CLOSED",
+      "message": "ATTR_IS_CLOSED imported from homeassistant.components.cover.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/const.py:135",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover.const"
+        ],
+        "names": [
+          "ATTR_IS_CLOSED"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/const.py#L135"
+    },
+    {
+      "id": "core-import-const-attr-language",
+      "kind": "import",
+      "symbol": "ATTR_LANGUAGE",
+      "message": "ATTR_LANGUAGE imported from homeassistant.components.conversation.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/conversation/const.py:77",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.conversation.const"
+        ],
+        "names": [
+          "ATTR_LANGUAGE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/const.py#L77"
+    },
+    {
+      "id": "core-import-const-attr-max-humidity",
+      "kind": "import",
+      "symbol": "ATTR_MAX_HUMIDITY",
+      "message": "ATTR_MAX_HUMIDITY imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:251",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_MAX_HUMIDITY"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L251"
+    },
+    {
+      "id": "core-import-const-attr-max-temp",
+      "kind": "import",
+      "symbol": "ATTR_MAX_TEMP",
+      "message": "ATTR_MAX_TEMP imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:254",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_MAX_TEMP"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L254"
+    },
+    {
+      "id": "core-import-const-attr-media-player",
+      "kind": "import",
+      "symbol": "ATTR_MEDIA_PLAYER",
+      "message": "ATTR_MEDIA_PLAYER imported from homeassistant.components.camera.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/const.py:113",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera.const"
+        ],
+        "names": [
+          "ATTR_MEDIA_PLAYER"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/const.py#L113"
+    },
+    {
+      "id": "core-import-const-attr-min-humidity",
+      "kind": "import",
+      "symbol": "ATTR_MIN_HUMIDITY",
+      "message": "ATTR_MIN_HUMIDITY imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:257",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_MIN_HUMIDITY"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L257"
+    },
+    {
+      "id": "core-import-const-attr-min-temp",
+      "kind": "import",
+      "symbol": "ATTR_MIN_TEMP",
+      "message": "ATTR_MIN_TEMP imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:260",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_MIN_TEMP"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L260"
     },
     {
       "id": "core-import-const-attr-n2o",
@@ -4331,6 +5136,29 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L48"
     },
     {
+      "id": "core-import-const-attr-oscillating",
+      "kind": "import",
+      "symbol": "ATTR_OSCILLATING",
+      "message": "ATTR_OSCILLATING imported from homeassistant.components.fan.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/fan/const.py:81",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.fan.const"
+        ],
+        "names": [
+          "ATTR_OSCILLATING"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/const.py#L81"
+    },
+    {
       "id": "core-import-const-attr-ozone",
       "kind": "import",
       "symbol": "ATTR_OZONE",
@@ -4352,6 +5180,52 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L51"
+    },
+    {
+      "id": "core-import-const-attr-percentage",
+      "kind": "import",
+      "symbol": "ATTR_PERCENTAGE",
+      "message": "ATTR_PERCENTAGE imported from homeassistant.components.fan.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/fan/const.py:84",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.fan.const"
+        ],
+        "names": [
+          "ATTR_PERCENTAGE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/const.py#L84"
+    },
+    {
+      "id": "core-import-const-attr-percentage-step",
+      "kind": "import",
+      "symbol": "ATTR_PERCENTAGE_STEP",
+      "message": "ATTR_PERCENTAGE_STEP imported from homeassistant.components.fan.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/fan/const.py:87",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.fan.const"
+        ],
+        "names": [
+          "ATTR_PERCENTAGE_STEP"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/const.py#L87"
     },
     {
       "id": "core-import-const-attr-pm-0-1",
@@ -4423,6 +5297,75 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L60"
     },
     {
+      "id": "core-import-const-attr-position",
+      "kind": "import",
+      "symbol": "ATTR_POSITION",
+      "message": "ATTR_POSITION imported from homeassistant.components.cover.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/const.py:138",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover.const"
+        ],
+        "names": [
+          "ATTR_POSITION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/const.py#L138"
+    },
+    {
+      "id": "core-import-const-attr-preset-mode",
+      "kind": "import",
+      "symbol": "ATTR_PRESET_MODE",
+      "message": "ATTR_PRESET_MODE imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:263",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_PRESET_MODE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 2,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L263"
+    },
+    {
+      "id": "core-import-const-attr-preset-modes",
+      "kind": "import",
+      "symbol": "ATTR_PRESET_MODES",
+      "message": "ATTR_PRESET_MODES imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:266",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_PRESET_MODES"
+        ]
+      },
+      "expired": false,
+      "occurrences": 2,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L266"
+    },
+    {
       "id": "core-import-const-attr-questions",
       "kind": "import",
       "symbol": "ATTR_QUESTIONS",
@@ -4469,6 +5412,29 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/air_quality/const.py#L63"
     },
     {
+      "id": "core-import-const-attr-speed",
+      "kind": "import",
+      "symbol": "ATTR_SPEED",
+      "message": "ATTR_SPEED imported from homeassistant.components.cover.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/const.py:141",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover.const"
+        ],
+        "names": [
+          "ATTR_SPEED"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/const.py#L141"
+    },
+    {
       "id": "core-import-const-attr-structure",
       "kind": "import",
       "symbol": "ATTR_STRUCTURE",
@@ -4490,6 +5456,190 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L99"
+    },
+    {
+      "id": "core-import-const-attr-swing-horizontal-mode",
+      "kind": "import",
+      "symbol": "ATTR_SWING_HORIZONTAL_MODE",
+      "message": "ATTR_SWING_HORIZONTAL_MODE imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:269",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_SWING_HORIZONTAL_MODE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L269"
+    },
+    {
+      "id": "core-import-const-attr-swing-horizontal-modes",
+      "kind": "import",
+      "symbol": "ATTR_SWING_HORIZONTAL_MODES",
+      "message": "ATTR_SWING_HORIZONTAL_MODES imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:272",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_SWING_HORIZONTAL_MODES"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L272"
+    },
+    {
+      "id": "core-import-const-attr-swing-mode",
+      "kind": "import",
+      "symbol": "ATTR_SWING_MODE",
+      "message": "ATTR_SWING_MODE imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:275",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_SWING_MODE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L275"
+    },
+    {
+      "id": "core-import-const-attr-swing-modes",
+      "kind": "import",
+      "symbol": "ATTR_SWING_MODES",
+      "message": "ATTR_SWING_MODES imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:278",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_SWING_MODES"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L278"
+    },
+    {
+      "id": "core-import-const-attr-target-humidity-step",
+      "kind": "import",
+      "symbol": "ATTR_TARGET_HUMIDITY_STEP",
+      "message": "ATTR_TARGET_HUMIDITY_STEP imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:281",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_TARGET_HUMIDITY_STEP"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L281"
+    },
+    {
+      "id": "core-import-const-attr-target-temp-high",
+      "kind": "import",
+      "symbol": "ATTR_TARGET_TEMP_HIGH",
+      "message": "ATTR_TARGET_TEMP_HIGH imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:284",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_TARGET_TEMP_HIGH"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L284"
+    },
+    {
+      "id": "core-import-const-attr-target-temp-low",
+      "kind": "import",
+      "symbol": "ATTR_TARGET_TEMP_LOW",
+      "message": "ATTR_TARGET_TEMP_LOW imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:287",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_TARGET_TEMP_LOW"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L287"
+    },
+    {
+      "id": "core-import-const-attr-target-temp-step",
+      "kind": "import",
+      "symbol": "ATTR_TARGET_TEMP_STEP",
+      "message": "ATTR_TARGET_TEMP_STEP imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:290",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "ATTR_TARGET_TEMP_STEP"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L290"
     },
     {
       "id": "core-import-const-attr-task-name",
@@ -4515,6 +5665,259 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L102"
     },
     {
+      "id": "core-import-const-attr-text",
+      "kind": "import",
+      "symbol": "ATTR_TEXT",
+      "message": "ATTR_TEXT imported from homeassistant.components.conversation.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/conversation/const.py:80",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.conversation.const"
+        ],
+        "names": [
+          "ATTR_TEXT"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/const.py#L80"
+    },
+    {
+      "id": "core-import-const-attr-tilt-position",
+      "kind": "import",
+      "symbol": "ATTR_TILT_POSITION",
+      "message": "ATTR_TILT_POSITION imported from homeassistant.components.cover.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/const.py:142",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover.const"
+        ],
+        "names": [
+          "ATTR_TILT_POSITION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/const.py#L142"
+    },
+    {
+      "id": "core-import-const-conf-duration",
+      "kind": "import",
+      "symbol": "CONF_DURATION",
+      "message": "CONF_DURATION imported from homeassistant.components.camera.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/const.py:101",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera.const"
+        ],
+        "names": [
+          "CONF_DURATION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/const.py#L101"
+    },
+    {
+      "id": "core-import-const-conf-lookback",
+      "kind": "import",
+      "symbol": "CONF_LOOKBACK",
+      "message": "CONF_LOOKBACK imported from homeassistant.components.camera.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/const.py:104",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera.const"
+        ],
+        "names": [
+          "CONF_LOOKBACK"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/const.py#L104"
+    },
+    {
+      "id": "core-import-const-create-event-service",
+      "kind": "import",
+      "symbol": "CREATE_EVENT_SERVICE",
+      "message": "CREATE_EVENT_SERVICE imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/calendar/const.py:135",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.calendar.const"
+        ],
+        "names": [
+          "CREATE_EVENT_SERVICE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L135"
+    },
+    {
+      "id": "core-import-const-event-duration",
+      "kind": "import",
+      "symbol": "EVENT_DURATION",
+      "message": "EVENT_DURATION imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/calendar/const.py:119",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.calendar.const"
+        ],
+        "names": [
+          "EVENT_DURATION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L119"
+    },
+    {
+      "id": "core-import-const-event-end-date",
+      "kind": "import",
+      "symbol": "EVENT_END_DATE",
+      "message": "EVENT_END_DATE imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/calendar/const.py:122",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.calendar.const"
+        ],
+        "names": [
+          "EVENT_END_DATE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L122"
+    },
+    {
+      "id": "core-import-const-event-end-datetime",
+      "kind": "import",
+      "symbol": "EVENT_END_DATETIME",
+      "message": "EVENT_END_DATETIME imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/calendar/const.py:125",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.calendar.const"
+        ],
+        "names": [
+          "EVENT_END_DATETIME"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L125"
+    },
+    {
+      "id": "core-import-const-event-in",
+      "kind": "import",
+      "symbol": "EVENT_IN",
+      "message": "EVENT_IN imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/calendar/const.py:128",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.calendar.const"
+        ],
+        "names": [
+          "EVENT_IN"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L128"
+    },
+    {
+      "id": "core-import-const-event-start-date",
+      "kind": "import",
+      "symbol": "EVENT_START_DATE",
+      "message": "EVENT_START_DATE imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/calendar/const.py:129",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.calendar.const"
+        ],
+        "names": [
+          "EVENT_START_DATE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L129"
+    },
+    {
+      "id": "core-import-const-event-start-datetime",
+      "kind": "import",
+      "symbol": "EVENT_START_DATETIME",
+      "message": "EVENT_START_DATETIME imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/calendar/const.py:132",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.calendar.const"
+        ],
+        "names": [
+          "EVENT_START_DATETIME"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L132"
+    },
+    {
       "id": "core-import-const-service-clear-images",
       "kind": "import",
       "symbol": "SERVICE_CLEAR_IMAGES",
@@ -4536,6 +5939,98 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L77"
+    },
+    {
+      "id": "core-import-const-service-decrease-speed",
+      "kind": "import",
+      "symbol": "SERVICE_DECREASE_SPEED",
+      "message": "SERVICE_DECREASE_SPEED imported from homeassistant.components.fan.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/fan/const.py:96",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.fan.const"
+        ],
+        "names": [
+          "SERVICE_DECREASE_SPEED"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/const.py#L96"
+    },
+    {
+      "id": "core-import-const-service-decrement",
+      "kind": "import",
+      "symbol": "SERVICE_DECREMENT",
+      "message": "SERVICE_DECREMENT imported from homeassistant.components.counter.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/counter/const.py:55",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.counter.const"
+        ],
+        "names": [
+          "SERVICE_DECREMENT"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/counter/const.py#L55"
+    },
+    {
+      "id": "core-import-const-service-disable-motion",
+      "kind": "import",
+      "symbol": "SERVICE_DISABLE_MOTION",
+      "message": "SERVICE_DISABLE_MOTION imported from homeassistant.components.camera.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/const.py:116",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera.const"
+        ],
+        "names": [
+          "SERVICE_DISABLE_MOTION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/const.py#L116"
+    },
+    {
+      "id": "core-import-const-service-enable-motion",
+      "kind": "import",
+      "symbol": "SERVICE_ENABLE_MOTION",
+      "message": "SERVICE_ENABLE_MOTION imported from homeassistant.components.camera.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/const.py:119",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera.const"
+        ],
+        "names": [
+          "SERVICE_ENABLE_MOTION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/const.py#L119"
     },
     {
       "id": "core-import-const-service-evaluate",
@@ -4607,6 +6102,121 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ai_task/const.py#L86"
     },
     {
+      "id": "core-import-const-service-get-events",
+      "kind": "import",
+      "symbol": "SERVICE_GET_EVENTS",
+      "message": "SERVICE_GET_EVENTS imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/calendar/const.py:138",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.calendar.const"
+        ],
+        "names": [
+          "SERVICE_GET_EVENTS"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L138"
+    },
+    {
+      "id": "core-import-const-service-increase-speed",
+      "kind": "import",
+      "symbol": "SERVICE_INCREASE_SPEED",
+      "message": "SERVICE_INCREASE_SPEED imported from homeassistant.components.fan.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/fan/const.py:99",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.fan.const"
+        ],
+        "names": [
+          "SERVICE_INCREASE_SPEED"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/const.py#L99"
+    },
+    {
+      "id": "core-import-const-service-increment",
+      "kind": "import",
+      "symbol": "SERVICE_INCREMENT",
+      "message": "SERVICE_INCREMENT imported from homeassistant.components.counter.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/counter/const.py:58",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.counter.const"
+        ],
+        "names": [
+          "SERVICE_INCREMENT"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/counter/const.py#L58"
+    },
+    {
+      "id": "core-import-const-service-oscillate",
+      "kind": "import",
+      "symbol": "SERVICE_OSCILLATE",
+      "message": "SERVICE_OSCILLATE imported from homeassistant.components.fan.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/fan/const.py:102",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.fan.const"
+        ],
+        "names": [
+          "SERVICE_OSCILLATE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/const.py#L102"
+    },
+    {
+      "id": "core-import-const-service-play-stream",
+      "kind": "import",
+      "symbol": "SERVICE_PLAY_STREAM",
+      "message": "SERVICE_PLAY_STREAM imported from homeassistant.components.camera.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/const.py:122",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera.const"
+        ],
+        "names": [
+          "SERVICE_PLAY_STREAM"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/const.py#L122"
+    },
+    {
       "id": "core-import-const-service-press",
       "kind": "import",
       "symbol": "SERVICE_PRESS",
@@ -4628,6 +6238,743 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/button/const.py#L46"
+    },
+    {
+      "id": "core-import-const-service-process",
+      "kind": "import",
+      "symbol": "SERVICE_PROCESS",
+      "message": "SERVICE_PROCESS imported from homeassistant.components.conversation.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/conversation/const.py:83",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.conversation.const"
+        ],
+        "names": [
+          "SERVICE_PROCESS"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/const.py#L83"
+    },
+    {
+      "id": "core-import-const-service-record",
+      "kind": "import",
+      "symbol": "SERVICE_RECORD",
+      "message": "SERVICE_RECORD imported from homeassistant.components.camera.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/const.py:125",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera.const"
+        ],
+        "names": [
+          "SERVICE_RECORD"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/const.py#L125"
+    },
+    {
+      "id": "core-import-const-service-reset",
+      "kind": "import",
+      "symbol": "SERVICE_RESET",
+      "message": "SERVICE_RESET imported from homeassistant.components.counter.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/counter/const.py:61",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.counter.const"
+        ],
+        "names": [
+          "SERVICE_RESET"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/counter/const.py#L61"
+    },
+    {
+      "id": "core-import-const-service-set-direction",
+      "kind": "import",
+      "symbol": "SERVICE_SET_DIRECTION",
+      "message": "SERVICE_SET_DIRECTION imported from homeassistant.components.fan.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/fan/const.py:103",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.fan.const"
+        ],
+        "names": [
+          "SERVICE_SET_DIRECTION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/const.py#L103"
+    },
+    {
+      "id": "core-import-const-service-set-fan-mode",
+      "kind": "import",
+      "symbol": "SERVICE_SET_FAN_MODE",
+      "message": "SERVICE_SET_FAN_MODE imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:293",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "SERVICE_SET_FAN_MODE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L293"
+    },
+    {
+      "id": "core-import-const-service-set-humidity",
+      "kind": "import",
+      "symbol": "SERVICE_SET_HUMIDITY",
+      "message": "SERVICE_SET_HUMIDITY imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:296",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "SERVICE_SET_HUMIDITY"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L296"
+    },
+    {
+      "id": "core-import-const-service-set-hvac-mode",
+      "kind": "import",
+      "symbol": "SERVICE_SET_HVAC_MODE",
+      "message": "SERVICE_SET_HVAC_MODE imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:299",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "SERVICE_SET_HVAC_MODE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L299"
+    },
+    {
+      "id": "core-import-const-service-set-percentage",
+      "kind": "import",
+      "symbol": "SERVICE_SET_PERCENTAGE",
+      "message": "SERVICE_SET_PERCENTAGE imported from homeassistant.components.fan.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/fan/const.py:106",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.fan.const"
+        ],
+        "names": [
+          "SERVICE_SET_PERCENTAGE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/const.py#L106"
+    },
+    {
+      "id": "core-import-const-service-set-preset-mode",
+      "kind": "import",
+      "symbol": "SERVICE_SET_PRESET_MODE",
+      "message": "SERVICE_SET_PRESET_MODE imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:302",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "SERVICE_SET_PRESET_MODE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 2,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L302"
+    },
+    {
+      "id": "core-import-const-service-set-swing-horizontal-mode",
+      "kind": "import",
+      "symbol": "SERVICE_SET_SWING_HORIZONTAL_MODE",
+      "message": "SERVICE_SET_SWING_HORIZONTAL_MODE imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:305",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "SERVICE_SET_SWING_HORIZONTAL_MODE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L305"
+    },
+    {
+      "id": "core-import-const-service-set-swing-mode",
+      "kind": "import",
+      "symbol": "SERVICE_SET_SWING_MODE",
+      "message": "SERVICE_SET_SWING_MODE imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:308",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "SERVICE_SET_SWING_MODE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L308"
+    },
+    {
+      "id": "core-import-const-service-set-temperature",
+      "kind": "import",
+      "symbol": "SERVICE_SET_TEMPERATURE",
+      "message": "SERVICE_SET_TEMPERATURE imported from homeassistant.components.climate.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/climate/const.py:311",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.climate.const"
+        ],
+        "names": [
+          "SERVICE_SET_TEMPERATURE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L311"
+    },
+    {
+      "id": "core-import-const-service-set-value",
+      "kind": "import",
+      "symbol": "SERVICE_SET_VALUE",
+      "message": "SERVICE_SET_VALUE imported from homeassistant.components.counter.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/counter/const.py:62",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.counter.const"
+        ],
+        "names": [
+          "SERVICE_SET_VALUE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 3,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/counter/const.py#L62"
+    },
+    {
+      "id": "core-import-const-service-snapshot",
+      "kind": "import",
+      "symbol": "SERVICE_SNAPSHOT",
+      "message": "SERVICE_SNAPSHOT imported from homeassistant.components.camera.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/camera/const.py:126",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.camera.const"
+        ],
+        "names": [
+          "SERVICE_SNAPSHOT"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/camera/const.py#L126"
+    },
+    {
+      "id": "core-import-cover-service-close-cover",
+      "kind": "import",
+      "symbol": "SERVICE_CLOSE_COVER",
+      "message": "SERVICE_CLOSE_COVER imported from homeassistant.components.cover is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/__init__.py:46",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover"
+        ],
+        "names": [
+          "SERVICE_CLOSE_COVER"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py#L46"
+    },
+    {
+      "id": "core-import-cover-service-close-cover-tilt",
+      "kind": "import",
+      "symbol": "SERVICE_CLOSE_COVER_TILT",
+      "message": "SERVICE_CLOSE_COVER_TILT imported from homeassistant.components.cover is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/__init__.py:47",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover"
+        ],
+        "names": [
+          "SERVICE_CLOSE_COVER_TILT"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py#L47"
+    },
+    {
+      "id": "core-import-cover-service-open-cover",
+      "kind": "import",
+      "symbol": "SERVICE_OPEN_COVER",
+      "message": "SERVICE_OPEN_COVER imported from homeassistant.components.cover is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/__init__.py:50",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover"
+        ],
+        "names": [
+          "SERVICE_OPEN_COVER"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py#L50"
+    },
+    {
+      "id": "core-import-cover-service-open-cover-tilt",
+      "kind": "import",
+      "symbol": "SERVICE_OPEN_COVER_TILT",
+      "message": "SERVICE_OPEN_COVER_TILT imported from homeassistant.components.cover is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/__init__.py:51",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover"
+        ],
+        "names": [
+          "SERVICE_OPEN_COVER_TILT"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py#L51"
+    },
+    {
+      "id": "core-import-cover-service-set-cover-position",
+      "kind": "import",
+      "symbol": "SERVICE_SET_COVER_POSITION",
+      "message": "SERVICE_SET_COVER_POSITION imported from homeassistant.components.cover is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/__init__.py:54",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover"
+        ],
+        "names": [
+          "SERVICE_SET_COVER_POSITION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py#L54"
+    },
+    {
+      "id": "core-import-cover-service-set-cover-tilt-position",
+      "kind": "import",
+      "symbol": "SERVICE_SET_COVER_TILT_POSITION",
+      "message": "SERVICE_SET_COVER_TILT_POSITION imported from homeassistant.components.cover is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/__init__.py:57",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover"
+        ],
+        "names": [
+          "SERVICE_SET_COVER_TILT_POSITION"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py#L57"
+    },
+    {
+      "id": "core-import-cover-service-stop-cover",
+      "kind": "import",
+      "symbol": "SERVICE_STOP_COVER",
+      "message": "SERVICE_STOP_COVER imported from homeassistant.components.cover is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/__init__.py:60",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover"
+        ],
+        "names": [
+          "SERVICE_STOP_COVER"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py#L60"
+    },
+    {
+      "id": "core-import-cover-service-stop-cover-tilt",
+      "kind": "import",
+      "symbol": "SERVICE_STOP_COVER_TILT",
+      "message": "SERVICE_STOP_COVER_TILT imported from homeassistant.components.cover is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/__init__.py:61",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover"
+        ],
+        "names": [
+          "SERVICE_STOP_COVER_TILT"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py#L61"
+    },
+    {
+      "id": "core-import-cover-service-toggle",
+      "kind": "import",
+      "symbol": "SERVICE_TOGGLE",
+      "message": "SERVICE_TOGGLE imported from homeassistant.components.cover is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/__init__.py:64",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover"
+        ],
+        "names": [
+          "SERVICE_TOGGLE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py#L64"
+    },
+    {
+      "id": "core-import-cover-service-toggle-cover-tilt",
+      "kind": "import",
+      "symbol": "SERVICE_TOGGLE_COVER_TILT",
+      "message": "SERVICE_TOGGLE_COVER_TILT imported from homeassistant.components.cover is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/cover/__init__.py:65",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.cover"
+        ],
+        "names": [
+          "SERVICE_TOGGLE_COVER_TILT"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/cover/__init__.py#L65"
+    },
+    {
+      "id": "core-import-date-attr-date",
+      "kind": "import",
+      "symbol": "ATTR_DATE",
+      "message": "ATTR_DATE imported from homeassistant.components.date is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/date/__init__.py:29",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.date"
+        ],
+        "names": [
+          "ATTR_DATE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/date/__init__.py#L29"
+    },
+    {
+      "id": "core-import-fan-service-toggle",
+      "kind": "import",
+      "symbol": "SERVICE_TOGGLE",
+      "message": "SERVICE_TOGGLE imported from homeassistant.components.fan is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/fan/__init__.py:46",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.fan"
+        ],
+        "names": [
+          "SERVICE_TOGGLE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/__init__.py#L46"
+    },
+    {
+      "id": "core-import-fan-service-turn-off",
+      "kind": "import",
+      "symbol": "SERVICE_TURN_OFF",
+      "message": "SERVICE_TURN_OFF imported from homeassistant.components.fan is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/fan/__init__.py:47",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.fan"
+        ],
+        "names": [
+          "SERVICE_TURN_OFF"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/__init__.py#L47"
+    },
+    {
+      "id": "core-import-fan-service-turn-on",
+      "kind": "import",
+      "symbol": "SERVICE_TURN_ON",
+      "message": "SERVICE_TURN_ON imported from homeassistant.components.fan is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/fan/__init__.py:48",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.fan"
+        ],
+        "names": [
+          "SERVICE_TURN_ON"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/fan/__init__.py#L48"
+    },
+    {
+      "id": "core-import-geo-location-attr-distance",
+      "kind": "import",
+      "symbol": "ATTR_DISTANCE",
+      "message": "ATTR_DISTANCE imported from homeassistant.components.geo_location is deprecated and is removed in Home Assistant 2028.2. Import it from distance instead.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/geo_location/__init__.py:33",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "distance",
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.geo_location"
+        ],
+        "names": [
+          "ATTR_DISTANCE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/geo_location/__init__.py#L33"
+    },
+    {
+      "id": "core-import-geo-location-attr-latitude",
+      "kind": "import",
+      "symbol": "ATTR_LATITUDE",
+      "message": "ATTR_LATITUDE imported from homeassistant.components.geo_location is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/geo_location/__init__.py:34",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.geo_location"
+        ],
+        "names": [
+          "ATTR_LATITUDE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/geo_location/__init__.py#L34"
+    },
+    {
+      "id": "core-import-geo-location-attr-longitude",
+      "kind": "import",
+      "symbol": "ATTR_LONGITUDE",
+      "message": "ATTR_LONGITUDE imported from homeassistant.components.geo_location is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/geo_location/__init__.py:37",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.geo_location"
+        ],
+        "names": [
+          "ATTR_LONGITUDE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/geo_location/__init__.py#L37"
+    },
+    {
+      "id": "core-import-geo-location-attr-source",
+      "kind": "import",
+      "symbol": "ATTR_SOURCE",
+      "message": "ATTR_SOURCE imported from homeassistant.components.geo_location is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/geo_location/__init__.py:40",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.geo_location"
+        ],
+        "names": [
+          "ATTR_SOURCE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/geo_location/__init__.py#L40"
     },
     {
       "id": "core-import-input-button-service-press",
@@ -4653,5 +7000,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/input_button/__init__.py#L56"
     }
   ],
-  "blog_merged_utc": "2026-12-09T03:27:57Z"
+  "blog_merged_utc": "2026-12-10T03:28:27Z"
 }
