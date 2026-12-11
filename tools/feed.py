@@ -31,6 +31,7 @@ from tools.schedule import describe_report, long_date, release_estimated_date
 
 BOARD = "https://booyaka101.github.io/hass-breakage-radar/"
 FEED_URL = f"{BOARD}feed.xml"
+JSON_FEED_URL = f"{BOARD}feed.json"
 
 #: Sits next to feed.xml in docs/. Stays relative: browsers refuse a
 #: cross-origin XSL, so an absolute URL would silently stop it rendering.
@@ -177,8 +178,19 @@ def _rule_list(rules: list[dict[str, Any]]) -> str:
             where = ""
         hit = rule.get("repos_hit") or 0
         used = f" Used by {hit} {plural(hit, 'integration')}." if hit else ""
+        replacement = str(rule.get("replacement") or "").strip()
+        if replacement:
+            if replacement.startswith(("http://", "https://")):
+                rep_html = (
+                    f' Replacement: <a href="{html.escape(replacement)}">'
+                    f"{html.escape(replacement)}</a>."
+                )
+            else:
+                rep_html = f" Replacement: <code>{html.escape(replacement)}</code>."
+        else:
+            rep_html = ""
         items.append(
-            f"<li><strong>{label}</strong>: {message}{used}{warns(rule)}{where}</li>"
+            f"<li><strong>{label}</strong>: {message}{used}{warns(rule)}{rep_html}{where}</li>"
         )
     return "<ul>" + "".join(items) + "</ul>"
 
@@ -196,7 +208,7 @@ def _table(integrations: list[dict[str, Any]], release: str) -> str:
             f'<td><a href="{html.escape(entry["repo_url"])}">'
             f"{html.escape(entry['full_name'])}</a></td>"
             f"<td>{html.escape(entry['domain'])}</td>"
-            f"<td>{html.escape(entry['version'])}</td>"
+            f"<td>{html.escape(entry.get('version', ''))}</td>"
             f"<td>{entry.get('stargazers_count') or 0}</td>"
             f"<td>{len(hits)}</td>"
             "</tr>"
@@ -268,8 +280,9 @@ def group_by_release(
     return grouped
 
 
-def build(payload: dict[str, Any], seen: dict[str, str]) -> str:
-    """Render the feed for a built index payload."""
+def _sorted_releases(
+    payload: dict[str, Any], seen: dict[str, str]
+) -> tuple[str, dict[str, tuple[list[dict[str, Any]], list[dict[str, Any]]]], list[str]]:
     generated = payload.get("generated_utc", "")
     grouped = group_by_release(payload)
     releases = sorted(
@@ -282,6 +295,12 @@ def build(payload: dict[str, Any], seen: dict[str, str]) -> str:
         ),
         reverse=True,
     )[:MAX_ITEMS]
+    return generated, grouped, releases
+
+
+def build(payload: dict[str, Any], seen: dict[str, str]) -> str:
+    """Render the RSS 2.0 feed for a built index payload."""
+    generated, grouped, releases = _sorted_releases(payload, seen)
 
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -311,3 +330,33 @@ def build(payload: dict[str, Any], seen: dict[str, str]) -> str:
         ]
     lines += ["  </channel>", "</rss>", ""]
     return "\n".join(lines)
+
+
+def build_json_feed(payload: dict[str, Any], seen: dict[str, str]) -> dict[str, Any]:
+    """Render a JSON Feed 1.1 document for a built index payload."""
+    generated, grouped, releases = _sorted_releases(payload, seen)
+    items = []
+    for release in releases:
+        rules, integrations = grouped[release]
+        items.append(
+            {
+                "id": guid_for(release, rules),
+                "url": anchor_for(release),
+                "title": title_for(release),
+                "content_html": describe(release, rules, integrations),
+                "date_published": published_for(rules, seen, generated),
+                "tags": [release],
+            }
+        )
+    return {
+        "version": "https://jsonfeed.org/version/1.1",
+        "title": "Breakage Radar: Home Assistant API removals",
+        "home_page_url": BOARD,
+        "feed_url": JSON_FEED_URL,
+        "description": (
+            "Home Assistant APIs scheduled for removal, and how many HACS "
+            "custom integrations still use each one."
+        ),
+        "language": "en",
+        "items": items,
+    }
