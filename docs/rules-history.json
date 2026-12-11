@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_utc": "2026-12-11T01:25:44Z",
+ "generated_utc": "2026-12-11T03:42:07Z",
  "core_version": "2027.1",
  "pending_floor": "2027.1",
  "pending_floor_source": "pypi",
- "rules_count": 15,
+ "rules_count": 38,
  "rules": [
   {
    "id": "core-issue-kitchen-sink-out-of-blinker-fluid-2023.1",
@@ -160,6 +160,427 @@
    "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L1966"
   },
   {
+   "id": "python-stdlib-aifc",
+   "kind": "import",
+   "symbol": "aifc",
+   "message": "Imports removed standard library module 'aifc'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to soundfile or standard-aifc.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "soundfile / standard-aifc",
+   "match": {
+    "type": "import",
+    "modules": [
+     "aifc"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-audioop",
+   "kind": "import",
+   "symbol": "audioop",
+   "message": "Imports removed standard library module 'audioop'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to audioop-lts or numpy.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "audioop-lts",
+   "match": {
+    "type": "import",
+    "modules": [
+     "audioop"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-cgi",
+   "kind": "import",
+   "symbol": "cgi",
+   "message": "Imports removed standard library module 'cgi'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to urllib.parse, html.escape, or email.message.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "urllib.parse / html.escape / email.message",
+   "match": {
+    "type": "import",
+    "modules": [
+     "cgi"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-cgitb",
+   "kind": "import",
+   "symbol": "cgitb",
+   "message": "Imports removed standard library module 'cgitb'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to traceback.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "traceback",
+   "match": {
+    "type": "import",
+    "modules": [
+     "cgitb"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-chunk",
+   "kind": "import",
+   "symbol": "chunk",
+   "message": "Imports removed standard library module 'chunk'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to struct.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "struct",
+   "match": {
+    "type": "import",
+    "modules": [
+     "chunk"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-crypt",
+   "kind": "import",
+   "symbol": "crypt",
+   "message": "Imports removed standard library module 'crypt'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to hashlib, passlib, or bcrypt.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "hashlib / passlib / bcrypt",
+   "match": {
+    "type": "import",
+    "modules": [
+     "crypt"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-distutils",
+   "kind": "import",
+   "symbol": "distutils",
+   "message": "Imports removed standard library module 'distutils'. Removed in Python 3.12 (PEP 632) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to packaging, setuptools, or sysconfig.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0632/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "packaging / setuptools / sysconfig",
+   "match": {
+    "type": "import",
+    "modules": [
+     "distutils"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-imghdr",
+   "kind": "import",
+   "symbol": "imghdr",
+   "message": "Imports removed standard library module 'imghdr'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to filetype or Pillow.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "filetype / Pillow",
+   "match": {
+    "type": "import",
+    "modules": [
+     "imghdr"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-mailcap",
+   "kind": "import",
+   "symbol": "mailcap",
+   "message": "Imports removed standard library module 'mailcap'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to mimetypes.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "mimetypes",
+   "match": {
+    "type": "import",
+    "modules": [
+     "mailcap"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-nis",
+   "kind": "import",
+   "symbol": "nis",
+   "message": "Imports removed standard library module 'nis'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14).",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "match": {
+    "type": "import",
+    "modules": [
+     "nis"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-nntplib",
+   "kind": "import",
+   "symbol": "nntplib",
+   "message": "Imports removed standard library module 'nntplib'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to pynntp or standard-nntplib.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "pynntp / standard-nntplib",
+   "match": {
+    "type": "import",
+    "modules": [
+     "nntplib"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-ossaudiodev",
+   "kind": "import",
+   "symbol": "ossaudiodev",
+   "message": "Imports removed standard library module 'ossaudiodev'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14).",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "match": {
+    "type": "import",
+    "modules": [
+     "ossaudiodev"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-pipes",
+   "kind": "import",
+   "symbol": "pipes",
+   "message": "Imports removed standard library module 'pipes'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to shlex or subprocess.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "shlex / subprocess",
+   "match": {
+    "type": "import",
+    "modules": [
+     "pipes"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-sndhdr",
+   "kind": "import",
+   "symbol": "sndhdr",
+   "message": "Imports removed standard library module 'sndhdr'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to filetype or standard-sndhdr.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "filetype / standard-sndhdr",
+   "match": {
+    "type": "import",
+    "modules": [
+     "sndhdr"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-spwd",
+   "kind": "import",
+   "symbol": "spwd",
+   "message": "Imports removed standard library module 'spwd'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to python-pam or ctypes.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "python-pam",
+   "match": {
+    "type": "import",
+    "modules": [
+     "spwd"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-sunau",
+   "kind": "import",
+   "symbol": "sunau",
+   "message": "Imports removed standard library module 'sunau'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to soundfile or standard-sunau.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "soundfile / standard-sunau",
+   "match": {
+    "type": "import",
+    "modules": [
+     "sunau"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-telnetlib",
+   "kind": "import",
+   "symbol": "telnetlib",
+   "message": "Imports removed standard library module 'telnetlib'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to telnetlib3 or asyncio.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "telnetlib3 / asyncio",
+   "match": {
+    "type": "import",
+    "modules": [
+     "telnetlib"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-uu",
+   "kind": "import",
+   "symbol": "uu",
+   "message": "Imports removed standard library module 'uu'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to base64.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "base64",
+   "match": {
+    "type": "import",
+    "modules": [
+     "uu"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "python-stdlib-xdrlib",
+   "kind": "import",
+   "symbol": "xdrlib",
+   "message": "Imports removed standard library module 'xdrlib'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to struct.",
+   "breaks_in": "2026.3",
+   "source": "https://peps.python.org/pep-0594/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "struct",
+   "match": {
+    "type": "import",
+    "modules": [
+     "xdrlib"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "frontend-element-ha-textfield",
+   "kind": "js",
+   "symbol": "ha-textfield",
+   "message": "Uses the removed ha-textfield or ha-outlined-text-field custom element. 'ha-input is the successor of ha-textfield. ha-textfield API stays but the component is migrated to use ha-input internally and will be removed in 2026.5. Also replaces ha-outlined-text-field.'",
+   "breaks_in": "2026.5",
+   "source": "https://developers.home-assistant.io/blog/2026/03/25/frontend-component-updates-2026.4/",
+   "origin": "manual",
+   "confidence": "high",
+   "surface": "frontend",
+   "replacement": "ha-input",
+   "match": {
+    "type": "js",
+    "pattern": "custom_element",
+    "tokens": [
+     "ha-textfield",
+     "ha-outlined-text-field"
+    ],
+    "minified_safe": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "frontend-element-mwc-progress-bar",
+   "kind": "js",
+   "symbol": "mwc-progress-bar",
+   "message": "Uses the removed mwc-progress-bar custom element. 'A new component replaces mwc-progress-bar in our codebase and is fully themeable.' Removed in Home Assistant 2026.5; migrate to ha-progress-bar.",
+   "breaks_in": "2026.5",
+   "source": "https://developers.home-assistant.io/blog/2026/05/04/frontend-component-updates-2026.5/",
+   "origin": "manual",
+   "confidence": "high",
+   "surface": "frontend",
+   "replacement": "ha-progress-bar",
+   "match": {
+    "type": "js",
+    "pattern": "custom_element",
+    "token": "mwc-progress-bar",
+    "minified_safe": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
    "id": "core-call-async-extract-config-entry-ids",
    "kind": "call",
    "symbol": "async_extract_config_entry_ids",
@@ -273,13 +694,61 @@
    "symbol": "unsupported_local_deps",
    "message": "`homeassistant` raises the `unsupported_local_deps` repair issue, and the configuration it reports stops working in Home Assistant 2026.11.",
    "breaks_in": "2026.11",
-   "source": "homeassistant/components/homeassistant/__init__.py:128",
+   "source": "homeassistant/components/homeassistant/__init__.py:150",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": false,
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/homeassistant/__init__.py#L128"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/homeassistant/__init__.py#L150"
+  },
+  {
+   "id": "frontend-element-ha-md-list",
+   "kind": "js",
+   "symbol": "ha-md-list",
+   "message": "Uses the removed ha-md-list or ha-md-list-item custom element. 'ha-md-list and ha-md-list-item were removed. Use ha-list-base with ha-list-item-base for static rows, or ha-list-item-button for clickable rows.' Removed in Home Assistant 2026.11.",
+   "breaks_in": "2026.11",
+   "source": "https://developers.home-assistant.io/blog/2026/10/28/frontend-component-updates-2026.11/",
+   "origin": "manual",
+   "confidence": "high",
+   "surface": "frontend",
+   "replacement": "ha-list-base / ha-list-item-base / ha-list-item-button",
+   "match": {
+    "type": "js",
+    "pattern": "custom_element",
+    "tokens": [
+     "ha-md-list",
+     "ha-md-list-item"
+    ],
+    "minified_safe": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "frontend-element-ha-list",
+   "kind": "js",
+   "symbol": "ha-list",
+   "message": "Uses the removed ha-list, ha-list-item, ha-check-list-item, or ha-radio-list-item custom element. 'ha-list, ha-list-item, ha-check-list-item and ha-radio-list-item were removed. They were the last components built on Material Web Components, so the frontend no longer includes @material/mwc-list or any other mwc-* element.' Removed in Home Assistant 2026.12; migrate to ha-list-base / ha-list-item-base.",
+   "breaks_in": "2026.12",
+   "source": "https://developers.home-assistant.io/blog/2026/11/25/frontend-component-updates-2026.12/",
+   "origin": "manual",
+   "confidence": "high",
+   "surface": "frontend",
+   "replacement": "ha-list-base / ha-list-item-base",
+   "match": {
+    "type": "js",
+    "pattern": "custom_element",
+    "tokens": [
+     "ha-list",
+     "ha-list-item",
+     "ha-check-list-item",
+     "ha-radio-list-item"
+    ],
+    "minified_safe": true
+   },
+   "matchable": true,
+   "expired": true
   }
  ]
 }
