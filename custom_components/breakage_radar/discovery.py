@@ -1,4 +1,4 @@
-"""Finds the custom integrations installed on this system.
+"""Finds the custom integrations and Lovelace cards installed on this system.
 
 Blocking I/O, so call from an executor. The domain a component declares in its
 manifest is the key the scan, the index lookup and the report all join on; a
@@ -10,8 +10,20 @@ from __future__ import annotations
 
 import json
 import os
+import posixpath
+from typing import Any
+from urllib.parse import parse_qs, unquote, urlsplit
 
 IGNORED_DIRECTORIES = frozenset({"__pycache__", ".git", ".github"})
+CARD_SOURCE_EXTENSIONS = (".js", ".mjs", ".cjs", ".ts", ".jsx", ".tsx")
+CARD_VENDOR_DIRECTORIES = IGNORED_DIRECTORIES | frozenset(
+    {"site-packages", "node_modules", "vendor"}
+)
+_LOVELACE_PREFIXES = (
+    ("/hacsfiles/", "community"),
+    ("/local/community/", "community"),
+    ("/local/", "www"),
+)
 
 
 def discover_installed(custom_components_dir: str) -> dict[str, str]:
@@ -40,24 +52,274 @@ def discover_installed(custom_components_dir: str) -> dict[str, str]:
     return installed
 
 
-def discover_cards(community_dir: str) -> list[str]:
-    """Directory names under ``www/community``, where HACS installs Lovelace
-    cards and other frontend plugins. One directory per repository, named by
-    the repository basename, which is what the index's plugin entries join on.
+def _is_card_source_name(name: str) -> bool:
+    """True for JS/TS/gzipped card bundles, excluding TypeScript declarations."""
+    source = name.removesuffix(".gz")
+    return source.endswith(CARD_SOURCE_EXTENSIONS) and not source.endswith(".d.ts")
+
+
+def _card_name_from_filename(filename: str) -> str:
+    """Derive a stable card identifier from a standalone file name."""
+    stem = filename.removesuffix(".gz")
+    for ext in CARD_SOURCE_EXTENSIONS:
+        if stem.endswith(ext):
+            stem = stem[: -len(ext)]
+            break
+    if stem.endswith(".min") and len(stem) > 4:
+        stem = stem[:-4]
+    return stem or filename
+
+
+def _safe_relative_url_path(raw_path: str) -> str:
+    """Return a clean POSIX relative path or empty string if unsafe."""
+    decoded = unquote(raw_path).replace("\\", "/").lstrip("/")
+    if not decoded:
+        return ""
+    parts = [part for part in posixpath.normpath(decoded).split("/") if part not in ("", ".")]
+    if not parts or any(part == ".." for part in parts):
+        return ""
+    return "/".join(parts)
+
+
+def read_lovelace_resources(resources_path: str) -> list[dict[str, str]]:
+    """Parse ``.storage/lovelace_resources`` for local/HACS JS card entries.
+
+    Extracts ``/hacsfiles/``, ``/local/community/``, and ``/local/`` URLs along
+    with any ``?hacstag=`` version hint. Never raises on missing or malformed files.
     """
     try:
-        entries = sorted(os.scandir(community_dir), key=lambda e: e.name)
-    except (FileNotFoundError, NotADirectoryError, PermissionError, OSError):
+        with open(resources_path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return []
 
-    cards: list[str] = []
-    for entry in entries:
+    if not isinstance(payload, dict):
+        return []
+    data = payload.get("data")
+    items = data.get("items") if isinstance(data, dict) else payload.get("items")
+    if not isinstance(items, list):
+        return []
+
+    parsed_items: list[dict[str, str]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        res_type = str(item.get("type") or "").lower()
+        if res_type == "css":
+            continue
+        url = item.get("url")
+        if not isinstance(url, str) or not url.strip():
+            continue
+        parts = urlsplit(url.strip())
+        path = parts.path
+        if path.lower().endswith(".css"):
+            continue
+        matched_kind = ""
+        rel = ""
+        for prefix, kind in _LOVELACE_PREFIXES:
+            if path.startswith(prefix):
+                matched_kind = kind
+                rel = _safe_relative_url_path(path[len(prefix) :])
+                break
+        if not matched_kind or not rel:
+            continue
+        first, _, rest = rel.partition("/")
+        if first.startswith("."):
+            continue
+        card_name = first if rest else _card_name_from_filename(first)
+        if not card_name:
+            continue
+        query = parse_qs(parts.query)
+        hacstag = (query.get("hacstag") or [""])[0].strip()
+        parsed_items.append(
+            {
+                "card_name": card_name,
+                "kind": matched_kind,
+                "relative_path": rel,
+                "url": url.strip(),
+                "hacstag": hacstag,
+            }
+        )
+    return parsed_items
+
+
+def _dir_has_card_source(directory: str) -> bool:
+    """True when ``directory`` contains at least one JS/TS card file."""
+    for root, dirnames, filenames in os.walk(directory, followlinks=False):
+        dirnames[:] = [
+            d
+            for d in dirnames
+            if d not in CARD_VENDOR_DIRECTORIES
+            and not d.startswith(".")
+            and not os.path.islink(os.path.join(root, d))
+        ]
+        if any(_is_card_source_name(name) for name in filenames):
+            return True
+    return False
+
+
+def _resolve_resource_location(
+    base_dir: str | None, rel_path: str, prefix_root: str
+) -> dict[str, Any] | None:
+    """Resolve a Lovelace resource path onto ``base_dir`` without escaping it."""
+    if not base_dir:
+        return None
+    base_real = os.path.realpath(base_dir)
+    parts = rel_path.split("/")
+    if len(parts) > 1:
+        candidate_dir = os.path.join(base_dir, parts[0])
         try:
-            if entry.is_dir() and not entry.name.startswith("."):
-                cards.append(entry.name)
+            if os.path.isdir(candidate_dir) and os.path.realpath(candidate_dir).startswith(
+                base_real + os.sep
+            ):
+                return {
+                    "path": candidate_dir,
+                    "root_prefix": f"{prefix_root}/{parts[0]}",
+                    "is_file": False,
+                }
+        except OSError:
+            return None
+    candidate_file = os.path.join(base_dir, *parts)
+    try:
+        if os.path.isfile(candidate_file) and os.path.realpath(candidate_file).startswith(
+            base_real + os.sep
+        ):
+            return {
+                "path": candidate_file,
+                "root_prefix": prefix_root,
+                "is_file": True,
+            }
+    except OSError:
+        return None
+    return None
+
+
+def discover_card_inventory(
+    community_dir: str,
+    *,
+    www_dir: str | None = None,
+    lovelace_resources_path: str | None = None,
+) -> dict[str, Any]:
+    """Discover installed Lovelace cards across ``www/community``, ``www/``,
+    and ``.storage/lovelace_resources`` without duplicates.
+    """
+    locations: dict[str, dict[str, Any] | None] = {}
+    hacstags: dict[str, str] = {}
+    resources: dict[str, list[str]] = {}
+    seen_realpaths: set[str] = set()
+    discovery_incomplete = False
+
+    lovelace_entries = (
+        read_lovelace_resources(lovelace_resources_path) if lovelace_resources_path else []
+    )
+    referenced_www = {
+        entry["card_name"] for entry in lovelace_entries if entry["kind"] == "www"
+    }
+
+    try:
+        community_entries = sorted(os.scandir(community_dir), key=lambda e: e.name)
+        seen_realpaths.add(os.path.realpath(community_dir))
+    except FileNotFoundError:
+        community_entries = []
+    except (NotADirectoryError, PermissionError, OSError):
+        community_entries = []
+        discovery_incomplete = True
+
+    for entry in community_entries:
+        try:
+            if entry.name.startswith("."):
+                continue
+            if entry.is_dir():
+                locations[entry.name] = {
+                    "path": entry.path,
+                    "root_prefix": f"www/community/{entry.name}",
+                    "is_file": False,
+                }
+                seen_realpaths.add(os.path.realpath(entry.path))
+            elif entry.is_file() and _is_card_source_name(entry.name):
+                name = _card_name_from_filename(entry.name)
+                if name not in locations:
+                    locations[name] = {
+                        "path": entry.path,
+                        "root_prefix": "www/community",
+                        "is_file": True,
+                    }
+                    seen_realpaths.add(os.path.realpath(entry.path))
         except OSError:
             continue
-    return cards
+
+    if www_dir:
+        try:
+            www_entries = sorted(os.scandir(www_dir), key=lambda e: e.name)
+        except FileNotFoundError:
+            www_entries = []
+        except (NotADirectoryError, PermissionError, OSError):
+            www_entries = []
+            discovery_incomplete = True
+
+        for entry in www_entries:
+            try:
+                if entry.name.startswith(".") or entry.name in IGNORED_DIRECTORIES:
+                    continue
+                if entry.name == "community":
+                    continue
+                real = os.path.realpath(entry.path)
+                if real in seen_realpaths:
+                    continue
+                if entry.is_dir():
+                    if entry.name in locations:
+                        continue
+                    if entry.name in referenced_www or _dir_has_card_source(entry.path):
+                        locations[entry.name] = {
+                            "path": entry.path,
+                            "root_prefix": f"www/{entry.name}",
+                            "is_file": False,
+                        }
+                        seen_realpaths.add(real)
+                elif entry.is_file() and _is_card_source_name(entry.name):
+                    name = _card_name_from_filename(entry.name)
+                    if name not in locations:
+                        locations[name] = {
+                            "path": entry.path,
+                            "root_prefix": "www",
+                            "is_file": True,
+                        }
+                        seen_realpaths.add(real)
+            except OSError:
+                continue
+
+    for res in lovelace_entries:
+        name = res["card_name"]
+        resources.setdefault(name, []).append(res["url"])
+        if res["hacstag"] and name not in hacstags:
+            hacstags[name] = res["hacstag"]
+        if name not in locations:
+            base_dir = community_dir if res["kind"] == "community" else www_dir
+            prefix_root = "www/community" if res["kind"] == "community" else "www"
+            locations[name] = _resolve_resource_location(
+                base_dir, res["relative_path"], prefix_root
+            )
+
+    return {
+        "cards": sorted(locations),
+        "locations": locations,
+        "hacstags": hacstags,
+        "resources": resources,
+        "discovery_incomplete": discovery_incomplete,
+    }
+
+
+def discover_cards(
+    community_dir: str,
+    www_dir: str | None = None,
+    lovelace_resources_path: str | None = None,
+) -> list[str]:
+    """Card identifiers under ``www/community`` and optional ``www/`` / Lovelace resources."""
+    return discover_card_inventory(
+        community_dir,
+        www_dir=www_dir,
+        lovelace_resources_path=lovelace_resources_path,
+    )["cards"]
 
 
 def _manifest_identity(directory: str, fallback: str) -> tuple[str, str]:

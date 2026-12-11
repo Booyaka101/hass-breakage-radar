@@ -105,6 +105,7 @@ jobs:
           git add data/catalog.json data/findings.json \
                   state/crawl.json state/feed.json \
                   docs/index.json docs/index.html docs/feed.xml docs/feed.xsl \
+                  docs/rules-history.json docs/badges.json \
                   docs/.nojekyll
 
           # The rule set is rebuilt every run, so its provenance stamps move

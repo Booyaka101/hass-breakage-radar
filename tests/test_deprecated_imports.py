@@ -197,3 +197,55 @@ def test_one_import_line_reports_once_per_name():
         ")\n"
     )
     assert hits == [("core-import-config-entry-trackerentity", 1)]
+
+
+def test_import_matcher_and_skip_import_error_guard():
+    rule = Rule(
+        id="python-stdlib-audioop",
+        kind="import",
+        symbol="audioop",
+        message="audioop removed",
+        breaks_in="2026.3",
+        source="https://peps.python.org/pep-0594/",
+        match={
+            "type": "import",
+            "modules": ["audioop"],
+            "skip_import_error_guard": True,
+        },
+    )
+    unguarded = (
+        "import audioop\n"
+        "from audioop import mul\n"
+    )
+    guarded_try = (
+        "try:\n"
+        "    import audioop\n"
+        "except (ImportError, ModuleNotFoundError):\n"
+        "    import audioop_lts as audioop\n"
+    )
+    guarded_except = (
+        "try:\n"
+        "    import audioop_lts as audioop\n"
+        "except ModuleNotFoundError:\n"
+        "    import audioop\n"
+    )
+    reraises = (
+        "try:\n"
+        "    import audioop\n"
+        "except ImportError:\n"
+        "    raise\n"
+    )
+    wrong_exc = (
+        "try:\n"
+        "    import audioop\n"
+        "except ValueError:\n"
+        "    pass\n"
+    )
+    relative = "from . import audioop\nfrom .audioop import mul\n"
+
+    assert [f.line for f in match_source("custom_components/x/a.py", unguarded, [rule])] == [1, 2]
+    assert match_source("custom_components/x/b.py", guarded_try, [rule]) == []
+    assert match_source("custom_components/x/c.py", guarded_except, [rule]) == []
+    assert [f.line for f in match_source("custom_components/x/d.py", reraises, [rule])] == [2]
+    assert [f.line for f in match_source("custom_components/x/e.py", wrong_exc, [rule])] == [2]
+    assert match_source("custom_components/x/f.py", relative, [rule]) == []

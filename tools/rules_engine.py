@@ -78,6 +78,7 @@ MATCHER_TYPES = frozenset(
         "call_missing_kwarg",
         "call_missing_arg_key",
         "call_hass_argument",
+        "import",
         "import_from",
         "js",
     }
@@ -86,7 +87,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 21
+ENGINE_VERSION = 22
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -118,6 +119,10 @@ class Rule:
     @property
     def matchable(self) -> bool:
         return bool(self.match) and self.match.get("type") in MATCHER_TYPES
+
+    @property
+    def minified_safe(self) -> bool:
+        return bool(self.match and self.match.get("minified_safe"))
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -322,9 +327,14 @@ def _dotted(node: ast.expr) -> str | None:
     """``a.b.c`` -> ``"a.b.c"``; anything dynamic -> ``None``."""
     parts: list[str] = []
     current: ast.expr = node
-    while isinstance(current, ast.Attribute):
-        parts.append(current.attr)
-        current = current.value
+    while True:
+        if isinstance(current, ast.Attribute):
+            parts.append(current.attr)
+            current = current.value
+        elif isinstance(current, ast.NamedExpr):
+            current = current.target
+        else:
+            break
     if not isinstance(current, ast.Name):
         return None
     parts.append(current.id)
@@ -396,11 +406,10 @@ def _import_bindings(nodes: Iterable[ast.AST]) -> dict[str, str]:
     return bindings
 
 
-def _resolve_call_module(
-    node: ast.Call, symbol: str, imports: dict[str, str]
+def _resolve_callable_module(
+    func: ast.expr, symbol: str, imports: dict[str, str]
 ) -> str | None:
-    """Fully-qualified path of the thing being called, or ``None`` if dynamic."""
-    func = node.func
+    """Fully-qualified path of a callable expression, or ``None`` if dynamic."""
     if isinstance(func, ast.Name):
         return imports.get(func.id)
     if isinstance(func, ast.Attribute):
@@ -416,16 +425,26 @@ def _resolve_call_module(
     return None
 
 
-def _module_allowed(
-    matcher: dict[str, Any], node: ast.Call, symbol: str, imports: dict[str, str]
+def _resolve_call_module(
+    node: ast.Call, symbol: str, imports: dict[str, str]
+) -> str | None:
+    """Fully-qualified path of the thing being called, or ``None`` if dynamic."""
+    return _resolve_callable_module(node.func, symbol, imports)
+
+
+def _callable_module_allowed(
+    matcher: dict[str, Any],
+    func: ast.expr,
+    symbol: str,
+    imports: dict[str, str],
 ) -> bool:
-    """Enforce a matcher's optional ``modules`` constraint."""
+    """Enforce a matcher's optional ``modules`` constraint for a callable."""
     modules = matcher.get("modules")
     if not modules:
         return True
-    resolved = _resolve_call_module(node, symbol, imports)
+    resolved = _resolve_callable_module(func, symbol, imports)
     if resolved is None:
-        if isinstance(node.func, ast.Name):
+        if isinstance(func, ast.Name):
             # A bare ``foo(...)`` that is not imported from the deprecated
             # module is a local definition or a relative import: not our symbol.
             return False
@@ -435,6 +454,13 @@ def _module_allowed(
     return any(
         resolved == f"{module}.{symbol}" or resolved == module for module in modules
     )
+
+
+def _module_allowed(
+    matcher: dict[str, Any], node: ast.Call, symbol: str, imports: dict[str, str]
+) -> bool:
+    """Enforce a matcher's optional ``modules`` constraint."""
+    return _callable_module_allowed(matcher, node.func, symbol, imports)
 
 
 def _iter_classes(tree: ast.Module) -> Iterator[ast.ClassDef]:
@@ -545,11 +571,33 @@ def _icloud3_yaml_notice_line(tree: ast.Module) -> int | None:
 def _match_classbase(
     matcher: dict[str, Any], tree: ast.Module, imports: dict[str, str]
 ) -> Iterator[tuple[ast.ClassDef, str]]:
-    wanted = set(matcher.get("bases", ()))
+    wanted = sorted(set(matcher.get("bases", ())))
+    modules = set(matcher.get("modules", ()))
     for node in _iter_classes(tree):
-        hit = base_names(node, imports) & wanted
-        if hit:
-            yield node, sorted(hit)[0]
+        if not modules:
+            hit = base_names(node, imports) & set(wanted)
+            if hit:
+                yield node, sorted(hit)[0]
+            continue
+        for base in node.bases:
+            target = base.value if isinstance(base, ast.Subscript) else base
+            resolved = resolve_imported_name(target, imports)
+            if resolved is None:
+                continue
+            hit_name = next(
+                (
+                    name
+                    for name in wanted
+                    if any(
+                        resolved == f"{module}.{name}" or resolved == module
+                        for module in modules
+                    )
+                ),
+                None,
+            )
+            if hit_name is not None:
+                yield node, hit_name
+                break
 
 
 def _inherited_bases(tree: ast.Module, imports: dict[str, str]) -> dict[str, set[str]]:
@@ -571,6 +619,7 @@ def _match_attr(
     matcher: dict[str, Any], tree: ast.Module, imports: dict[str, str]
 ) -> Iterator[tuple[ast.stmt, str]]:
     names = set(matcher.get("names", ()))
+    methods = set(matcher.get("methods", ()))
     attr_names = {f"_attr_{name}" for name in names}
     required_bases = set(matcher.get("in_class_base", ()))
     inherited = _inherited_bases(tree, imports) if required_bases else {}
@@ -578,9 +627,20 @@ def _match_attr(
     for node in _iter_classes(tree):
         if required_bases and not (inherited.get(node.name, set()) & required_bases):
             continue
+        body_defs = {
+            id(stmt)
+            for stmt in node.body
+            if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
         for child in ast.walk(node):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if child.name in names and decorated_as_property(child):
+                    yield child, child.name
+                elif (
+                    id(child) in body_defs
+                    and child.name in methods
+                    and not decorated_as_property(child)
+                ):
                     yield child, child.name
             elif isinstance(child, ast.Assign):
                 for target in child.targets:
@@ -984,6 +1044,32 @@ def _match_attr_access(
             yield node, node.attr
 
 
+def _module_matches(module_name: str, wanted: Collection[str]) -> bool:
+    return any(
+        module_name == mod or module_name.startswith(f"{mod}.")
+        for mod in wanted
+    )
+
+
+def _match_import(
+    matcher: dict[str, Any], tree: ast.Module, imports: dict[str, str]
+) -> Iterator[tuple[ast.stmt, str]]:
+    """``import <mod>`` / ``import <mod>.<sub>`` / ``from <mod>[.<sub>] import ...``."""
+    modules = set(matcher.get("modules", ()))
+    if not modules:
+        return
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if _module_matches(alias.name, modules):
+                    yield node, alias.name
+        elif isinstance(node, ast.ImportFrom):
+            if node.level or node.module is None:
+                continue
+            if _module_matches(node.module, modules):
+                yield node, node.module
+
+
 def _match_import_from(
     matcher: dict[str, Any], tree: ast.Module, imports: dict[str, str]
 ) -> Iterator[tuple[ast.ImportFrom, str]]:
@@ -1346,7 +1432,8 @@ def _match_attr_access_typed(
         ):
             continue
         value = node.value
-        if isinstance(value, ast.Name) and value.id in entries:
+        target = value.target if isinstance(value, ast.NamedExpr) else value
+        if isinstance(target, ast.Name) and target.id in entries:
             yield node, node.attr
         elif _yields_entry(matcher, value, imports, receivers):
             yield node, node.attr
@@ -1715,6 +1802,14 @@ def _looks_like_hass(node: ast.expr) -> bool:
     return False
 
 
+def _expr_name(node: ast.expr) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
 def _match_call_hass_argument(
     matcher: dict[str, Any], tree: ast.Module, imports: dict[str, str]
 ) -> Iterator[tuple[ast.Call, str]]:
@@ -1724,19 +1819,45 @@ def _match_call_hass_argument(
     ``async_extract_entity_ids(call)`` is healthy while
     ``async_extract_entity_ids(hass, call)`` is not. Flagging both was a real
     false positive measured on AlexxIT/YandexStation, which does both on
-    consecutive lines.
+    consecutive lines. Also catches ``functools.partial(fn, hass, ...)`` and
+    ``hass.async_add_executor_job(fn, hass, ...)``.
     """
     names = set(matcher.get("names", ()))
     for node in ast.walk(tree):
-        if not (isinstance(node, ast.Call) and _called_name(node) in names):
+        if not isinstance(node, ast.Call):
             continue
-        if not _module_allowed(matcher, node, _called_name(node), imports):
+        name = _called_name(node)
+        if name in names:
+            target_func = node.func
+            pos_args = node.args
+            kw_args = node.keywords
+            target_name = name
+        elif (
+            resolve_imported_name(node.func, imports) == "functools.partial"
+            and node.args
+            and (target_name := _expr_name(node.args[0])) in names
+        ):
+            target_func = node.args[0]
+            pos_args = node.args[1:]
+            kw_args = node.keywords
+        elif (
+            isinstance(node.func, ast.Attribute)
+            and node.func.attr == "async_add_executor_job"
+            and node.args
+            and (target_name := _expr_name(node.args[0])) in names
+        ):
+            target_func = node.args[0]
+            pos_args = node.args[1:]
+            kw_args = []
+        else:
             continue
-        passes_hass = any(k.arg == "hass" for k in node.keywords) or (
-            bool(node.args) and _looks_like_hass(node.args[0])
+        if not _callable_module_allowed(matcher, target_func, target_name, imports):
+            continue
+        passes_hass = any(k.arg == "hass" for k in kw_args) or (
+            bool(pos_args) and _looks_like_hass(pos_args[0])
         )
         if passes_hass:
-            yield node, f"{_called_name(node)}(hass, ...)"
+            yield node, f"{target_name}(hass, ...)"
 
 
 # --------------------------------------------------------------------------- #
@@ -1768,8 +1889,119 @@ JS_MIN_TOKEN_LENGTH = 12
 _JS_CONTEXT_RE = re.compile(
     r"\.\s*callWS\s*\(|\.\s*sendMessagePromise\s*\(|subscribeDeviceRegistry|[\"'`]config/device_registry"
 )
+_JS_WS_SEND_RE = re.compile(r"\.\s*(?:callWS|sendMessagePromise|sendMessage)\s*\(")
 
 _JS_TOKEN_RES: dict[str, re.Pattern[str]] = {}
+_JS_CUSTOM_ELEMENT_RES: dict[str, tuple[re.Pattern[str], re.Pattern[str]]] = {}
+_JS_IMPORT_RES: dict[str, tuple[re.Pattern[str], re.Pattern[str], re.Pattern[str]]] = {}
+
+
+def _js_custom_element_res(token: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    patterns = _JS_CUSTOM_ELEMENT_RES.get(token)
+    if patterns is None:
+        escaped = re.escape(token)
+        tag_re = re.compile(
+            rf"""<(?:/\s*)?(?P<token>{escaped})(?![\w$-])(?=[\s>/`"'\\])"""
+        )
+        api_re = re.compile(
+            r"""\b(?:createElement|get|whenDefined|define|querySelector|querySelectorAll|closest)"""
+            rf"""\s*\(\s*(?P<quote>["'`])(?P<token>{escaped})(?P=quote)"""
+        )
+        patterns = (tag_re, api_re)
+        _JS_CUSTOM_ELEMENT_RES[token] = patterns
+    return patterns
+
+
+def _js_import_res(token: str) -> tuple[re.Pattern[str], re.Pattern[str], re.Pattern[str]]:
+    patterns = _JS_IMPORT_RES.get(token)
+    if patterns is None:
+        escaped = re.escape(token)
+        mod = rf"(?P<token>{escaped}(?:/[^\"']*)?)"
+        from_re = re.compile(
+            rf"""\b(?:import|export)\b(?P<clause>[^;\n]*?)\bfrom\s*(?P<quote>["']){mod}(?P=quote)"""
+        )
+        side_re = re.compile(rf"""\bimport\s*(?P<quote>["']){mod}(?P=quote)""")
+        dyn_re = re.compile(
+            rf"""\b(?:import|require)\s*\(\s*(?P<quote>["']){mod}(?P=quote)\s*\)"""
+        )
+        patterns = (from_re, side_re, dyn_re)
+        _JS_IMPORT_RES[token] = patterns
+    return patterns
+
+
+def _js_import_names_match(clause: str, names: Collection[str]) -> bool:
+    if not names:
+        return True
+    brace = re.search(r"\{([^}]*)\}", clause)
+    if not brace:
+        return False
+    imported: set[str] = set()
+    for part in brace.group(1).split(","):
+        spec = part.strip()
+        if not spec:
+            continue
+        if spec.startswith("type "):
+            spec = spec[5:].strip()
+        head = re.split(r"\s+as\s+", spec, maxsplit=1)[0].strip()
+        if head:
+            imported.add(head)
+    return bool(imported & set(names))
+
+
+def _js_ws_command_hit(text: str, token: str) -> tuple[int, str] | None:
+    escaped = re.escape(token)
+    direct = re.search(
+        r"""\.(?:callWS|sendMessagePromise|sendMessage)\s*\(\s*\{[^}]{0,200}?"""
+        r"""(?:type|["']type["'])\s*:\s*"""
+        rf"""(?P<quote>["'`])(?P<token>{escaped})(?P=quote)(?=\s*[,}}])""",
+        text,
+    )
+    if direct:
+        return direct.start("token"), ""
+    literal = re.search(
+        rf"""(?P<quote>["'`])(?P<token>{escaped})(?P=quote)""",
+        text,
+    )
+    if literal:
+        return (
+            literal.start("token"),
+            "JavaScript WebSocket command not directly in a callWS/sendMessage call",
+        )
+    return None
+
+
+def _js_declarative_hit(
+    pattern: str, text: str, token: str, matcher: dict[str, Any], has_ws: bool
+) -> tuple[int, str] | None:
+    if pattern == "ws_command":
+        if not (has_ws or _JS_WS_SEND_RE.search(text)):
+            return None
+        if len(token) < JS_MIN_TOKEN_LENGTH and "/" not in token:
+            return None
+        return _js_ws_command_hit(text, token)
+    if pattern == "custom_element":
+        if "-" not in token:
+            return None
+        for regex in _js_custom_element_res(token):
+            hit = regex.search(text)
+            if hit:
+                return hit.start("token"), ""
+        return None
+    if pattern == "js_import":
+        if len(token) < 3:
+            return None
+        names = matcher.get("names") or ()
+        from_re, side_re, dyn_re = _js_import_res(token)
+        for hit in from_re.finditer(text):
+            if _js_import_names_match(hit.group("clause"), names):
+                return hit.start("token"), ""
+        if not names:
+            for regex in (side_re, dyn_re):
+                hit = regex.search(text)
+                if hit:
+                    return hit.start("token"), ""
+        return None
+    return None
 
 
 def _js_token_re(token: str) -> re.Pattern[str]:
@@ -1860,14 +2092,21 @@ def strip_js_comments(source: str) -> str:
 
 
 def match_js_source(
-    path: str, source: str | bytes, rules: Iterable[Rule], stats: ScanStats | None = None
+    path: str,
+    source: str | bytes,
+    rules: Iterable[Rule],
+    stats: ScanStats | None = None,
+    *,
+    minified_only: bool = False,
 ) -> list[Finding]:
     """Run every ``js`` rule over one JavaScript/TypeScript file.
 
     Text matching, not parsing: one finding per rule at its first occurrence,
-    comments stripped first, and nothing at all unless the file references the
-    WebSocket API (see ``_JS_CONTEXT_RE``). Non-``js`` rules are ignored, the
-    mirror of :func:`match_source` ignoring ``js`` ones.
+    comments stripped first. Legacy WS rules require ``_JS_CONTEXT_RE``;
+    declarative ``pattern`` rules support ``ws_command``, ``custom_element``,
+    and ``js_import``, with ``minified_safe`` enabling scanning on minified
+    bundles. Non-``js`` rules are ignored, the mirror of :func:`match_source`
+    ignoring ``js`` ones.
     """
     if isinstance(source, bytes):
         try:
@@ -1881,8 +2120,8 @@ def match_js_source(
         stats.files_scanned += 1
 
     text = strip_js_comments(source)
-    if not _JS_CONTEXT_RE.search(text):
-        return []
+    is_minified = minified_only or looks_minified_js(path, text)
+    has_ws_context = bool(_JS_CONTEXT_RE.search(text))
 
     findings: list[Finding] = []
     for rule in rules:
@@ -1891,26 +2130,61 @@ def match_js_source(
             continue
         if not _file_allowed(matcher, path):
             continue
-        token = matcher.get("token") or ""
-        if len(token) < JS_MIN_TOKEN_LENGTH:
+        if is_minified and not matcher.get("minified_safe"):
             continue
-        hit = _js_token_re(token).search(text)
-        if hit is None:
-            continue
-        evidence = _js_registry_use(text, token)
-        findings.append(
-            Finding(
-                rule_id=rule.id,
-                breaks_in=normalise_version(rule.breaks_in),
-                file=path,
-                line=text.count("\n", 0, evidence.start("token") if evidence else hit.start()) + 1,
-                confidence=rule.confidence,
-                symbol=token,
-                uncertainty="" if evidence else (
-                    "JavaScript token not tied to a device registry operation"
-                ),
-            )
+        pattern = matcher.get("pattern") or matcher.get("pattern_type")
+        tokens = matcher.get("tokens") or (
+            [matcher["token"]] if matcher.get("token") else []
         )
+        if not tokens:
+            continue
+        if pattern is None:
+            if not has_ws_context:
+                continue
+            for token in tokens:
+                if len(token) < JS_MIN_TOKEN_LENGTH:
+                    continue
+                hit = _js_token_re(token).search(text)
+                if hit is None:
+                    continue
+                evidence = _js_registry_use(text, token)
+                offset = evidence.start("token") if evidence else hit.start()
+                uncertainty = (
+                    ""
+                    if evidence
+                    else "JavaScript token not tied to a device registry operation"
+                )
+                findings.append(
+                    Finding(
+                        rule_id=rule.id,
+                        breaks_in=normalise_version(rule.breaks_in),
+                        file=path,
+                        line=text.count("\n", 0, offset) + 1,
+                        confidence=rule.confidence,
+                        symbol=token,
+                        uncertainty=uncertainty,
+                    )
+                )
+                break
+            continue
+
+        for token in tokens:
+            result = _js_declarative_hit(pattern, text, token, matcher, has_ws_context)
+            if result is None:
+                continue
+            offset, uncertainty = result
+            findings.append(
+                Finding(
+                    rule_id=rule.id,
+                    breaks_in=normalise_version(rule.breaks_in),
+                    file=path,
+                    line=text.count("\n", 0, offset) + 1,
+                    confidence=rule.confidence,
+                    symbol=token,
+                    uncertainty=uncertainty,
+                )
+            )
+            break
 
     findings.sort(key=lambda f: (f.file, f.line, f.rule_id))
     return findings
@@ -1967,11 +2241,16 @@ def _needles(matcher: dict[str, Any]) -> list[str]:
     receiver-aware matchers cost more than the parse did. Every shipped
     identifier is ASCII, which is what makes the text test sound.
     """
-    for key in ("names", "bases"):
-        if matcher.get(key):
-            return list(matcher[key])
     container = matcher.get("container")
-    return [container] if container else []
+    if container:
+        return [container]
+    if matcher.get("names") or matcher.get("methods"):
+        return [*(matcher.get("names") or ()), *(matcher.get("methods") or ())]
+    if matcher.get("bases"):
+        return list(matcher["bases"])
+    if matcher.get("type") == "import" and matcher.get("modules"):
+        return [module.split(".")[0] for module in matcher["modules"]]
+    return []
 
 
 _DISPATCH = {
@@ -1986,6 +2265,7 @@ _DISPATCH = {
     "call_missing_kwarg": _match_call_missing_kwarg,
     "call_missing_arg_key": _match_call_missing_arg_key,
     "call_hass_argument": _match_call_hass_argument,
+    "import": _match_import,
     "import_from": _match_import_from,
 }
 
@@ -2356,8 +2636,52 @@ class _MatchEvidence:
                 if rule and self._older_version_branch(test, field, negate, rule.breaks_in):
                     return True
             current = parent
-        if rule and isinstance(node, ast.ImportFrom):
-            return self._modern_import_first(node, rule)
+        if rule and isinstance(node, (ast.Import, ast.ImportFrom)):
+            if (rule.match or {}).get("skip_import_error_guard") and self._import_error_guarded(node):
+                return True
+            if isinstance(node, ast.ImportFrom):
+                return self._modern_import_first(node, rule)
+        return False
+
+    def _is_import_error_handler(self, handler: ast.ExceptHandler) -> bool:
+        if handler.type is None:
+            return False
+        if (
+            "ImportError" in self.bindings
+            or "ModuleNotFoundError" in self.bindings
+            or "*" in self.bindings
+        ):
+            return False
+        if len(handler.body) == 1 and isinstance(handler.body[0], ast.Raise):
+            return False
+        if isinstance(handler.type, ast.Name):
+            return handler.type.id in ("ImportError", "ModuleNotFoundError")
+        if isinstance(handler.type, ast.Tuple):
+            return any(
+                isinstance(elt, ast.Name)
+                and elt.id in ("ImportError", "ModuleNotFoundError")
+                for elt in handler.type.elts
+            )
+        return False
+
+    def _import_error_guarded(self, node: ast.AST) -> bool:
+        current = node
+        while current in self.parents:
+            parent, field = self.parents[current]
+            if isinstance(parent, _FALLBACK_SCOPES):
+                return False
+            if isinstance(parent, ast.Try) and field == "body":
+                if any(self._is_import_error_handler(h) for h in parent.handlers):
+                    return True
+            elif isinstance(parent, ast.ExceptHandler) and field == "body":
+                block, _ = self.parents.get(parent, (None, ""))
+                if (
+                    isinstance(block, ast.Try)
+                    and block.body
+                    and self._is_import_error_handler(parent)
+                ):
+                    return True
+            current = parent
         return False
 
     def paired_fallback(self, rule: Rule, call: ast.AST) -> bool:
@@ -2506,7 +2830,8 @@ class _MatchEvidence:
     def _receiver(self, node: ast.AST, receiver: ast.expr, kind: str) -> bool:
         # Type inference is flow-insensitive. A reassignment can turn a real
         # registry into an unrelated object by the time this line runs.
-        if isinstance(receiver, ast.Name) and not self._unrebound_name(node, receiver.id):
+        target = receiver.target if isinstance(receiver, ast.NamedExpr) else receiver
+        if isinstance(target, ast.Name) and not self._unrebound_name(node, target.id):
             return False
         if self.types is None:
             if "*" not in self.bindings:
@@ -2527,7 +2852,7 @@ class _MatchEvidence:
                 )
             )
         return (
-            isinstance(receiver, ast.Name) and receiver.id in entries
+            isinstance(target, ast.Name) and target.id in entries
             or _yields_entry(_REGISTRY_TYPES, receiver, self.type_imports, registry)
         )
 

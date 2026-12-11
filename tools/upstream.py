@@ -41,6 +41,10 @@ DEPRECATION_WORDS = re.compile(r"deprecat|removal|removed|breaking change", re.I
 #: removal still in the future.
 RELEASE_MENTION = re.compile(r"\b20\d\d\.\d+\b")
 
+#: Maximum number of search items inspected in body fallback, and max chars per body.
+BODY_FALLBACK_LIMIT = 5
+BODY_FALLBACK_CHARS = 4000
+
 #: GitHub's own cap on an issue title, so a fact stores the whole of one. A
 #: shorter cut here is a cut in what the relevance score reads, and an issue
 #: that names the symbol late in a long title is a report, not a near miss.
@@ -125,6 +129,26 @@ def relevance(title: str, term: str, *, current_version: str) -> int:
     return score
 
 
+def _body_relevance(item: dict[str, Any], term: str, *, current_version: str) -> int:
+    """Fallback relevance check against an issue or PR body.
+
+    Requires both the searched symbol and an explicit deprecation or future
+    release signal so unrelated bug reports containing tracebacks stay rejected.
+    """
+    if not term:
+        return 0
+    body = (item.get("body") or "")[:BODY_FALLBACK_CHARS]
+    if term.lower() not in body.lower():
+        return 0
+    combined = f"{item.get('title') or ''}\n{body}"
+    if DEPRECATION_WORDS.search(combined) or any(
+        parse_version(release) >= parse_version(current_version)
+        for release in RELEASE_MENTION.findall(combined)
+    ):
+        return 1
+    return 0
+
+
 def _report(item: dict[str, Any]) -> dict[str, Any]:
     """The part of an issue the board and a Repairs notice show."""
     reason = item.get("state_reason")
@@ -135,6 +159,21 @@ def _report(item: dict[str, Any]) -> dict[str, Any]:
         "title": (item.get("title") or "")[:TITLE_LIMIT],
         "reactions": (item.get("reactions") or {}).get("total_count", 0),
         **({"state_reason": reason} if item.get("state") == "closed" and isinstance(reason, str) else {}),
+    }
+
+
+def _fix_pr(item: dict[str, Any]) -> dict[str, Any]:
+    """The part of a pull request the board and integration surface."""
+    pr_meta = item.get("pull_request")
+    merged_at = item.get("merged_at") or (
+        pr_meta.get("merged_at") if isinstance(pr_meta, dict) else None
+    )
+    return {
+        "number": item.get("number"),
+        "url": item.get("html_url", ""),
+        "state": item.get("state", ""),
+        "merged_at": merged_at or None,
+        "title": (item.get("title") or "")[:TITLE_LIMIT],
     }
 
 
@@ -155,31 +194,130 @@ def _rank(
     )
 
 
-def find_report(
-    full_name: str, term: str, *, current_version: str, token: str
+def _pr_rank(
+    pr: dict[str, Any] | None, term: str, *, current_version: str
+) -> tuple[int, bool, bool]:
+    """Rank a fix PR candidate, preferring merged and open PRs on ties."""
+    if not pr:
+        return (0, False, False)
+    return (
+        relevance(pr.get("title", ""), term, current_version=current_version),
+        bool(pr.get("merged_at")),
+        pr.get("state") == "open",
+    )
+
+
+def _search_best(
+    full_name: str,
+    term: str,
+    *,
+    qualifier: str,
+    current_version: str,
+    token: str,
+    builder: Callable[[dict[str, Any]], dict[str, Any]],
+    ranker: Callable[[dict[str, Any]], tuple[Any, ...]],
 ) -> dict[str, Any] | None:
-    """The most relevant existing issue matching ``term``, or None."""
+    """Search GitHub issues or PRs, falling back to bounded body matching."""
     if not term:
         return None
     payload = _api(
         "/search/issues",
         token=token,
-        params={"q": f'repo:{full_name} is:issue "{term}"', "per_page": "10"},
+        params={"q": f'repo:{full_name} {qualifier} "{term}"', "per_page": "10"},
     )
-    best = None
-    for item in payload.get("items", []):
-        candidate = _report(item)
-        rank = _rank(candidate, term, current_version=current_version)
+    items = payload.get("items", [])
+    best: tuple[tuple[Any, ...], dict[str, Any]] | None = None
+    for item in items:
+        candidate = builder(item)
+        rank = ranker(candidate)
         if rank[0] <= 0:
-            continue                       # matched the body only; not evidence
+            continue
+        if best is None or rank > best[0]:
+            best = (rank, candidate)
+    if best is not None:
+        return best[1]
+    # Fallback when title search yields no match, strictly bounded to avoid rate-limit bloat.
+    for item in items[:BODY_FALLBACK_LIMIT]:
+        if _body_relevance(item, term, current_version=current_version) <= 0:
+            continue
+        candidate = builder(item)
+        rank = ranker(candidate)
         if best is None or rank > best[0]:
             best = (rank, candidate)
     return best[1] if best else None
 
 
+def find_report(
+    full_name: str, term: str, *, current_version: str, token: str
+) -> dict[str, Any] | None:
+    """The most relevant existing issue matching ``term``, or None."""
+    return _search_best(
+        full_name,
+        term,
+        qualifier="is:issue",
+        current_version=current_version,
+        token=token,
+        builder=_report,
+        ranker=lambda candidate: _rank(candidate, term, current_version=current_version),
+    )
+
+
+def find_fix_pr(
+    full_name: str, term: str, *, current_version: str, token: str
+) -> dict[str, Any] | None:
+    """The most relevant pull request matching ``term``, or None."""
+    return _search_best(
+        full_name,
+        term,
+        qualifier="is:pr",
+        current_version=current_version,
+        token=token,
+        builder=_fix_pr,
+        ranker=lambda candidate: _pr_rank(candidate, term, current_version=current_version),
+    )
+
+
 def _owner_repo(api_url: str) -> str:
     """The ``owner/name`` an API url points at."""
     return "/".join(api_url.rstrip("/").split("/")[-2:])
+
+
+def _confirm_item(
+    full_name: str,
+    known: dict[str, Any],
+    term: str,
+    *,
+    current_version: str,
+    token: str,
+    canonical: str = "",
+    builder: Callable[[dict[str, Any]], dict[str, Any]],
+    ranker: Callable[[dict[str, Any]], tuple[Any, ...]],
+) -> dict[str, Any] | None:
+    """Confirm a previously recorded issue or PR by number, or return None."""
+    number = known.get("number")
+    if not number:
+        return None
+    try:
+        item = _api(f"/repos/{full_name}/issues/{number}", token=token)
+    except urllib.error.HTTPError as err:
+        if err.code in (404, 410):
+            return None
+        raise
+    where = _owner_repo(item.get("repository_url") or "")
+    if item.get("number") != number or (where and where != (canonical or full_name)):
+        # A transferred issue answers from the repository it went to, so it is
+        # that repository's report now and linking it here sends people
+        # somewhere the integration is not. A rename answers from the new name,
+        # which is where ``canonical`` comes from: the repository lookup this
+        # run already made followed the same redirect.
+        return None
+    current = builder(item)
+    if (
+        ranker(current)[0] <= 0
+        and _body_relevance(item, term, current_version=current_version) <= 0
+    ):
+        return None
+    return current
 
 
 def confirm_report(
@@ -198,33 +336,44 @@ def confirm_report(
     it by number is what tells that apart from an issue that is gone, and it
     picks up a retitle or a close on the way.
     """
-    number = report.get("number")
-    if not number:
-        return None
-    try:
-        item = _api(f"/repos/{full_name}/issues/{number}", token=token)
-    except urllib.error.HTTPError as err:
-        if err.code in (404, 410):
-            return None
-        raise
-    where = _owner_repo(item.get("repository_url") or "")
-    if item.get("number") != number or (where and where != (canonical or full_name)):
-        # A transferred issue answers from the repository it went to, so it is
-        # that repository's report now and linking it here sends people
-        # somewhere the integration is not. A rename answers from the new name,
-        # which is where ``canonical`` comes from: the repository lookup this
-        # run already made followed the same redirect.
-        return None
-    current = _report(item)
-    if _rank(current, term, current_version=current_version)[0] <= 0:
-        return None
-    return current
+    return _confirm_item(
+        full_name,
+        report,
+        term,
+        current_version=current_version,
+        token=token,
+        canonical=canonical,
+        builder=_report,
+        ranker=lambda candidate: _rank(candidate, term, current_version=current_version),
+    )
+
+
+def confirm_fix_pr(
+    full_name: str,
+    fix_pr: dict[str, Any],
+    term: str,
+    *,
+    current_version: str,
+    token: str,
+    canonical: str = "",
+) -> dict[str, Any] | None:
+    """The fix PR already on file, as the repository has it now, or None."""
+    return _confirm_item(
+        full_name,
+        fix_pr,
+        term,
+        current_version=current_version,
+        token=token,
+        canonical=canonical,
+        builder=_fix_pr,
+        ranker=lambda candidate: _pr_rank(candidate, term, current_version=current_version),
+    )
 
 
 def repo_facts(full_name: str, *, token: str) -> dict[str, Any]:
     """Whether the repository still accepts reports at all."""
     data = _api(f"/repos/{full_name}", token=token)
-    return {
+    facts: dict[str, Any] = {
         "archived": bool(data.get("archived")),
         "issues_enabled": bool(data.get("has_issues")),
         # The name it answers under, which is the new one when the repository
@@ -232,6 +381,31 @@ def repo_facts(full_name: str, *, token: str) -> dict[str, Any]:
         # that gets stored; :func:`look_up` takes it out again.
         "canonical": data.get("full_name") or full_name,
     }
+    pushed_at = data.get("pushed_at")
+    if isinstance(pushed_at, str) and pushed_at:
+        facts["pushed_at"] = pushed_at
+    default_branch = data.get("default_branch")
+    if isinstance(default_branch, str) and default_branch:
+        facts["default_branch"] = default_branch
+    return facts
+
+
+def _resolve_candidate(
+    candidate: dict[str, Any] | None,
+    known: dict[str, Any] | None,
+    *,
+    ranker: Callable[[dict[str, Any] | None], tuple[Any, ...]],
+    refresher: Callable[[dict[str, Any]], dict[str, Any] | None],
+) -> dict[str, Any] | None:
+    """Keep or refresh a known report/PR unless search found a strictly better one."""
+    found_rank = ranker(candidate)
+    if known and (not candidate or candidate.get("number") == known.get("number")):
+        return refresher(known)
+    if known and ranker(known) >= found_rank:
+        current = refresher(known)
+        if current and ranker(current) >= found_rank:
+            return current
+    return candidate
 
 
 def look_up(
@@ -240,14 +414,16 @@ def look_up(
     *,
     current_version: str,
     known: dict[str, Any] | None = None,
+    known_pr: dict[str, Any] | None = None,
     token: str | None = None,
 ) -> dict[str, Any]:
-    """Repository facts plus any existing report. Never raises except when the
-    rate limit is spent, which the caller uses to stop early.
+    """Repository facts plus any existing report and fix PR. Never raises except
+    when the rate limit is spent, which the caller uses to stop early.
 
-    ``known`` is the report already on file. Unless search finds a better
-    candidate, confirm it by number: search results can lag changes or drop a
-    relevant issue from the first page.
+    ``known`` is the report already on file and ``known_pr`` is the fix PR
+    already on file. Unless search finds a better candidate, confirm them by
+    number: search results can lag changes or drop a relevant item from the
+    first page.
     """
     token = token or _token()
     if not token:
@@ -255,10 +431,13 @@ def look_up(
     facts = repo_facts(full_name, token=token)
     canonical = facts.pop("canonical", full_name)
 
-    def refresh(report: dict[str, Any]) -> dict[str, Any] | None:
+    def refresh_item(
+        confirm_fn: Callable[..., dict[str, Any] | None], item: dict[str, Any]
+    ) -> dict[str, Any] | None:
         return _confirmed(
+            confirm_fn,
             full_name,
-            report,
+            item,
             term,
             current_version=current_version,
             token=token,
@@ -269,10 +448,15 @@ def look_up(
         # Turning issues off hides the existing ones, and the API answers 404
         # or 410 for them, which is what drops the link. Saying "nowhere to
         # report it" while the report is still there to read would be worse.
-        current = refresh(known)
+        current = refresh_item(confirm_report, known)
         if current:
             facts["report"] = current
+    if known_pr and not facts["issues_enabled"] and not facts["archived"]:
+        current_pr = refresh_item(confirm_fix_pr, known_pr)
+        if current_pr:
+            facts["fix_pr"] = current_pr
     if facts["issues_enabled"] and not facts["archived"]:
+        search_ok = True
         try:
             # Under the name GitHub answers to now: a `repo:` qualifier naming
             # a repository that has been renamed is a 422, not an empty
@@ -290,6 +474,7 @@ def look_up(
             # every run for good.
             LOGGER.debug("search failed for %s: %s", full_name, err)
             report = None
+            search_ok = False
             # Not part of the fact that gets stored; :func:`annotate` takes it
             # out again, the same way the canonical name is taken out above.
             facts["searched"] = False
@@ -299,33 +484,52 @@ def look_up(
             # a caller that logs the failure and moves on would otherwise fire
             # the whole budget of them back to back.
             time.sleep(SEARCH_INTERVAL)
-        found = _rank(report, term, current_version=current_version)
-        if known and (not report or report.get("number") == known.get("number")):
-            # A failed search does not stop the issue endpoint from reporting
-            # a closure or reopen, and search can lag even when it succeeds.
-            report = refresh(known)
-        elif (
-            known
-            and _rank(known, term, current_version=current_version) >= found
-        ):
-            current = refresh(known)
-            if current and _rank(current, term, current_version=current_version) >= found:
-                report = current
+
+        fix_pr = None
+        if search_ok:
+            try:
+                fix_pr = find_fix_pr(
+                    canonical, term, current_version=current_version, token=token
+                )
+            except (urllib.error.HTTPError, OSError) as err:
+                LOGGER.debug("PR search failed for %s: %s", full_name, err)
+            finally:
+                time.sleep(SEARCH_INTERVAL)
+
+        report = _resolve_candidate(
+            report,
+            known,
+            ranker=lambda c: _rank(c, term, current_version=current_version),
+            refresher=lambda item: refresh_item(confirm_report, item),
+        )
         if report:
             facts["report"] = report
+
+        fix_pr = _resolve_candidate(
+            fix_pr,
+            known_pr,
+            ranker=lambda c: _pr_rank(c, term, current_version=current_version),
+            refresher=lambda item: refresh_item(confirm_fix_pr, item),
+        )
+        if fix_pr:
+            facts["fix_pr"] = fix_pr
     return facts
 
 
 def _confirmed(
-    full_name: str, known: dict[str, Any], term: str, **kwargs: Any
+    confirmer: Callable[..., dict[str, Any] | None],
+    full_name: str,
+    known: dict[str, Any],
+    term: str,
+    **kwargs: Any,
 ) -> dict[str, Any] | None:
-    """:func:`confirm_report`, with the known report standing in on a failure.
+    """Confirm helper with the known item standing in on a transient failure.
 
     Dropping a good link because the one extra call came back 502 costs a week
     of "nobody has reported this" on a repository where somebody has.
     """
     try:
-        return confirm_report(full_name, known, term, **kwargs)
+        return confirmer(full_name, known, term, **kwargs)
     except (urllib.error.HTTPError, OSError) as err:
         LOGGER.debug("could not confirm %s #%s: %s", full_name, known.get("number"), err)
         return known
@@ -439,12 +643,14 @@ def annotate(
             continue
         asked += 1
         on_file = fact.get("report") if fact.get("symbol") == term else None
+        on_file_pr = fact.get("fix_pr") if fact.get("symbol") == term else None
         try:
             facts = look_up(
                 full_name,
                 term,
                 current_version=current_version,
                 known=on_file,
+                known_pr=on_file_pr,
                 token=token,
             )
         except SearchExhausted as err:
@@ -476,6 +682,8 @@ def annotate(
                 # Whatever was on file was found for a term this rule no longer
                 # asks for. The rest of it is still true about the repository.
                 carried.pop("report", None)
+            if not on_file_pr:
+                carried.pop("fix_pr", None)
             # A 404 is an answer about the repository, so it is recorded
             # under the term that got it. Anything else answered nothing, and
             # saying the fact was found for this term would hold the right
@@ -495,6 +703,8 @@ def annotate(
                 if not searched and fact.get("symbol") and fact["symbol"] != term:
                     if fact.get("report"):
                         facts["report"] = fact["report"]
+                    if fact.get("fix_pr"):
+                        facts["fix_pr"] = fact["fix_pr"]
                     facts["symbol"] = fact["symbol"]
                 else:
                     facts["symbol"] = term

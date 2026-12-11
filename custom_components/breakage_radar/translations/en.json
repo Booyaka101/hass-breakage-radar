@@ -66,6 +66,13 @@
         "90": "3 months (90 days)",
         "180": "6 months (180 days)"
       }
+    },
+    "component_repair_action": {
+      "options": {
+        "snooze": "Snooze temporarily",
+        "ignore": "Permanently ignore",
+        "rescan": "Rescan installed files now"
+      }
     }
   },
   "entity": {
@@ -176,7 +183,8 @@
       }
     },
     "binary_sensor": {
-      "scan_in_progress": {"name": "Scan in progress"}
+      "scan_in_progress": {"name": "Scan in progress"},
+      "upgrade_blockers": {"name": "Upgrade blockers"}
     },
     "button": {
       "save_scan_baseline": {"name": "Save scan baseline"},
@@ -238,19 +246,95 @@
     },
     "integration_imminent": {
       "title": "{domain}: API removal in Home Assistant {release}",
-      "description": "**Installed version:** {installed_version}\n\n**Home Assistant deadline:** {release} ({due})\n\nRadar flagged an API that this release removes.\n\n**What to do next**\n\n{where}\n\nIf no fix is available, stay on your current Home Assistant release or replace the integration."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Manage {domain} warning",
+            "description": "**Installed version:** {installed_version}\n\n**Home Assistant deadline:** {release} ({due})\n\nRadar flagged an API that this release removes.\n\n**What to do next**\n\n{where}\n\nIf no fix is available, stay on your current Home Assistant release or replace the integration.\n\n**Pre-filled GitHub issue draft (secrets scrubbed)**\n\n```markdown\n{issue_draft}\n```",
+            "data": {
+              "action": "Action",
+              "snooze_days": "Snooze duration",
+              "rescan": "Rescan now to recheck"
+            },
+            "data_description": {
+              "action": "Snooze this warning temporarily, permanently ignore it, or trigger a fresh local scan.",
+              "rescan": "Runs a fresh local check so an update clears this warning."
+            }
+          }
+        },
+        "error": {
+          "no_action_selected": "Choose an action or enable rescan."
+        }
+      }
     },
     "integration_broken": {
       "title": "{domain} uses an API that Home Assistant {release} removed",
-      "description": "**Installed version:** {installed_version}\n\n**API removed in Home Assistant:** {release}\n\nRadar flagged a removed API. Some features may not work.\n\n**What to do next**\n\n{where}\n\nFor the source file and line, see `sensor.breakage_radar_affected`."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Manage {domain} warning",
+            "description": "**Installed version:** {installed_version}\n\n**API removed in Home Assistant:** {release}\n\nRadar flagged a removed API. Some features may not work.\n\n**What to do next**\n\n{where}\n\nFor the source file and line, see `sensor.breakage_radar_affected`.\n\n**Pre-filled GitHub issue draft (secrets scrubbed)**\n\n```markdown\n{issue_draft}\n```",
+            "data": {
+              "action": "Action",
+              "snooze_days": "Snooze duration",
+              "rescan": "Rescan now to recheck"
+            },
+            "data_description": {
+              "action": "Snooze this warning temporarily, permanently ignore it, or trigger a fresh local scan.",
+              "rescan": "Runs a fresh local check so an update clears this warning."
+            }
+          }
+        },
+        "error": {
+          "no_action_selected": "Choose an action or enable rescan."
+        }
+      }
     },
     "card_imminent": {
       "title": "{domain} card breaks in about {days} {day_word}",
-      "description": "Home Assistant {release} removes a WebSocket API field that the `{domain}` card still uses, and that release is due {due}.\n\n{where}\n\nIf no fix arrives before then, the card will stop showing device data. This notification clears itself once `{domain}` no longer uses the removed field."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Manage {domain} card warning",
+            "description": "Home Assistant {release} removes a WebSocket API field that the `{domain}` card still uses, and that release is due {due}.\n\n{where}\n\nIf no fix arrives before then, the card will stop showing device data. This notification clears itself once `{domain}` no longer uses the removed field.\n\n**Pre-filled GitHub issue draft (secrets scrubbed)**\n\n```markdown\n{issue_draft}\n```",
+            "data": {
+              "action": "Action",
+              "snooze_days": "Snooze duration",
+              "rescan": "Rescan now to recheck"
+            },
+            "data_description": {
+              "action": "Snooze this warning temporarily, permanently ignore it, or trigger a fresh local scan.",
+              "rescan": "Runs a fresh local check so an update clears this warning."
+            }
+          }
+        },
+        "error": {
+          "no_action_selected": "Choose an action or enable rescan."
+        }
+      }
     },
     "card_broken": {
       "title": "{domain} card uses an API that Home Assistant {release} removed",
-      "description": "This system runs Home Assistant {release} or later, and the `{domain}` card still uses a WebSocket API field that release removed, so it is most likely failing right now.\n\n{where}\n\nThis notification clears itself once `{domain}` no longer uses the removed field."
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Manage {domain} card warning",
+            "description": "This system runs Home Assistant {release} or later, and the `{domain}` card still uses a WebSocket API field that release removed, so it is most likely failing right now.\n\n{where}\n\nThis notification clears itself once `{domain}` no longer uses the removed field.\n\n**Pre-filled GitHub issue draft (secrets scrubbed)**\n\n```markdown\n{issue_draft}\n```",
+            "data": {
+              "action": "Action",
+              "snooze_days": "Snooze duration",
+              "rescan": "Rescan now to recheck"
+            },
+            "data_description": {
+              "action": "Snooze this warning temporarily, permanently ignore it, or trigger a fresh local scan.",
+              "rescan": "Runs a fresh local check so an update clears this warning."
+            }
+          }
+        },
+        "error": {
+          "no_action_selected": "Choose an action or enable rescan."
+        }
+      }
     }
   },
   "services": {
@@ -295,6 +379,16 @@
         "domains": {
           "name": "Integrations or cards",
           "description": "One or more integration domains or card folder names to stop ignoring."
+        }
+      }
+    },
+    "check_domain": {
+      "name": "Check domain status",
+      "description": "Return structured Breakage Radar status, findings, and coverage for one integration domain or card.",
+      "fields": {
+        "domain": {
+          "name": "Integration or card",
+          "description": "Integration domain or card name to inspect."
         }
       }
     }

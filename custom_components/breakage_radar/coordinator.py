@@ -13,6 +13,7 @@ import aiohttp
 from homeassistant import const as ha_const
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -36,6 +37,66 @@ _LOGGER = logging.getLogger(__name__)
 
 def baseline_store(hass: HomeAssistant, entry_id: str) -> Store:
     return Store(hass, 1, f"{DOMAIN}.{entry_id}.scan_baseline", private=True, atomic_writes=True)
+
+
+def scan_cache_store(hass: HomeAssistant, entry_id: str) -> Store:
+    """Persistent store for local scan results keyed by file metadata and rules."""
+    return Store(hass, 1, f"{DOMAIN}.{entry_id}.scan_cache", private=True, atomic_writes=True)
+
+
+def _to_tuple(value: Any) -> Any:
+    """Restore nested tuple signatures after JSON deserialization."""
+    if isinstance(value, list):
+        return tuple(_to_tuple(item) for item in value)
+    return value
+
+
+def _to_json_value(value: Any) -> Any:
+    """Convert nested tuples into JSON-serializable lists."""
+    if isinstance(value, tuple):
+        return [_to_json_value(item) for item in value]
+    if isinstance(value, list):
+        return [_to_json_value(item) for item in value]
+    if isinstance(value, dict):
+        return {str(k): _to_json_value(v) for k, v in value.items()}
+    return value
+
+
+def _serialize_scan_cache(cache: Mapping[str, Any]) -> dict[str, Any]:
+    """Encode ``_scan_cache`` into a JSON-safe payload."""
+    entries: dict[str, Any] = {}
+    for key, value in sorted(cache.items()):
+        if not isinstance(key, str) or not isinstance(value, tuple) or len(value) != 2:
+            continue
+        signature, result = value
+        if not isinstance(result, dict):
+            continue
+        entries[key] = {
+            "signature": _to_json_value(signature),
+            "result": _to_json_value(result),
+        }
+    return {"version": 1, "entries": entries}
+
+
+def _deserialize_scan_cache(payload: Any) -> dict[str, tuple[tuple[Any, ...], dict[str, Any]]]:
+    """Decode persisted scan cache entries, ignoring corrupt items."""
+    if not isinstance(payload, dict) or payload.get("version") != 1:
+        return {}
+    raw_entries = payload.get("entries")
+    if not isinstance(raw_entries, dict):
+        return {}
+    restored: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] = {}
+    for key, entry in raw_entries.items():
+        if not isinstance(key, str) or not isinstance(entry, dict):
+            continue
+        signature = entry.get("signature")
+        result = entry.get("result")
+        if not isinstance(signature, list) or not isinstance(result, dict):
+            continue
+        if result.get("status") not in {"clean", "affected", "unknown"}:
+            continue
+        restored[key] = (_to_tuple(signature), dict(result))
+    return restored
 
 
 class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -100,6 +161,135 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._comparison_snapshot: dict[str, Any] | None = None
         self._comparison_used_cache = False
         self._baseline_lock = asyncio.Lock()
+        self._scan_cache_store: Store | None = None
+        self._scan_cache_loaded = False
+        self._scan_cache_persisted: dict[str, Any] | None = None
+        self._core_update_version = ""
+        self._available_updates: dict[str, str] = {}
+
+    def _resolve_entry_id(self) -> str:
+        config_entry = getattr(self, "config_entry", None)
+        if config_entry is not None and getattr(config_entry, "entry_id", None):
+            return str(config_entry.entry_id)
+        config_entries = getattr(self.hass, "config_entries", None)
+        if config_entries is not None and hasattr(config_entries, "async_entries"):
+            entries = config_entries.async_entries(DOMAIN)
+            if entries and getattr(entries[0], "entry_id", None):
+                return str(entries[0].entry_id)
+        return DOMAIN
+
+    async def async_load_scan_cache(self, entry_id: str | None = None) -> None:
+        """Load the persisted local scan cache so restarts skip cold re-scans."""
+        if self._scan_cache_loaded:
+            return
+        self._scan_cache_loaded = True
+        resolved_id = entry_id or self._resolve_entry_id()
+        try:
+            store = scan_cache_store(self.hass, resolved_id)
+        except TypeError:
+            # Test stubs may set Store = object.
+            return
+        if not callable(getattr(store, "async_load", None)):
+            return
+        self._scan_cache_store = store
+        try:
+            payload = await store.async_load()
+        except (HomeAssistantError, OSError, ValueError, TypeError, KeyError, NotImplementedError):
+            _LOGGER.warning("Could not load persisted scan cache", exc_info=True)
+            return
+        loaded = _deserialize_scan_cache(payload)
+        if loaded:
+            # Keep any entries computed in-memory prior to load on miss.
+            self._scan_cache = {**loaded, **self._scan_cache}
+            self._scan_cache_persisted = _serialize_scan_cache(self._scan_cache)
+
+    async def async_save_scan_cache(self) -> None:
+        """Persist the local scan cache if it changed and HA is not stopping."""
+        store = self._scan_cache_store
+        if store is None or getattr(self.hass, "is_stopping", False):
+            return
+        if not callable(getattr(store, "async_save", None)):
+            return
+        serialized = _serialize_scan_cache(self._scan_cache)
+        if serialized == self._scan_cache_persisted:
+            return
+        try:
+            await store.async_save(serialized)
+            self._scan_cache_persisted = serialized
+        except (HomeAssistantError, OSError, ValueError, TypeError, NotImplementedError):
+            _LOGGER.warning("Could not save persisted scan cache", exc_info=True)
+
+    def _collect_update_entities(self) -> tuple[str, dict[str, str]]:
+        """Correlate ``update.home_assistant_core_update`` and integration ``update.*`` entities."""
+        states = getattr(self.hass, "states", None)
+        if states is None or not hasattr(states, "get"):
+            return "", {}
+
+        core_update = ""
+        core_state = states.get("update.home_assistant_core_update")
+        if core_state is not None and getattr(core_state, "state", None) == "on":
+            attrs = getattr(core_state, "attributes", None) or {}
+            latest = attrs.get("latest_version")
+            installed_core = attrs.get("installed_version")
+            if isinstance(latest, str) and latest and latest != installed_core:
+                core_update = latest
+
+        available_updates: dict[str, str] = {}
+        registry = er.async_get(self.hass)
+        config_entries = getattr(self.hass, "config_entries", None)
+        if (
+            registry is None
+            or not hasattr(registry, "entities")
+            or config_entries is None
+            or not hasattr(config_entries, "async_get_entry")
+        ):
+            return core_update, available_updates
+
+        repo_to_target: dict[str, str] = {}
+        for entry in (self._index or {}).get("integrations", []):
+            if not isinstance(entry, dict):
+                continue
+            full_name = str(entry.get("full_name") or "").lower()
+            if not full_name:
+                continue
+            if (entry.get("category") or "integration") == "plugin":
+                repo_to_target[full_name] = full_name.rsplit("/", 1)[-1]
+            elif domain := entry.get("domain"):
+                repo_to_target[full_name] = str(domain)
+
+        for entity_entry in list(registry.entities.values()):
+            if getattr(entity_entry, "domain", None) != "update":
+                continue
+            entity_id = getattr(entity_entry, "entity_id", "")
+            if not entity_id or entity_id == "update.home_assistant_core_update":
+                continue
+            state = states.get(entity_id)
+            if state is None or getattr(state, "state", None) != "on":
+                continue
+            attrs = getattr(state, "attributes", None) or {}
+            latest = attrs.get("latest_version")
+            installed_ver = attrs.get("installed_version")
+            if not isinstance(latest, str) or not latest or latest == installed_ver:
+                continue
+            config_entry_id = getattr(entity_entry, "config_entry_id", None)
+            if not config_entry_id:
+                continue
+            config_entry = config_entries.async_get_entry(config_entry_id)
+            if config_entry is None or not getattr(config_entry, "domain", None):
+                continue
+            target_domain = str(config_entry.domain)
+            if target_domain != "hacs":
+                available_updates.setdefault(target_domain, latest)
+                continue
+            release_url = str(attrs.get("release_url") or "")
+            if release_url.startswith("https://github.com/"):
+                parts = release_url.removeprefix("https://github.com/").split("/")
+                if len(parts) >= 2:
+                    repo = f"{parts[0]}/{parts[1]}".lower()
+                    if mapped := repo_to_target.get(repo):
+                        available_updates.setdefault(mapped, latest)
+
+        return core_update, available_updates
 
     async def async_load_baseline(self, entry_id: str) -> None:
         store = baseline_store(self.hass, entry_id)
@@ -263,12 +453,16 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             discover_installed, self.hass.config.path("custom_components")
         )
         cards = await self.hass.async_add_executor_job(
-            discover_cards, self.hass.config.path("www/community")
+            discover_cards,
+            self.hass.config.path("www/community"),
+            self.hass.config.path("www"),
+            self.hass.config.path(".storage/lovelace_resources"),
         )
         self.last_error = None
         self._index = index
         self._installed = installed
         self._cards = cards
+        self._core_update_version, self._available_updates = self._collect_update_entities()
         self._scan_generation += 1
         if self._force_next_scan or self._force_scan_generation > self._completed_generation:
             self._force_next_scan = False
@@ -301,6 +495,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             local_card_scan=self._card_scan,
             preview_target=self.preview_target or next_stable(current_version),
             unavailable_scans={kind for kind, error in self.scan_errors.items() if error},
+            available_updates=self._available_updates,
+            core_update_version=self._core_update_version,
         )
         preview = report["upgrade_preview"] = build_preview(
             report.pop("target_findings"),
@@ -313,6 +509,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             discovery_issues=self._discovery_disagreements,
             incomplete_discovery=self._incomplete_discovery,
         )
+        if self._core_update_version:
+            preview["core_update_version"] = self._core_update_version
         if preview["full_local_scan"]:
             self._last_complete_check = self._last_scan
         preview["last_complete_check"] = (
@@ -380,6 +578,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._local_scan_running = True
             published = False
             try:
+                if not self._scan_cache_loaded:
+                    await self.async_load_scan_cache()
                 if generation == self._force_scan_generation:
                     self._scan_cache.clear()
                 current_version = getattr(ha_const, "__version__", "") or index.get(
@@ -399,6 +599,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self.hass.config.path("www/community"),
                     index,
                     current_version,
+                    self.hass.config.path("www"),
+                    self.hass.config.path(".storage/lovelace_resources"),
                 )
                 if card_scan is not None:
                     self._card_scan = {
@@ -442,10 +644,18 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self._completed_generation = generation
                     if not self._scan_failed and self.last_error is None:
                         self._last_scan = datetime.now(UTC)
+                if not self._incomplete_discovery and scan is not None and card_scan is not None:
+                    live_keys = set(scan.get("domains", ())) | {
+                        f"card:{name}" for name in card_scan.get("cards", ())
+                    }
+                    for stale_key in list(self._scan_cache.keys() - live_keys):
+                        self._scan_cache.pop(stale_key, None)
+                await self.async_save_scan_cache()
                 # Publishing scan results marks the coordinator healthy in HA.
                 # Retain the scan, but only a successful fetch may clear this failure.
                 if self.last_error is not None:
                     return
+                self._core_update_version, self._available_updates = self._collect_update_entities()
                 report = self._compose(self._index or index, self._installed, self._local_scan)
                 self._local_scan_running = False
                 published = True
@@ -480,15 +690,26 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return None
 
     def _scan_local_cards(
-        self, community_dir: str, index: dict[str, Any], current_version: str
+        self,
+        community_dir: str,
+        index: dict[str, Any],
+        current_version: str,
+        www_dir: str | None = None,
+        lovelace_resources_path: str | None = None,
     ) -> dict[str, Any] | None:
-        """Scan HACS-installed cards. Blocking -- called from the executor."""
+        """Scan installed Lovelace cards. Blocking, called from the executor."""
         try:
+            kwargs: dict[str, Any] = {
+                "current_version": current_version,
+                "cache": self._scan_cache,
+            }
+            if www_dir is not None or lovelace_resources_path is not None:
+                kwargs["www_dir"] = www_dir
+                kwargs["lovelace_resources_path"] = lovelace_resources_path
             result = scan_cards(
                 community_dir,
                 index.get("rules", []),
-                current_version=current_version,
-                cache=self._scan_cache,
+                **kwargs,
             )
             self.scan_errors["cards"] = None
             return result

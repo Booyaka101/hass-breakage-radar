@@ -510,6 +510,308 @@
         "names": ["verify_domain_control"],
         "modules": ["homeassistant.helpers.service"]
       }
+    },
+    {
+      "id": "python-stdlib-distutils",
+      "kind": "import",
+      "symbol": "distutils",
+      "message": "Imports removed standard library module 'distutils'. Removed in Python 3.12 (PEP 632) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to packaging, setuptools, or sysconfig.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0632/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "packaging / setuptools / sysconfig",
+      "match": {
+        "type": "import",
+        "modules": ["distutils"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-cgi",
+      "kind": "import",
+      "symbol": "cgi",
+      "message": "Imports removed standard library module 'cgi'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to urllib.parse, html.escape, or email.message.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "urllib.parse / html.escape / email.message",
+      "match": {
+        "type": "import",
+        "modules": ["cgi"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-cgitb",
+      "kind": "import",
+      "symbol": "cgitb",
+      "message": "Imports removed standard library module 'cgitb'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to traceback.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "traceback",
+      "match": {
+        "type": "import",
+        "modules": ["cgitb"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-telnetlib",
+      "kind": "import",
+      "symbol": "telnetlib",
+      "message": "Imports removed standard library module 'telnetlib'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to telnetlib3 or asyncio.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "telnetlib3 / asyncio",
+      "match": {
+        "type": "import",
+        "modules": ["telnetlib"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-aifc",
+      "kind": "import",
+      "symbol": "aifc",
+      "message": "Imports removed standard library module 'aifc'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to soundfile or standard-aifc.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "soundfile / standard-aifc",
+      "match": {
+        "type": "import",
+        "modules": ["aifc"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-audioop",
+      "kind": "import",
+      "symbol": "audioop",
+      "message": "Imports removed standard library module 'audioop'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to audioop-lts or numpy.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "audioop-lts",
+      "match": {
+        "type": "import",
+        "modules": ["audioop"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-imghdr",
+      "kind": "import",
+      "symbol": "imghdr",
+      "message": "Imports removed standard library module 'imghdr'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to filetype or Pillow.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "filetype / Pillow",
+      "match": {
+        "type": "import",
+        "modules": ["imghdr"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-sndhdr",
+      "kind": "import",
+      "symbol": "sndhdr",
+      "message": "Imports removed standard library module 'sndhdr'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to filetype or standard-sndhdr.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "filetype / standard-sndhdr",
+      "match": {
+        "type": "import",
+        "modules": ["sndhdr"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-sunau",
+      "kind": "import",
+      "symbol": "sunau",
+      "message": "Imports removed standard library module 'sunau'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to soundfile or standard-sunau.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "soundfile / standard-sunau",
+      "match": {
+        "type": "import",
+        "modules": ["sunau"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-uu",
+      "kind": "import",
+      "symbol": "uu",
+      "message": "Imports removed standard library module 'uu'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to base64.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "base64",
+      "match": {
+        "type": "import",
+        "modules": ["uu"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-xdrlib",
+      "kind": "import",
+      "symbol": "xdrlib",
+      "message": "Imports removed standard library module 'xdrlib'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to struct.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "struct",
+      "match": {
+        "type": "import",
+        "modules": ["xdrlib"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-pipes",
+      "kind": "import",
+      "symbol": "pipes",
+      "message": "Imports removed standard library module 'pipes'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to shlex or subprocess.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "shlex / subprocess",
+      "match": {
+        "type": "import",
+        "modules": ["pipes"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-mailcap",
+      "kind": "import",
+      "symbol": "mailcap",
+      "message": "Imports removed standard library module 'mailcap'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to mimetypes.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "mimetypes",
+      "match": {
+        "type": "import",
+        "modules": ["mailcap"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-chunk",
+      "kind": "import",
+      "symbol": "chunk",
+      "message": "Imports removed standard library module 'chunk'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to struct.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "struct",
+      "match": {
+        "type": "import",
+        "modules": ["chunk"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-crypt",
+      "kind": "import",
+      "symbol": "crypt",
+      "message": "Imports removed standard library module 'crypt'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to hashlib, passlib, or bcrypt.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "hashlib / passlib / bcrypt",
+      "match": {
+        "type": "import",
+        "modules": ["crypt"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-spwd",
+      "kind": "import",
+      "symbol": "spwd",
+      "message": "Imports removed standard library module 'spwd'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to python-pam or ctypes.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "python-pam",
+      "match": {
+        "type": "import",
+        "modules": ["spwd"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-nis",
+      "kind": "import",
+      "symbol": "nis",
+      "message": "Imports removed standard library module 'nis'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14).",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "match": {
+        "type": "import",
+        "modules": ["nis"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-nntplib",
+      "kind": "import",
+      "symbol": "nntplib",
+      "message": "Imports removed standard library module 'nntplib'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14). Migrate to pynntp or standard-nntplib.",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "pynntp / standard-nntplib",
+      "match": {
+        "type": "import",
+        "modules": ["nntplib"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "python-stdlib-ossaudiodev",
+      "kind": "import",
+      "symbol": "ossaudiodev",
+      "message": "Imports removed standard library module 'ossaudiodev'. Removed in Python 3.13 (PEP 594) and absent on Home Assistant 2026.3+ (Python 3.13/3.14).",
+      "breaks_in": "2026.3",
+      "source": "https://peps.python.org/pep-0594/",
+      "origin": "manual",
+      "confidence": "high",
+      "match": {
+        "type": "import",
+        "modules": ["ossaudiodev"],
+        "skip_import_error_guard": true
+      }
     }
   ]
 }

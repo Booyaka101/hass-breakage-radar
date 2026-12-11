@@ -687,5 +687,6 @@ def test_card_index_distinguishes_zero_files_from_positive_or_legacy_counts():
         )
     }}
     payload = build_payload(RULES_DOC, findings, CATALOG_DOC)
-    assert payload["clean_cards"] == ["bundled", "legacy", "sources"]
+    assert payload["clean_cards"] == ["legacy", "sources"]
+    assert payload["unverified_minified_cards"] == ["bundled"]
     assert payload["zero_file_card_scans"] == ["bundled"]

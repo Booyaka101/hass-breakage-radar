@@ -421,7 +421,8 @@ class VeryLongDeprecatedClassName:
     pass
 '''
     discarded: list[dict] = []
-    records = list(extract_from_source("homeassistant/components/x/__init__.py", source))
+    # Unpinned markers (no module path) are still gated by MIN_AUTO_SYMBOL_LEN.
+    records = list(extract_from_source("", source))
     build_rules(records, "2026.1", discarded)
     assert [(d["symbol"], d["reason"]) for d in discarded] == [
         ("Closed", "too_short"),
@@ -461,17 +462,65 @@ def test_a_deprecated_method_is_pinned_to_its_class():
     assert rule["symbol"] == "TemperatureConverter.convert_interval"
 
 
-def test_a_short_deprecated_class_is_still_gated():
-    """A ``classbase`` matcher has no module pin, so the gate still applies."""
+def test_a_short_deprecated_class_is_rescued_when_module_pinned():
+    """A module-pinned ``classbase`` matcher bypasses MIN_AUTO_SYMBOL_LEN,
+    while an unpinned one is still gated."""
     source = (
-        b'@deprecated_class("Other", breaks_in_ha_version="2027.6")\n'
+        b'@deprecated_class("homeassistant.components.infrared.InfraredEmitterEntity", '
+        b'breaks_in_ha_version="2027.6")\n'
         b"class InfraredEntity:\n    pass\n"
     )
     discarded: list[dict] = []
     records = list(extract_from_source("homeassistant/components/infrared/entity.py", source))
     rules = {r["id"]: r for r in build_rules(records, "2026.1", discarded)}
-    assert not any(r["matchable"] for r in rules.values())
-    assert [(d["symbol"], d["reason"]) for d in discarded] == [("InfraredEntity", "too_short")]
+    rule = rules["core-classbase-infraredentity"]
+    assert rule["matchable"] is True
+    assert rule["match"] == {
+        "type": "classbase",
+        "bases": ["InfraredEntity"],
+        "modules": ["homeassistant.components.infrared.entity"],
+    }
+    assert "InfraredEntity" in rule["message"]
+    assert "InfraredEmitterEntity" in rule["message"]
+    assert rule["replacement"] == "homeassistant.components.infrared.InfraredEmitterEntity"
+    assert discarded == []
+
+    unpinned_discarded: list[tuple[str, str]] = []
+    assert derive_matcher("deprecated_class", "", "InfraredEntity", "", discarded=unpinned_discarded) is None
+    assert unpinned_discarded == [("InfraredEntity", "too_short")]
+
+
+def test_deprecated_substitute_produces_module_pinned_call_matcher():
+    source = (
+        b"class ChatLog:\n"
+        b'    @deprecated_substitute("ChatLog.async_update_llm_data", breaks_in_ha_version="2027.6")\n'
+        b"    def old_update(self, data):\n"
+        b"        pass\n"
+    )
+    records = list(extract_from_source("homeassistant/components/conversation/chat_log.py", source))
+    rules = {r["id"]: r for r in build_rules(records, "2026.1")}
+    rule = rules["core-call-chatlog-old-update"]
+    assert rule["matchable"] is True
+    assert rule["match"] == {
+        "type": "call",
+        "names": ["old_update"],
+        "modules": ["homeassistant.components.conversation.chat_log.ChatLog"],
+    }
+    assert rule["symbol"] == "ChatLog.old_update"
+    assert rule["replacement"] == "ChatLog.async_update_llm_data"
+    assert "uses `ChatLog.old_update`" in rule["message"]
+    assert not rule["message"].startswith("ChatLog.async_update_llm_data")
+
+
+def test_wrapper_variable_in_report_usage_is_rejected():
+    source = (
+        b"from homeassistant.helpers.frame import report_usage\n\n"
+        b"def _report(what: str) -> None:\n"
+        b'    report_usage(what, breaks_in_ha_version="2027.12")\n'
+    )
+    records = list(extract_from_source("homeassistant/helpers/device_registry.py", source))
+    assert records == []
+    assert build_rules(records, "2026.1") == []
 
 
 def test_the_denylist_still_applies_to_a_pinned_symbol():
@@ -751,11 +800,33 @@ def test_a_rule_core_stopped_declaring_is_kept_while_its_removal_is_ahead():
     marker goes at the moment the rule matters most."""
     kept = retain_vanished(
         [], _previous(VANISHED), floor="2026.9", core_version="2026.10.0dev0",
-        discarded=[],
+        discarded=[], retained_date="2026-10-01",
     )
     assert [r["id"] for r in kept] == ["core-call-async-extract-entity-ids"]
     assert kept[0]["retained_since"] == "2026.10.0dev0"
+    assert kept[0]["retained_date"] == "2026-10-01"
+    assert kept[0]["retain_reason"] == "core_deleted"
     assert kept[0]["expired"] is False
+
+
+def test_retained_rule_marks_gate_rejected_when_source_was_downgraded():
+    prose_replacement = {
+        "id": "core-prose-something",
+        "symbol": "calls something",
+        "matchable": False,
+        "source": VANISHED["source"],
+    }
+    kept = retain_vanished(
+        [prose_replacement],
+        _previous(VANISHED),
+        floor="2026.9",
+        core_version="2026.10.0dev0",
+        discarded=[],
+        retained_date="2026-10-01",
+    )
+    assert len(kept) == 1
+    assert kept[0]["retain_reason"] == "gate_rejected"
+    assert kept[0]["retained_date"] == "2026-10-01"
 
 
 def test_the_version_retention_started_is_stamped_once():

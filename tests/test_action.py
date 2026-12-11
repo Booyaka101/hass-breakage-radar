@@ -130,3 +130,30 @@ def test_the_branding_is_one_marketplace_accepts(action):
 def test_it_has_a_name_and_an_author(action):
     assert action["name"].strip()
     assert action["author"].strip()
+
+
+def test_action_declares_expected_inputs_and_outputs(action):
+    assert action["inputs"]["python-version"]["default"] == "3.14"
+    for name in ("diff-base", "baseline", "sarif-file"):
+        assert name in action["inputs"]
+        assert action["inputs"][name]["required"] is False
+    for name in ("findings-count", "blocking-count", "complete", "sarif-file", "json-file"):
+        assert name in action["outputs"]
+        assert action["outputs"][name]["value"].startswith("${{ steps.scan.outputs.")
+
+
+def test_pre_commit_hooks_yaml_matches_cli_entry(repo_root):
+    import tomllib
+
+    hooks = yaml.safe_load((repo_root / ".pre-commit-hooks.yaml").read_text(encoding="utf-8"))
+    pyproject = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
+    scripts = pyproject["project"]["scripts"]
+
+    assert isinstance(hooks, list) and len(hooks) == 1
+    hook = hooks[0]
+    assert hook["id"] == "breakage-radar-check"
+    assert hook["entry"] == "breakage-radar-check"
+    assert hook["entry"] in scripts
+    assert hook["language"] == "python"
+    assert hook["pass_filenames"] is False
+    assert hook["types_or"] == ["python", "javascript", "ts"]

@@ -21,7 +21,9 @@ from __future__ import annotations
 import argparse
 import collections
 import html
+import json
 import sys
+import urllib.parse
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -88,6 +90,11 @@ def validate_index(payload: dict[str, Any]) -> list[str]:
                 isinstance(value, str) and value for value in scan
             ):
                 problems.append(f"invalid release scan for {domain!r}")
+    for optional_list in ("unverified_minified_cards", "zero_file_card_scans", "ambiguous_card_names"):
+        if optional_list in payload:
+            items = payload[optional_list]
+            if not isinstance(items, list) or not all(isinstance(v, str) for v in items):
+                problems.append(f"{optional_list} must be a list of strings")
 
     rule_ids = {r.get("id") for r in payload.get("rules", []) if isinstance(r, dict)}
     for rule in payload.get("rules", []):
@@ -177,6 +184,7 @@ def build_payload(
     integrations: list[dict[str, Any]] = []
     clean_domains: list[str] = []
     clean_cards: list[str] = []
+    unverified_minified_cards: list[str] = []
     zero_file_card_scans: set[str] = set()
     card_repos: dict[str, set[str]] = collections.defaultdict(set)
     unreachable: list[str] = []
@@ -246,16 +254,24 @@ def build_payload(
             release_scans[domain] = [full_name, ref.removeprefix(prefix), release_scan["version"]]
 
         if not findings:
-            counts["clean"] += 1
+            if full_name in catalog_by_name:
+                counts["clean"] += 1
             if domain:
                 clean_domains.append(domain)
             elif category == "plugin":
                 # Cards have no domain; the installed-card lookup joins on the
                 # repository basename, which is the directory HACS installs to.
                 basename = full_name.rsplit("/", 1)[-1].lower()
-                clean_cards.append(basename)
-                if record.get("files_scanned") == 0:
-                    zero_file_card_scans.add(basename)
+                is_unverified = (
+                    (record.get("skipped_minified") or 0) > 0
+                    or record.get("files_scanned") == 0
+                )
+                if is_unverified:
+                    unverified_minified_cards.append(basename)
+                    if record.get("files_scanned") == 0:
+                        zero_file_card_scans.add(basename)
+                else:
+                    clean_cards.append(basename)
             continue
 
         counts["affected"] += 1
@@ -265,24 +281,33 @@ def build_payload(
             rule_repos[rule_id] += 1
 
         findings.sort(key=lambda f: (parse_version(f["breaks_in"]), f["file"], f["line"]))
-        entry = {
+        domains = record.get("domains") or ([domain] if domain else [])
+        entry: dict[str, Any] = {
             "full_name": full_name,
             "category": category,
             "domain": domain,
-            "domains": record.get("domains", [domain] if domain else []),
-            "version": record.get("version", ""),
-            "ref": record.get("ref", ""),
             "stargazers_count": catalog_entry.get(
                 "stargazers_count", record.get("stargazers_count", 0)
             ),
             "repo_url": f"https://github.com/{full_name}",
-            "scanned_utc": record.get("scanned_utc", ""),
             "earliest_breaks_in": findings[0]["breaks_in"],
             **_dated(findings[0]["breaks_in"], today),
             "findings": findings,
         }
+        if domains and domains != ([domain] if domain else []):
+            entry["domains"] = domains
+        if record.get("version"):
+            entry["version"] = record["version"]
+        if record.get("ref"):
+            entry["ref"] = record["ref"]
+        if record.get("scanned_utc"):
+            entry["scanned_utc"] = record["scanned_utc"]
         if record.get("upstream"):
-            entry["upstream"] = record["upstream"]
+            upstream_clean = {
+                k: v for k, v in record["upstream"].items() if v is not None and v != ""
+            }
+            if upstream_clean:
+                entry["upstream"] = upstream_clean
         integrations.append(entry)
 
     integrations.sort(
@@ -295,7 +320,7 @@ def build_payload(
 
     published_rules = []
     for rule in pending_rules:
-        entry = dict(rule)
+        entry = {k: v for k, v in rule.items() if v is not None and v != ""}
         entry["hits"] = rule_hits.get(rule["id"], 0)
         entry["repos_hit"] = rule_repos.get(rule["id"], 0)
         published_rules.append(entry)
@@ -311,20 +336,23 @@ def build_payload(
     current_release_scans = {
         domain: scan for domain, scan in release_scans.items() if len(domain_repos[domain]) == 1
     }
-    return {
+    ambiguous_cards = sorted(name for name, names in card_repos.items() if len(names) > 1)
+    core_sha = rules_doc.get("core_tarball_sha256", "")
+    catalog_source = catalog_doc.get("source", "")
+    payload: dict[str, Any] = {
         "schema": SCHEMA_VERSION,
         "generated_utc": generated,
         "index_url": INDEX_URL,
         "core_version": current,
-        "latest_release": rules_doc.get("latest_release"),
-        "rc_release": rules_doc.get("rc_release"),
+        **({"latest_release": rules_doc["latest_release"]} if rules_doc.get("latest_release") else {}),
+        **({"rc_release": rules_doc["rc_release"]} if rules_doc.get("rc_release") else {}),
         # Published so a consumer can tell a floor resolved from PyPI from one
         # that degraded to a heuristic, rather than that only reaching whoever
         # reads the crawl log.
         "pending_floor": floor,
         "pending_floor_source": floor_source,
-        "core_tarball_sha256": rules_doc.get("core_tarball_sha256", ""),
-        "catalog_source": catalog_doc.get("source", ""),
+        **({"core_tarball_sha256": core_sha} if core_sha else {}),
+        **({"catalog_source": catalog_source} if catalog_source else {}),
         "coverage": {
             "catalog_total": len(catalog_by_name),
             # Only repositories still in the catalogue. A renamed or delisted
@@ -381,10 +409,105 @@ def build_payload(
         **({"release_scans": current_release_scans} if current_release_scans else {}),
         "clean_domains": sorted(set(clean_domains)),
         "clean_cards": sorted(set(clean_cards)),
-        "zero_file_card_scans": sorted(zero_file_card_scans),
-        "ambiguous_card_names": sorted(name for name, repos in card_repos.items() if len(repos) > 1),
+        **({"unverified_minified_cards": sorted(set(unverified_minified_cards))} if unverified_minified_cards else {}),
+        **({"zero_file_card_scans": sorted(zero_file_card_scans)} if zero_file_card_scans else {}),
+        **({"ambiguous_card_names": ambiguous_cards} if ambiguous_cards else {}),
         "unreachable_domains": sorted(set(unreachable)),
     }
+    return payload
+
+
+def build_rules_history(
+    rules_doc: dict[str, Any],
+    *,
+    now: str | None = None,
+) -> dict[str, Any]:
+    """Build the expired-rules archive sidecar for laggard upgraders."""
+    generated = now or utc_now_iso()
+    floor, floor_source = floor_from_payload(rules_doc)
+    expired_rules = [
+        {k: v for k, v in rule.items() if v is not None and v != ""}
+        for rule in rules_doc.get("rules", [])
+        if not is_pending(rule["breaks_in"], floor)
+    ]
+    expired_rules.sort(key=lambda r: (parse_version(r["breaks_in"]), r["id"]))
+    return {
+        "schema": SCHEMA_VERSION,
+        "generated_utc": generated,
+        "core_version": rules_doc.get("core_version", ""),
+        "pending_floor": floor,
+        "pending_floor_source": floor_source,
+        "rules_count": len(expired_rules),
+        "rules": expired_rules,
+    }
+
+
+def write_rules_history(output_dir: Path, payload: dict[str, Any]) -> Path:
+    """Write ``rules-history.json`` to ``output_dir``."""
+    return write_json(output_dir / "rules-history.json", payload, indent=1)
+
+
+def build_badges(
+    payload: dict[str, Any],
+    findings_doc: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a compact Shields.io-ready per-repository summary."""
+    repos: dict[str, dict[str, Any]] = {}
+    for entry in payload.get("integrations", []):
+        full_name = entry["full_name"]
+        count = len(entry.get("findings") or [])
+        earliest = entry.get("earliest_breaks_in", "")
+        days = entry.get("days_until")
+        if days is not None and days < 0:
+            color = "red"
+        elif days is not None and days <= 90:
+            color = "orange"
+        else:
+            color = "yellow"
+        repos[full_name] = {
+            "schemaVersion": 1,
+            "label": "breakage radar",
+            "message": f"{earliest} ({count} finding{'s' if count != 1 else ''})",
+            "color": color,
+            "status": "affected",
+            "breaks_in": earliest,
+            "findings": count,
+        }
+    if findings_doc is not None:
+        for full_name, record in sorted(findings_doc.get("repos", {}).items()):
+            if full_name in repos or record.get("status") != "scanned" or record.get("findings"):
+                continue
+            category = record.get("category") or "integration"
+            is_unverified = category == "plugin" and (
+                (record.get("skipped_minified") or 0) > 0
+                or record.get("files_scanned") == 0
+            )
+            if is_unverified:
+                repos[full_name] = {
+                    "schemaVersion": 1,
+                    "label": "breakage radar",
+                    "message": "unverified (minified)",
+                    "color": "lightgrey",
+                    "status": "unverified_minified",
+                }
+            else:
+                repos[full_name] = {
+                    "schemaVersion": 1,
+                    "label": "breakage radar",
+                    "message": "clean",
+                    "color": "brightgreen",
+                    "status": "clean",
+                }
+    return {
+        "schema": SCHEMA_VERSION,
+        "generated_utc": payload.get("generated_utc") or utc_now_iso(),
+        "repos": dict(sorted(repos.items())),
+    }
+
+
+def write_badges(output_dir: Path, payload: dict[str, Any]) -> Path:
+    """Write ``badges.json`` to ``output_dir``."""
+    return write_json(output_dir / "badges.json", payload, indent=None)
 
 
 # --------------------------------------------------------------------------- #
@@ -458,6 +581,30 @@ footer {{ max-width:1180px; margin:0 auto; padding:0 20px 50px; color:var(--mute
 .cat {{ font-size:11px; font-weight:600; padding:1px 7px; border-radius:999px;
   border:1px solid var(--line); color:var(--muted); margin-left:6px;
   text-transform:uppercase; letter-spacing:.05em; }}
+.badge {{ font-size:11px; font-weight:600; padding:1px 7px; border-radius:999px;
+  border:1px solid var(--line); color:var(--muted); margin-left:6px;
+  display:inline-block; vertical-align:middle; }}
+.badge-archived {{ color:var(--bad); border-color:var(--bad); }}
+.badge-issue {{ color:var(--warn); border-color:var(--warn); }}
+.badge-pr {{ color:var(--ok); border-color:var(--ok); }}
+.badge-draft {{ color:var(--accent); border-color:var(--accent); background:transparent; cursor:pointer; font-family:inherit; }}
+.replacement {{ display:block; color:var(--ok); margin-top:2px; }}
+.hint {{ color:var(--ok); }}
+.stack-panel {{ background:var(--panel); border:1px solid var(--line);
+  border-radius:10px; padding:14px 16px; margin:0 0 18px; }}
+.stack-panel summary {{ cursor:pointer; font-weight:600; }}
+.stack-panel textarea {{ width:100%; background:var(--bg); color:var(--ink);
+  border:1px solid var(--line); border-radius:8px; padding:8px 10px;
+  font:inherit; margin:8px 0; resize:vertical; }}
+.stack-actions {{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }}
+.stack-actions button {{ background:var(--panel); color:var(--ink);
+  border:1px solid var(--line); border-radius:8px; padding:7px 12px;
+  font:inherit; cursor:pointer; }}
+.stack-actions button:hover {{ border-color:var(--accent); }}
+.verdict {{ margin-top:10px; padding:10px 12px; border-radius:8px;
+  border:1px solid var(--line); font-size:13.5px; }}
+.verdict.ok {{ border-color:var(--ok); }}
+.verdict.warn {{ border-color:var(--warn); }}
 .hero {{ margin:-8px 0 0; font-size:16px; }}
 .hero b {{ color:var(--warn); font-size:18px; }}
 .cta {{ margin:14px 0 0; max-width:70ch; }}
@@ -488,6 +635,22 @@ details.bucket[open] > summary {{ margin-bottom:16px; }}
   <a href="https://github.com/Booyaka101/hass-breakage-radar">source and the rules</a>.</p>
 </header>
 <main>
+  <details class="stack-panel" id="my-stack">
+    <summary>My Installed Stack &amp; Upgrade Check ("Safe to Upgrade to 2027.X?")</summary>
+    <p class="note">Runs 100% in your browser with zero uploads. Paste integration domains, <code>owner/repo</code> slugs, or Breakage Radar diagnostics JSON.</p>
+    <textarea id="stack-input" rows="2" placeholder="Paste domains (e.g. ble_monitor, hacs), owner/repo slugs, or Breakage Radar diagnostics JSON..." aria-label="My Installed Stack"></textarea>
+    <div class="stack-actions">
+      <select id="target-release" aria-label="Safe to Upgrade Target">
+        <option value="">Any target release</option>
+        {target_options}
+      </select>
+      <button type="button" id="stack-apply">Apply Stack</button>
+      <button type="button" id="stack-clear">Clear</button>
+      <button type="button" id="stack-share">Copy Share Link</button>
+      <span id="stack-share-status" class="note" style="margin:0;"></span>
+    </div>
+    <div id="stack-verdict" class="verdict" hidden></div>
+  </details>
   <div class="controls">
     <input id="q" type="search" placeholder="Filter by repository, domain or rule&hellip;"
            aria-label="Filter">
@@ -500,6 +663,10 @@ details.bucket[open] > summary {{ margin-bottom:16px; }}
       <option value="">All confidences</option>
       <option value="high">High only</option>
       <option value="medium">High + medium</option>
+    </select>
+    <select id="rule-filter" aria-label="Rule Explorer">
+      <option value="">All rules (Rule Explorer)</option>
+      {rule_options}
     </select>
   </div>
 {sections}
@@ -515,22 +682,155 @@ details.bucket[open] > summary {{ margin-bottom:16px; }}
   from a different module when the receiver is only known at runtime.</p>
   <p>{gap}</p>
 </footer>
+<script id="radar-stack-meta" type="application/json">{stack_meta}</script>
 <script>
 const q = document.getElementById('q'), conf = document.getElementById('conf');
 const cat = document.getElementById('cat');
+const ruleFilter = document.getElementById('rule-filter');
+const stackInput = document.getElementById('stack-input');
+const targetRelease = document.getElementById('target-release');
+const stackVerdict = document.getElementById('stack-verdict');
+const stackPanel = document.getElementById('my-stack');
+const stackMeta = JSON.parse(document.getElementById('radar-stack-meta').textContent || '{{}}');
 const RANK = {{high: 3, medium: 2, low: 1, info: 0}};
+
+function parseVer(v) {{
+  return String(v || '').split('.').map(p => {{
+    const m = /^\\d+/.exec(p);
+    return m ? parseInt(m[0], 10) : 9999;
+  }});
+}}
+function cmpVer(a, b) {{
+  const pa = parseVer(a), pb = parseVer(b);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {{
+    const da = pa[i] || 0, db = pb[i] || 0;
+    if (da !== db) return da - db;
+  }}
+  return 0;
+}}
+function parseStackTokens(raw) {{
+  const text = (raw || '').trim();
+  const tokens = new Set();
+  if (!text) return tokens;
+  if (text.startsWith('{{')) {{
+    try {{
+      const parsed = JSON.parse(text);
+      const data = (parsed && typeof parsed.data === 'object') ? parsed.data : parsed;
+      const addKey = v => {{ if (typeof v === 'string' && v.trim()) tokens.add(v.trim().toLowerCase()); }};
+      if (data && typeof data === 'object') {{
+        const installed = data.summary && data.summary.installed_versions;
+        if (installed && typeof installed === 'object') Object.keys(installed).forEach(addKey);
+        ['not_analysed', 'clean'].forEach(k => {{
+          if (data.summary && Array.isArray(data.summary[k])) data.summary[k].forEach(addKey);
+          if (data.cards && Array.isArray(data.cards[k])) data.cards[k].forEach(addKey);
+        }});
+        if (data.cards && Array.isArray(data.cards.affected)) data.cards.affected.forEach(addKey);
+        if (Array.isArray(data.findings)) data.findings.forEach(f => {{ if (f) addKey(f.domain); }});
+        if (data.coverage && data.coverage.integrations && data.coverage.integrations.components) {{
+          Object.keys(data.coverage.integrations.components).forEach(addKey);
+        }}
+        if (data.coverage && data.coverage.cards && data.coverage.cards.components) {{
+          Object.keys(data.coverage.cards.components).forEach(addKey);
+        }}
+      }}
+      if (tokens.size > 0) return tokens;
+    }} catch (_err) {{}}
+  }}
+  text.split(/[\\s,;]+/).forEach(part => {{
+    const clean = part.trim().toLowerCase();
+    if (clean) tokens.add(clean);
+  }});
+  return tokens;
+}}
+function saveStackState() {{
+  try {{
+    localStorage.setItem('hbr_installed_stack', stackInput.value);
+    localStorage.setItem('hbr_target_release', targetRelease.value);
+    if (ruleFilter) localStorage.setItem('hbr_rule_filter', ruleFilter.value);
+  }} catch (_err) {{}}
+}}
+function loadStackState() {{
+  const params = new URLSearchParams(location.hash.replace(/^#/, ''));
+  let hasHash = false;
+  if (params.has('stack')) {{ stackInput.value = params.get('stack') || ''; hasHash = true; }}
+  if (params.has('target')) {{ targetRelease.value = params.get('target') || ''; hasHash = true; }}
+  if (params.has('rule') && ruleFilter) {{ ruleFilter.value = params.get('rule') || ''; }}
+  if (!hasHash) {{
+    try {{
+      const savedStack = localStorage.getItem('hbr_installed_stack');
+      const savedTarget = localStorage.getItem('hbr_target_release');
+      const savedRule = localStorage.getItem('hbr_rule_filter');
+      if (savedStack) stackInput.value = savedStack;
+      if (savedTarget) targetRelease.value = savedTarget;
+      if (savedRule && ruleFilter) ruleFilter.value = savedRule;
+    }} catch (_err) {{}}
+  }}
+  if (stackInput.value.trim() || targetRelease.value) stackPanel.open = true;
+}}
+function updateVerdict(tokens, target, matchedRepos) {{
+  if (!tokens.size && !target) {{
+    stackVerdict.hidden = true;
+    stackVerdict.className = 'verdict';
+    stackVerdict.textContent = '';
+    return;
+  }}
+  const cleanSet = new Set([...(stackMeta.clean_domains || []), ...(stackMeta.clean_cards || [])]);
+  const minSet = new Set(stackMeta.unverified_minified_cards || []);
+  const unreachSet = new Set(stackMeta.unreachable_domains || []);
+  let cleanHits = 0, minHits = 0, unreachHits = 0;
+  tokens.forEach(t => {{
+    const tail = t.includes('/') ? t.split('/').pop() : t;
+    if (cleanSet.has(t) || cleanSet.has(tail)) cleanHits++;
+    else if (minSet.has(t) || minSet.has(tail)) minHits++;
+    else if (unreachSet.has(t) || unreachSet.has(tail)) unreachHits++;
+  }});
+  stackVerdict.hidden = false;
+  const scopeLabel = target ? ('up to Home Assistant ' + target) : 'across tracked releases';
+  if (matchedRepos.size === 0) {{
+    stackVerdict.className = 'verdict ok';
+    const extra = [];
+    if (cleanHits) extra.push(cleanHits + ' clean in index');
+    if (minHits) extra.push(minHits + ' unverified minified card(s)');
+    if (unreachHits) extra.push(unreachHits + ' unreachable in index');
+    const detail = extra.length ? ' (' + extra.join(', ') + ')' : '';
+    stackVerdict.textContent = (tokens.size
+      ? 'No known index blockers for your ' + tokens.size + ' stack item(s) ' + scopeLabel + detail + '.'
+      : 'No known index blockers ' + scopeLabel + '.')
+      + ' Note: static index coverage is not a guarantee for local or unverified code.';
+  }} else {{
+    stackVerdict.className = 'verdict warn';
+    stackVerdict.textContent = matchedRepos.size + ' affected repositor'
+      + (matchedRepos.size === 1 ? 'y' : 'ies') + ' found ' + scopeLabel
+      + (tokens.size ? ' matching your ' + tokens.size + ' stack item(s).' : '.');
+  }}
+}}
 function apply() {{
   const needle = q.value.trim().toLowerCase();
   const floor = conf.value ? RANK[conf.value] : 0;
+  const wantedRule = ruleFilter ? ruleFilter.value : '';
+  const stackTokens = parseStackTokens(stackInput ? stackInput.value : '');
+  const target = targetRelease ? targetRelease.value : '';
+  const matchedRepos = new Set();
   document.querySelectorAll('section.release:not(.deadline)').forEach(section => {{
     let shown = 0;
     section.querySelectorAll('tbody tr').forEach(row => {{
       const okText = !needle || row.dataset.search.includes(needle);
       const okConf = RANK[row.dataset.conf] >= floor;
       const okCat = !cat.value || row.dataset.cat === cat.value;
-      const visible = okText && okConf && okCat;
+      const okRule = !wantedRule || (row.dataset.rules || '').split(' ').includes(wantedRule);
+      const okStack = !stackTokens.size ||
+        stackTokens.has(row.dataset.domain || '') ||
+        stackTokens.has(row.dataset.repo || '') ||
+        stackTokens.has(row.dataset.card || '');
+      const rel = row.dataset.release || '';
+      const okTarget = !target || (/^\\d{{4}}\\.\\d+/.test(rel) && cmpVer(rel, target) <= 0);
+      const visible = okText && okConf && okCat && okRule && okStack && okTarget;
       row.hidden = !visible;
-      if (visible) shown++;
+      if (visible) {{
+        shown++;
+        matchedRepos.add(row.dataset.repo || row.dataset.domain || '');
+      }}
     }});
     section.hidden = shown === 0;
     const counter = section.querySelector('.pill');
@@ -539,10 +839,11 @@ function apply() {{
   // Nothing under these matched a repository, and both dropdowns are about
   // matches, so either one narrows the board past what this bucket can answer.
   const deadlines = !cat.value && !conf.value;
+  const extraFiltersClear = !wantedRule && !stackTokens.size && !target;
   document.querySelectorAll('section.deadline').forEach(section => {{
     let shown = 0;
     section.querySelectorAll('li').forEach(item => {{
-      const visible = deadlines &&
+      const visible = deadlines && extraFiltersClear &&
         (!needle || item.dataset.search.includes(needle));
       item.hidden = !visible;
       if (visible) shown++;
@@ -555,11 +856,230 @@ function apply() {{
     const sections = bucket.querySelectorAll('section.release');
     bucket.hidden = sections.length > 0 &&
       Array.from(sections).every(s => s.hidden);
+    if (bucket.tagName === 'DETAILS' && (stackTokens.size || target || wantedRule || needle) && !bucket.hidden) {{
+      bucket.open = true;
+    }}
   }});
+  updateVerdict(stackTokens, target, matchedRepos);
 }}
+loadStackState();
 q.addEventListener('input', apply);
 cat.addEventListener('change', apply);
 conf.addEventListener('change', apply);
+if (ruleFilter) ruleFilter.addEventListener('change', () => {{ saveStackState(); document.addEventListener('click', ev => {{
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
+  if (!btn) return;
+  const row = btn.closest('tr');
+  if (!row) return;
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
+  if (!repoUrl) return;
+  const release = row.dataset.release || '';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+  const firstId = ruleIds[0] || '';
+  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
+  const symbol = firstMeta.symbol || firstId || 'deprecated API';
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
+  const lines = [
+    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
+    ''
+  ];
+  if (version) lines.push('Scanned version: `' + version + '`');
+  lines.push('', 'Findings:');
+  hitEls.forEach(el => {{
+    const code = el.querySelector('code');
+    const a = el.querySelector('a');
+    if (code && a) {{
+      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+    }} else if (el.textContent) {{
+      lines.push('- ' + el.textContent.trim());
+    }}
+  }});
+  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
+  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
+  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
+  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
+  window.open(url, '_blank', 'noopener');
+}});
+apply(); }});
+if (targetRelease) targetRelease.addEventListener('change', () => {{ saveStackState(); document.addEventListener('click', ev => {{
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
+  if (!btn) return;
+  const row = btn.closest('tr');
+  if (!row) return;
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
+  if (!repoUrl) return;
+  const release = row.dataset.release || '';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+  const firstId = ruleIds[0] || '';
+  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
+  const symbol = firstMeta.symbol || firstId || 'deprecated API';
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
+  const lines = [
+    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
+    ''
+  ];
+  if (version) lines.push('Scanned version: `' + version + '`');
+  lines.push('', 'Findings:');
+  hitEls.forEach(el => {{
+    const code = el.querySelector('code');
+    const a = el.querySelector('a');
+    if (code && a) {{
+      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+    }} else if (el.textContent) {{
+      lines.push('- ' + el.textContent.trim());
+    }}
+  }});
+  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
+  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
+  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
+  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
+  window.open(url, '_blank', 'noopener');
+}});
+apply(); }});
+document.getElementById('stack-apply').addEventListener('click', () => {{ saveStackState(); document.addEventListener('click', ev => {{
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
+  if (!btn) return;
+  const row = btn.closest('tr');
+  if (!row) return;
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
+  if (!repoUrl) return;
+  const release = row.dataset.release || '';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+  const firstId = ruleIds[0] || '';
+  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
+  const symbol = firstMeta.symbol || firstId || 'deprecated API';
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
+  const lines = [
+    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
+    ''
+  ];
+  if (version) lines.push('Scanned version: `' + version + '`');
+  lines.push('', 'Findings:');
+  hitEls.forEach(el => {{
+    const code = el.querySelector('code');
+    const a = el.querySelector('a');
+    if (code && a) {{
+      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+    }} else if (el.textContent) {{
+      lines.push('- ' + el.textContent.trim());
+    }}
+  }});
+  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
+  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
+  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
+  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
+  window.open(url, '_blank', 'noopener');
+}});
+apply(); }});
+document.getElementById('stack-clear').addEventListener('click', () => {{
+  stackInput.value = '';
+  targetRelease.value = '';
+  if (ruleFilter) ruleFilter.value = '';
+  saveStackState();
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  document.addEventListener('click', ev => {{
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
+  if (!btn) return;
+  const row = btn.closest('tr');
+  if (!row) return;
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
+  if (!repoUrl) return;
+  const release = row.dataset.release || '';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+  const firstId = ruleIds[0] || '';
+  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
+  const symbol = firstMeta.symbol || firstId || 'deprecated API';
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
+  const lines = [
+    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
+    ''
+  ];
+  if (version) lines.push('Scanned version: `' + version + '`');
+  lines.push('', 'Findings:');
+  hitEls.forEach(el => {{
+    const code = el.querySelector('code');
+    const a = el.querySelector('a');
+    if (code && a) {{
+      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+    }} else if (el.textContent) {{
+      lines.push('- ' + el.textContent.trim());
+    }}
+  }});
+  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
+  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
+  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
+  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
+  window.open(url, '_blank', 'noopener');
+}});
+apply();
+}});
+document.getElementById('stack-share').addEventListener('click', () => {{
+  saveStackState();
+  const params = new URLSearchParams();
+  if (stackInput.value.trim()) params.set('stack', stackInput.value.trim());
+  if (targetRelease.value) params.set('target', targetRelease.value);
+  if (ruleFilter && ruleFilter.value) params.set('rule', ruleFilter.value);
+  location.hash = params.toString();
+  const status = document.getElementById('stack-share-status');
+  if (navigator.clipboard && navigator.clipboard.writeText) {{
+    navigator.clipboard.writeText(location.href).then(
+      () => {{ status.textContent = 'Link copied to clipboard.'; }},
+      () => {{ status.textContent = 'URL hash updated.'; }}
+    );
+  }} else {{
+    status.textContent = 'URL hash updated.';
+  }}
+  document.addEventListener('click', ev => {{
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
+  if (!btn) return;
+  const row = btn.closest('tr');
+  if (!row) return;
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
+  if (!repoUrl) return;
+  const release = row.dataset.release || '';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+  const firstId = ruleIds[0] || '';
+  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
+  const symbol = firstMeta.symbol || firstId || 'deprecated API';
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
+  const lines = [
+    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
+    ''
+  ];
+  if (version) lines.push('Scanned version: `' + version + '`');
+  lines.push('', 'Findings:');
+  hitEls.forEach(el => {{
+    const code = el.querySelector('code');
+    const a = el.querySelector('a');
+    if (code && a) {{
+      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+    }} else if (el.textContent) {{
+      lines.push('- ' + el.textContent.trim());
+    }}
+  }});
+  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
+  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
+  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
+  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
+  window.open(url, '_blank', 'noopener');
+}});
+apply();
+}});
 document.querySelectorAll('table').forEach(table => {{
   table.querySelectorAll('th').forEach((th, column) => {{
     th.addEventListener('click', () => {{
@@ -578,6 +1098,43 @@ document.querySelectorAll('table').forEach(table => {{
       rows.forEach(r => body.appendChild(r));
     }});
   }});
+}});
+document.addEventListener('click', ev => {{
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
+  if (!btn) return;
+  const row = btn.closest('tr');
+  if (!row) return;
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
+  if (!repoUrl) return;
+  const release = row.dataset.release || '';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+  const firstId = ruleIds[0] || '';
+  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
+  const symbol = firstMeta.symbol || firstId || 'deprecated API';
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
+  const lines = [
+    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
+    ''
+  ];
+  if (version) lines.push('Scanned version: `' + version + '`');
+  lines.push('', 'Findings:');
+  hitEls.forEach(el => {{
+    const code = el.querySelector('code');
+    const a = el.querySelector('a');
+    if (code && a) {{
+      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+    }} else if (el.textContent) {{
+      lines.push('- ' + el.textContent.trim());
+    }}
+  }});
+  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
+  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
+  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
+  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
+  window.open(url, '_blank', 'noopener');
 }});
 apply();
 </script>
@@ -666,6 +1223,113 @@ def _relative(days: int) -> str:
     return f"{-days} days ago"
 
 
+def _replacement_markup(rule: dict[str, Any]) -> str:
+    replacement = str(rule.get("replacement") or "").strip()
+    if not replacement:
+        return ""
+    if replacement.startswith(("http://", "https://")):
+        return f'<a href="{html.escape(replacement)}">{html.escape(replacement)}</a>'
+    return f"<code>{html.escape(replacement)}</code>"
+
+
+def _finding_permalink(integration: dict[str, Any], finding: dict[str, Any]) -> str:
+    """Build a GitHub blob permalink for a finding when ref and file are known."""
+    repo_url = (integration.get("repo_url") or "").rstrip("/")
+    raw_ref = integration.get("ref") or ""
+    if raw_ref.startswith("refs/tags/"):
+        tree_ref = raw_ref.removeprefix("refs/tags/")
+    elif raw_ref.startswith("refs/heads/"):
+        tree_ref = raw_ref.removeprefix("refs/heads/")
+    else:
+        tree_ref = raw_ref or ((integration.get("upstream") or {}).get("default_branch") or "")
+    file_path = str(finding.get("file") or "").lstrip("/")
+    if not (repo_url and tree_ref and file_path):
+        return ""
+    encoded_ref = urllib.parse.quote(tree_ref, safe="/")
+    encoded_file = urllib.parse.quote(file_path, safe="/")
+    line = finding.get("line")
+    anchor = f"#L{line}" if isinstance(line, int) and line > 0 else ""
+    return f"{repo_url}/blob/{encoded_ref}/{encoded_file}{anchor}"
+
+
+def _draft_issue_url(
+    integration: dict[str, Any],
+    release: str,
+    hits: list[dict[str, Any]],
+    rules_by_id: dict[str, Any],
+) -> str:
+    """Build an opt-in pre-filled GitHub new-issue URL for a human to review."""
+    repo_url = (integration.get("repo_url") or "").rstrip("/")
+    first = hits[0]
+    first_rule = rules_by_id.get(first.get("rule_id"), {})
+    symbol = first_rule.get("symbol") or first.get("rule_id") or "deprecated API"
+    title = f"Home Assistant {release} removal: {symbol}"
+    lines = [
+        f"Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **{release}**.",
+        "",
+    ]
+    if integration.get("version"):
+        lines.append(f"Scanned version: `{integration['version']}`")
+    lines.append("")
+    lines.append("Findings:")
+    for hit in hits[:5]:
+        link = _finding_permalink(integration, hit)
+        loc = f"[{hit['file']}:{hit['line']}]({link})" if link else f"`{hit['file']}:{hit['line']}`"
+        lines.append(f"- `{hit['rule_id']}` at {loc}")
+    if len(hits) > 5:
+        lines.append(f"- ... and {len(hits) - 5} more")
+    if first_rule.get("message"):
+        lines.extend(["", f"Details: {clip(str(first_rule['message']), 300)}"])
+    if first_rule.get("replacement"):
+        lines.append(f"Suggested replacement: `{first_rule['replacement']}`")
+    source = first_rule.get("source_url") or first_rule.get("source")
+    if source:
+        lines.append(f"Reference: {source}")
+    query = urllib.parse.urlencode({"title": title, "body": "\n".join(lines)})
+    return f"{repo_url}/issues/new?{query}"
+
+
+def _upstream_badges(
+    integration: dict[str, Any],
+    release: str,
+    hits: list[dict[str, Any]],
+    rules_by_id: dict[str, Any],
+) -> str:
+    """Render upstream issue, fix PR, archived, or opt-in draft issue badges."""
+    upstream = integration.get("upstream")
+    if not isinstance(upstream, dict) or not upstream:
+        return ""
+    parts: list[str] = []
+    if upstream.get("archived"):
+        parts.append('<span class="badge badge-archived">archived</span>')
+    report = upstream.get("report")
+    if isinstance(report, dict) and report.get("url") and report.get("number"):
+        state = html.escape(str(report.get("state") or "open"))
+        parts.append(
+            f'<a class="badge badge-issue" href="{html.escape(str(report["url"]))}">'
+            f'issue #{report["number"]} ({state})</a>'
+        )
+    fix_pr = upstream.get("fix_pr")
+    if isinstance(fix_pr, dict) and fix_pr.get("url") and fix_pr.get("number"):
+        pr_state = "merged" if fix_pr.get("merged_at") else str(fix_pr.get("state") or "open")
+        parts.append(
+            f'<a class="badge badge-pr" href="{html.escape(str(fix_pr["url"]))}">'
+            f'PR #{fix_pr["number"]} ({html.escape(pr_state)})</a>'
+        )
+    if (
+        upstream.get("issues_enabled") is True
+        and not upstream.get("archived")
+        and not report
+        and not fix_pr
+        and hits
+    ):
+        parts.append(
+            '<button type="button" class="badge badge-draft" data-draft="1" '
+            'title="Open a pre-filled GitHub issue">Draft GitHub Issue</button>'
+        )
+    return "".join(parts)
+
+
 def rule_item(rule_id: str, rule: dict[str, Any], today: date) -> str:
     """One entry in a release section's rule list.
 
@@ -678,6 +1342,8 @@ def rule_item(rule_id: str, rule: dict[str, Any], today: date) -> str:
     if reports_before_removal(reports_in, rule.get("breaks_in", "")):
         said = describe_report(reports_in, days_until(reports_in, today))
         note = f'<span class="reports">{html.escape(said)}</span>'
+    rep_markup = _replacement_markup(rule)
+    rep_note = f'<span class="replacement">Replacement: {rep_markup}</span>' if rep_markup else ""
     # A core rule cites a file and a line, which is not a link, and the
     # GitHub blob it does carry is the one worth following.
     source = rule.get("source_url") or rule.get("source") or ""
@@ -688,12 +1354,15 @@ def rule_item(rule_id: str, rule: dict[str, Any], today: date) -> str:
     message = clip(rule.get("message") or "", 200)
     # What the box filters on, the way a repository row carries its own field:
     # the word "source" and the markup around it are on every one of these.
-    search = f"{rule_id} {rule.get('symbol') or ''} {message}".lower()
+    search_parts = [rule_id, str(rule.get("symbol") or ""), message]
+    if rule.get("replacement"):
+        search_parts.append(str(rule["replacement"]))
+    search = " ".join(search_parts).lower()
     return (
         f'<li data-search="{html.escape(search)}">'
         f"<code>{html.escape(rule_id)}</code> &mdash; "
         f"{html.escape(message)} "
-        f"{where}{note}</li>"
+        f"{where}{rep_note}{note}</li>"
     )
 
 
@@ -820,24 +1489,43 @@ def render_html(payload: dict[str, Any]) -> str:
             )
             category = integration.get("category") or "integration"
             badge = '<span class="cat">card</span>' if category == "plugin" else ""
+            upstream_html = _upstream_badges(integration, release, hits, rules_by_id)
+            rule_ids_for_row = sorted({f["rule_id"] for f in hits})
+            card_name = integration["full_name"].rsplit("/", 1)[-1].lower() if category == "plugin" else ""
             search = " ".join(
                 [integration["full_name"], integration["domain"], category]
                 + [f["rule_id"] for f in hits]
             ).lower()
-            detail = "".join(
-                f'<span class="hit"><code>{html.escape(f["rule_id"])}</code> '
-                f'&middot; {html.escape(f["file"])}:{f["line"]}</span>'
-                for f in hits[:6]
-            )
+            hit_parts: list[str] = []
+            for f in hits[:6]:
+                permalink = _finding_permalink(integration, f)
+                loc_text = f'{html.escape(f["file"])}:{f["line"]}'
+                loc_html = (
+                    f'<a href="{html.escape(permalink)}">{loc_text}</a>'
+                    if permalink
+                    else loc_text
+                )
+                rep = _replacement_markup(rules_by_id.get(f["rule_id"], {}))
+                hint = f' <span class="hint">(&rarr; {rep})</span>' if rep else ""
+                hit_parts.append(
+                    f'<span class="hit"><code>{html.escape(f["rule_id"])}</code> '
+                    f"&middot; {loc_html}{hint}</span>"
+                )
+            detail = "".join(hit_parts)
             if len(hits) > 6:
                 detail += f'<span class="hit">&hellip; and {len(hits) - 6} more</span>'
             rows.append(
                 f'<tr data-search="{html.escape(search)}" data-conf="{html.escape(best)}"'
-                f' data-cat="{html.escape(category)}">'
+                f' data-cat="{html.escape(category)}"'
+                f' data-rules="{html.escape(" ".join(rule_ids_for_row))}"'
+                f' data-release="{html.escape(release)}"'
+                f' data-domain="{html.escape(integration["domain"].lower())}"'
+                f' data-repo="{html.escape(integration["full_name"].lower())}"'
+                f' data-card="{html.escape(card_name)}">'
                 f'<td><a href="{html.escape(integration["repo_url"])}">'
-                f'{html.escape(integration["full_name"])}</a>{badge}</td>'
+                f'{html.escape(integration["full_name"])}</a>{badge}{upstream_html}</td>'
                 f'<td class="mono">{html.escape(integration["domain"])}</td>'
-                f'<td class="mono">{html.escape(integration["version"])}</td>'
+                f'<td class="mono">{html.escape(integration.get("version", ""))}</td>'
                 f'<td data-sort="{int(integration.get("stargazers_count") or 0)}">'
                 f'{integration.get("stargazers_count") or 0}</td>'
                 f'<td data-sort="{len(hits)}" class="conf-{html.escape(best)}">{len(hits)}</td>'
@@ -936,6 +1624,53 @@ def render_html(payload: dict[str, Any]) -> str:
     if deadlines:
         groups.append(deadlines)
 
+    rule_options = "".join(
+        f'<option value="{html.escape(rule["id"])}">'
+        f'{html.escape(rule["id"])} ({rule.get("repos_hit", 0)} repo{"s" if rule.get("repos_hit", 0) != 1 else ""})'
+        "</option>"
+        for rule in sorted(
+            payload["rules"],
+            key=lambda r: (-int(r.get("repos_hit") or 0), r["id"]),
+        )
+        if rule.get("matchable") or rule.get("repos_hit")
+    )
+    all_releases = sorted(
+        {
+            *by_release.keys(),
+            *(rule["breaks_in"] for rule in payload["rules"] if rule.get("breaks_in")),
+        },
+        key=parse_version,
+    )
+    target_options = "".join(
+        f'<option value="{html.escape(rel)}">{html.escape(rel)}</option>'
+        for rel in all_releases
+        if release_estimated_date(rel) is not None
+    )
+    active_rule_meta = {
+        rule["id"]: {
+            k: v
+            for k, v in {
+                "symbol": rule.get("symbol") or "",
+                "message": clip(str(rule.get("message") or ""), 300),
+                "replacement": str(rule.get("replacement") or ""),
+                "source": str(rule.get("source_url") or rule.get("source") or ""),
+            }.items()
+            if v
+        }
+        for rule in payload["rules"]
+        if rule.get("repos_hit")
+    }
+    stack_meta = json.dumps(
+        {
+            "clean_domains": payload.get("clean_domains", []),
+            "clean_cards": payload.get("clean_cards", []),
+            "unverified_minified_cards": payload.get("unverified_minified_cards", []),
+            "unreachable_domains": payload.get("unreachable_domains", []),
+            "rules": active_rule_meta,
+        },
+        separators=(",", ":"),
+    ).replace("</", "<\\/")
+
     return PAGE_TEMPLATE.format(
         stats=stats,
         gap=coverage_gap_note(coverage),
@@ -943,6 +1678,9 @@ def render_html(payload: dict[str, Any]) -> str:
         sections="\n".join(groups),
         generated=html.escape(payload["generated_utc"]),
         core=html.escape(payload["core_version"]),
+        rule_options=rule_options,
+        target_options=target_options,
+        stack_meta=stack_meta,
     )
 
 
@@ -1003,6 +1741,11 @@ def main(argv: list[str] | None = None) -> int:
         render_html(payload), encoding="utf-8", newline="\n"
     )
     (args.output_dir / ".nojekyll").write_text("", encoding="utf-8")
+    write_rules_history(
+        args.output_dir,
+        build_rules_history(rules_doc, now=payload["generated_utc"]),
+    )
+    write_badges(args.output_dir, build_badges(payload, findings_doc))
 
     seen = update_first_seen(
         payload["rules"],

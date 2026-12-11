@@ -143,8 +143,10 @@ def blocker_details(
         else:
             evidence = "No verified fix."
         priority = month, rank
+        if avail_update := str(finding.get("available_update_version") or "").strip():
+            evidence = f"Update {avail_update} available. {evidence}"
         if component not in ranked or priority < ranked[component][0]:
-            ranked[component] = priority, {
+            row_data: dict[str, str] = {
                 "kind": component[0],
                 "name": component[1],
                 "deadline": f"{month[0]}.{month[1]}",
@@ -154,6 +156,9 @@ def blocker_details(
                 "evidence": evidence,
                 "url": link,
             }
+            if avail_update:
+                row_data["available_update_version"] = avail_update
+            ranked[component] = priority, row_data
     return [
         row for _, (_, row) in sorted(
             ranked.items(), key=lambda item: (item[1][0][0], item[0]),

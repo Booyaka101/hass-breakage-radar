@@ -370,7 +370,7 @@ def _look_up():
     )
 
 
-def _repository(monkeypatch, issue, *, issues_enabled, search):
+def _repository(monkeypatch, issue, *, issues_enabled, search, pr_search=None):
     """A repository whose search answers ``search`` and whose issue 41 answers
     ``issue``, either the payload the API returns or the error it raises."""
     monkeypatch.setattr("tools.upstream.time.sleep", lambda _seconds: None)
@@ -379,6 +379,7 @@ def _repository(monkeypatch, issue, *, issues_enabled, search):
         lambda *a, **k: {"archived": False, "issues_enabled": issues_enabled},
     )
     monkeypatch.setattr("tools.upstream.find_report", search)
+    monkeypatch.setattr("tools.upstream.find_fix_pr", pr_search or (lambda *a, **k: None))
 
     def api(path, **kwargs):
         assert path == "/repos/a/one/issues/41", path
@@ -389,10 +390,16 @@ def _repository(monkeypatch, issue, *, issues_enabled, search):
     monkeypatch.setattr("tools.upstream._api", api)
 
 
-def _searched(monkeypatch, issue, found=None):
+def _searched(monkeypatch, issue, found=None, found_pr=None):
     """A repository that takes issues, ``found`` as the search's best hit, and
     ``issue`` as the answer to asking for the known report by number."""
-    _repository(monkeypatch, issue, issues_enabled=True, search=lambda *a, **k: found)
+    _repository(
+        monkeypatch,
+        issue,
+        issues_enabled=True,
+        search=lambda *a, **k: found,
+        pr_search=lambda *a, **k: found_pr,
+    )
 
 
 def _search_found_nothing(monkeypatch, issue):
@@ -524,6 +531,7 @@ def test_a_renamed_repository_is_searched_under_its_new_name(monkeypatch):
     not nothing, so a renamed one could never pick up a report. Measured on
     facebook/jest, which is jestjs/jest now."""
     asked: list[str] = []
+    pr_asked: list[str] = []
     monkeypatch.setattr("tools.upstream.time.sleep", lambda _seconds: None)
     monkeypatch.setattr(
         "tools.upstream.repo_facts",
@@ -538,9 +546,15 @@ def test_a_renamed_repository_is_searched_under_its_new_name(monkeypatch):
         asked.append(full_name)
         return None
 
+    def pr_search(full_name, *args, **kwargs):
+        pr_asked.append(full_name)
+        return None
+
     monkeypatch.setattr("tools.upstream.find_report", search)
+    monkeypatch.setattr("tools.upstream.find_fix_pr", pr_search)
     look_up("a/one", "setup_scanner", current_version=NOW, token="x")
     assert asked == ["a/one-renamed"]
+    assert pr_asked == ["a/one-renamed"]
 
 
 def test_a_report_transferred_onto_the_same_number_is_not_kept(monkeypatch):

@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import voluptuous as vol
+from homeassistant import const as ha_const
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -38,7 +39,8 @@ from .const import (
     SNOOZE_DAYS_CHOICES,
     SNOOZE_DAYS_DEFAULT,
 )
-from .preview import valid_target
+from .preview import next_stable, valid_target
+from .rules_engine import normalise_version, parse_version
 
 
 class BreakageRadarConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -97,6 +99,34 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                 *self._active_snoozes(),
             }
         )
+
+    def _preview_target_options(self, current_value: str) -> list[str]:
+        """Build upcoming Home Assistant release options for the target picker."""
+        coordinator = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
+        report = getattr(coordinator, "data", None) or {}
+        running = getattr(ha_const, "__version__", "") or report.get("index_core_version", "")
+        seed = next_stable(running)
+        if not valid_target(seed):
+            today = datetime.now(UTC).date()
+            seed = f"{today.year}.{today.month}"
+
+        candidates: set[str] = set()
+        cursor = seed
+        for _ in range(6):
+            if valid_target(cursor):
+                candidates.add(cursor)
+            cursor = next_stable(cursor)
+        if core_update := report.get("core_update_version"):
+            normalized = normalise_version(str(core_update))
+            if valid_target(normalized):
+                candidates.add(normalized)
+        for group in report.get("schedule") or ():
+            release = str(group.get("release") or "")
+            if valid_target(release):
+                candidates.add(release)
+        if current_value and valid_target(current_value.strip()):
+            candidates.add(current_value.strip())
+        return sorted(candidates, key=parse_version)
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -204,7 +234,15 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                     # A cleared field may be omitted. A schema default would
                     # silently restore the old target on submit.
                     description={"suggested_value": values.get(CONF_PREVIEW_TARGET, "")},
-                ): str,
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=self._preview_target_options(
+                            str(values.get(CONF_PREVIEW_TARGET, "") or "")
+                        ),
+                        custom_value=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
                 vol.Optional(
                     CONF_SCAN_COMPARISON, default=values.get(CONF_SCAN_COMPARISON, False),
                 ): bool,
