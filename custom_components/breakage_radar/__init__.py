@@ -23,12 +23,14 @@ from .const import (
     CONF_PREVIEW_TARGET,
     CONF_REPORT_WINDOW_DAYS,
     CONF_SCAN_COMPARISON,
+    CONF_SIDEBAR_PANEL,
     CONF_SNOOZED_DOMAINS,
     DOMAIN,
     REPORT_WINDOW_DAYS,
 )
 from .coordinator import BreakageRadarCoordinator, baseline_store
 from .entity import radar_unique_id
+from .panel import async_register_websocket_api, async_sync_sidebar_panel
 from .repairs import async_sync_issue
 from .services import async_setup_services
 
@@ -40,11 +42,13 @@ PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.B
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register Breakage Radar actions once for the domain."""
     async_setup_services(hass)
+    async_register_websocket_api(hass)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Breakage Radar from a config entry."""
+    async_register_websocket_api(hass)
     coordinator = BreakageRadarCoordinator(
         hass,
         alert_window_days=entry.options.get(
@@ -58,6 +62,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         preview_target=entry.options.get(CONF_PREVIEW_TARGET, ""),
         comparison_enabled=entry.options.get(CONF_SCAN_COMPARISON, False),
     )
+    unsub_logs = coordinator.log_correlator.async_subscribe(hass)
+    if unsub_logs is not None:
+        entry.async_on_unload(unsub_logs)
+
     _remove_retired_entities(hass, entry)
     if coordinator.comparison_enabled:
         await coordinator.async_load_baseline(entry.entry_id)
@@ -81,6 +89,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_sync_issue(hass, coordinator.data)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await async_sync_sidebar_panel(
+        hass, enabled=bool(entry.options.get(CONF_SIDEBAR_PANEL, False))
+    )
     return True
 
 
@@ -101,6 +112,8 @@ def _remove_retired_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
 def _sync_comparison_entities(hass: HomeAssistant, entry: ConfigEntry, enabled: bool) -> None:
     """Hide existing controls without throwing away their registry settings."""
     registry = er.async_get(hass)
+    if registry is None or not hasattr(registry, "async_get_entity_id"):
+        return
     disabler = er.RegistryEntryDisabler
     for platform, key in ((Platform.SENSOR, "scan_comparison"), (Platform.BUTTON, "save_scan_baseline")):
         entity_id = registry.async_get_entity_id(platform, DOMAIN, radar_unique_id(entry, key))
@@ -128,6 +141,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
+        await async_sync_sidebar_panel(hass, enabled=False)
         hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
         if not hass.data.get(DOMAIN):
             hass.data.pop(DOMAIN, None)

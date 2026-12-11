@@ -28,6 +28,7 @@ from .const import (
     CONF_PREVIEW_TARGET,
     CONF_REPORT_WINDOW_DAYS,
     CONF_SCAN_COMPARISON,
+    CONF_SIDEBAR_PANEL,
     CONF_SNOOZE_DAYS,
     CONF_SNOOZE_DOMAINS,
     CONF_SNOOZED_DOMAINS,
@@ -154,6 +155,7 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                         **({CONF_SNOOZED_DOMAINS: snoozed} if snoozed else {}),
                         **({CONF_PREVIEW_TARGET: target} if target else {}),
                         **({CONF_SCAN_COMPARISON: True} if user_input.get(CONF_SCAN_COMPARISON) else {}),
+                        **({CONF_SIDEBAR_PANEL: True} if user_input.get(CONF_SIDEBAR_PANEL) else {}),
                     }
                 )
 
@@ -245,6 +247,9 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                 ),
                 vol.Optional(
                     CONF_SCAN_COMPARISON, default=values.get(CONF_SCAN_COMPARISON, False),
+                ): bool,
+                vol.Optional(
+                    CONF_SIDEBAR_PANEL, default=values.get(CONF_SIDEBAR_PANEL, False),
                 ): bool,
             }
         )

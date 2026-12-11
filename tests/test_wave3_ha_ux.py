@@ -1,0 +1,562 @@
+"""Tests for Wave 3 HA UX: household blast radius, runtime log correlation, and sidebar panel."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+import subprocess
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.breakage_radar import (
+    async_setup,
+    async_setup_entry,
+    async_unload_entry,
+)
+from custom_components.breakage_radar.config_flow import BreakageRadarOptionsFlow
+from custom_components.breakage_radar.const import (
+    CONF_ALERT_WINDOW_DAYS,
+    CONF_SIDEBAR_PANEL,
+    DOMAIN,
+    PANEL_STATIC_URL,
+    PANEL_URL_PATH,
+)
+from custom_components.breakage_radar.coordinator import BreakageRadarCoordinator
+from custom_components.breakage_radar.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
+from custom_components.breakage_radar.impact import collect_household_impact
+from custom_components.breakage_radar.log_correlator import RuntimeLogCorrelator
+from custom_components.breakage_radar.panel import WS_GET_REPORT, ws_get_report
+from custom_components.breakage_radar.sensor import BreakageRadarSensor
+
+
+def test_collect_household_impact_tolerates_minimal_stubs():
+    assert collect_household_impact(None, ["alpha"]) == {
+        "alpha": {
+            "entity_count": 0,
+            "device_count": 0,
+            "config_entries": 0,
+            "disabled": False,
+        }
+    }
+    assert collect_household_impact(SimpleNamespace(), []) == {}
+    assert collect_household_impact(SimpleNamespace(), ["alpha"]) == {
+        "alpha": {
+            "entity_count": 0,
+            "device_count": 0,
+            "config_entries": 0,
+            "disabled": False,
+        }
+    }
+
+
+def test_collect_household_impact_counts_entities_devices_entries_and_disabled(monkeypatch):
+    entries_by_domain = {
+        "alpha": [
+            SimpleNamespace(entry_id="ce-a1", disabled_by=None),
+            SimpleNamespace(entry_id="ce-a2", disabled_by="user"),
+        ],
+        "beta": [
+            SimpleNamespace(entry_id="ce-b1", disabled_by="user"),
+        ],
+        "yaml_only": [],
+    }
+    fake_er = SimpleNamespace(
+        entities={
+            "sensor.a1": SimpleNamespace(platform="alpha", config_entry_id="ce-a1", device_id="dev-1"),
+            "sensor.a2": SimpleNamespace(platform=None, config_entry_id="ce-a2", device_id="dev-1"),
+            "light.b1": SimpleNamespace(platform="beta", config_entry_id="ce-b1", device_id="dev-2"),
+            "switch.y1": SimpleNamespace(platform="yaml_only", config_entry_id=None, device_id="dev-y"),
+        }
+    )
+    fake_dr = SimpleNamespace(
+        devices={
+            "dev-1": SimpleNamespace(id="dev-1", config_entries={"ce-a1", "ce-a2"}),
+            "dev-1b": SimpleNamespace(id="dev-1b", config_entries={"ce-a2"}),
+            "dev-2": SimpleNamespace(id="dev-2", config_entries={"ce-b1"}),
+            "dev-y": SimpleNamespace(id="dev-y", config_entries=set()),
+        }
+    )
+    monkeypatch.setattr(er, "async_get", lambda _h: fake_er)
+    monkeypatch.setattr(dr, "async_get", lambda _h: fake_dr)
+
+    hass = SimpleNamespace(
+        config_entries=SimpleNamespace(
+            async_entries=lambda d: entries_by_domain.get(d, []),
+        )
+    )
+    impact = collect_household_impact(hass, ["alpha", "beta", "yaml_only"])
+    assert impact == {
+        "alpha": {
+            "entity_count": 2,
+            "device_count": 2,
+            "config_entries": 2,
+            "disabled": False,
+        },
+        "beta": {
+            "entity_count": 1,
+            "device_count": 1,
+            "config_entries": 1,
+            "disabled": True,
+        },
+        "yaml_only": {
+            "entity_count": 1,
+            "device_count": 1,
+            "config_entries": 0,
+            "disabled": False,
+        },
+    }
+
+
+def test_runtime_log_correlator_matches_deprecation_events_without_raw_logs():
+    correlator = RuntimeLogCorrelator(known_domains=["gamma_tracker"])
+    assert correlator.async_subscribe(SimpleNamespace()) is None
+
+    # Frame report_usage warning for custom integration 'localtuya'
+    matched_frame = correlator.handle_event(
+        SimpleNamespace(
+            time_fired=datetime(2026, 11, 1, 10, 0, tzinfo=UTC),
+            data={
+                "name": "homeassistant.helpers.frame",
+                "message": [
+                    "Detected that custom integration 'localtuya' calls async_forward_entry_setup. "
+                    "This will stop working in Home Assistant 2026.8."
+                ],
+                "source": ["custom_components/localtuya/config_flow.py", 12],
+                "level": "WARNING",
+            },
+        )
+    )
+    assert matched_frame is True
+
+    # Direct logger with breaks_in_ha_version and secret-like token in message (must NOT be stored!)
+    matched_direct = correlator.handle_event(
+        SimpleNamespace(
+            time_fired=datetime(2026, 11, 2, 12, 30, tzinfo=UTC),
+            data={
+                "name": "custom_components.localtuya.light",
+                "message": "Deprecated API token=ghp_supersecret123 breaks_in_ha_version 2026.5",
+            },
+        )
+    )
+    assert matched_direct is True
+
+    # Known domain fallback match
+    matched_known = correlator.handle_event(
+        {
+            "name": "homeassistant.helpers.frame",
+            "message": "gamma_tracker uses deprecated setup_scanner (breaks in 2027.1)",
+            "timestamp": 1793620000.0,
+        }
+    )
+    assert matched_known is True
+
+    # Non-deprecation runtime error must be ignored
+    ignored_err = correlator.handle_event(
+        SimpleNamespace(
+            data={
+                "name": "custom_components.localtuya.sensor",
+                "message": ["Connection timed out talking to 192.168.1.55"],
+                "level": "ERROR",
+            }
+        )
+    )
+    assert ignored_err is False
+
+    snap = correlator.snapshot()
+    assert set(snap) == {"gamma_tracker", "localtuya"}
+    assert snap["localtuya"]["count"] == 2
+    assert snap["localtuya"]["last_seen"] == "2026-11-02T12:30:00+00:00"
+    assert snap["localtuya"]["releases"] == ["2026.5", "2026.8"]
+    assert snap["gamma_tracker"]["count"] == 1
+    assert snap["gamma_tracker"]["releases"] == ["2027.1"]
+
+    serialized = json.dumps(snap)
+    assert "ghp_supersecret123" not in serialized
+    assert "async_forward_entry_setup" not in serialized
+    assert "192.168.1.55" not in serialized
+    assert set(snap["localtuya"]) == {"count", "last_seen", "releases"}
+
+    # Exclusion filtering respects ignored/snoozed domains
+    assert list(correlator.snapshot(exclude_domains={"localtuya"})) == ["gamma_tracker"]
+
+
+def test_coordinator_and_diagnostics_expose_impact_and_runtime_activity(
+    tmp_path, fixtures_dir, sample_index, monkeypatch
+):
+    components = tmp_path / "custom_components"
+    shutil.copytree(
+        fixtures_dir / "true_positive" / "custom_components" / "fixture_tracker",
+        components / "fixture_tracker",
+    )
+    (components / "fixture_tracker" / "manifest.json").write_text(
+        json.dumps({"domain": "fixture_tracker", "version": "0.1.0"}),
+        encoding="utf-8",
+    )
+
+    fake_er = SimpleNamespace(
+        entities={
+            "device_tracker.ft": SimpleNamespace(
+                platform="fixture_tracker", config_entry_id="ce-ft", device_id="dev-ft"
+            )
+        }
+    )
+    fake_dr = SimpleNamespace(
+        devices={"dev-ft": SimpleNamespace(id="dev-ft", config_entries={"ce-ft"})}
+    )
+    monkeypatch.setattr(er, "async_get", lambda _h: fake_er)
+    monkeypatch.setattr(dr, "async_get", lambda _h: fake_dr)
+
+    listeners = {}
+    unsubs = []
+
+    def fake_listen(event_type, cb):
+        listeners[event_type] = cb
+        return lambda: unsubs.append(event_type)
+
+    hass = SimpleNamespace(
+        config=SimpleNamespace(
+            path=lambda *parts: str(components)
+            if parts and parts[0] == "custom_components"
+            else str(tmp_path.joinpath(*parts))
+        ),
+        config_entries=SimpleNamespace(
+            async_entries=lambda d: [SimpleNamespace(entry_id="ce-ft", disabled_by=None)]
+            if d == "fixture_tracker"
+            else ([SimpleNamespace(entry_id="e1", options={})] if d == DOMAIN else []),
+            async_forward_entry_setups=lambda e, p: asyncio.sleep(0),
+            async_unload_platforms=lambda e, p: asyncio.sleep(0, result=True),
+        ),
+        services=SimpleNamespace(
+            has_service=lambda d, s: False,
+            async_register=lambda *a, **kw: None,
+        ),
+        bus=SimpleNamespace(async_listen=fake_listen),
+        states=SimpleNamespace(get=lambda _id: None),
+        data={},
+        is_stopping=False,
+        async_add_executor_job=lambda func, *args: asyncio.sleep(0, result=func(*args)),
+        async_create_background_task=lambda coro, name=None: coro,
+    )
+
+    correlator = RuntimeLogCorrelator()
+    coord = BreakageRadarCoordinator(hass, log_correlator=correlator)
+    coord._fetch_index = lambda: asyncio.sleep(0, result=sample_index)
+
+    unsub = correlator.async_subscribe(hass)
+    assert unsub is not None
+    listeners["system_log_event"](
+        SimpleNamespace(
+            time_fired=datetime(2026, 11, 5, 8, 0, tzinfo=UTC),
+            data={
+                "name": "homeassistant.helpers.frame",
+                "message": "Detected that custom integration 'fixture_tracker' uses legacy API (2027.5)",
+            },
+        )
+    )
+
+    # Execute update + drain background scan task cleanly
+    tasks = []
+    hass.async_create_background_task = lambda coro, name=None: (tasks.append(coro), coro)[1]
+
+    async def run_all():
+        await coord._async_update_data()
+        await tasks.pop()
+        hass.data[DOMAIN] = {"e1": coord}
+        diag = await async_get_config_entry_diagnostics(hass, SimpleNamespace(entry_id="e1"))
+        return coord.data, diag
+
+    report, diag = asyncio.run(run_all())
+
+    assert report["impact"] == {
+        "fixture_tracker": {
+            "entity_count": 1,
+            "device_count": 1,
+            "config_entries": 1,
+            "disabled": False,
+        }
+    }
+    assert report["runtime_activity"]["fixture_tracker"]["count"] == 1
+    assert report["runtime_activity"]["fixture_tracker"]["releases"] == ["2027.5"]
+    assert diag["impact"] == report["impact"]
+    assert diag["runtime_activity"] == report["runtime_activity"]
+
+    # Existing sensor native_value and attributes must stay intact
+    sensor = BreakageRadarSensor(coord, SimpleNamespace(entry_id="e1"))
+    assert sensor.native_value == 1
+    assert "impact" not in sensor.extra_state_attributes
+    assert "runtime_activity" not in sensor.extra_state_attributes
+
+    unsub()
+    assert unsubs == ["system_log_event"]
+
+
+def test_websocket_get_report_requires_admin_and_bypasses_sensor_caps():
+    many_details = [
+        {
+            "domain": f"comp_{i}",
+            "kind": "integration",
+            "rule_id": "legacy-api",
+            "breaks_in": "2027.5",
+            "when": "upcoming",
+            "file": f"custom_components/comp_{i}/sensor.py",
+            "line": i + 1,
+            "confidence": "high",
+            "source": "local",
+            "message": f"Deprecated symbol usage #{i} token=ghp_1234567890abcdef",
+            "learn_more": "https://developers.home-assistant.io/blog/",
+        }
+        for i in range(55)
+    ]
+    correlator = RuntimeLogCorrelator()
+    correlator.handle_event(
+        {
+            "name": "custom_components.comp_0",
+            "message": "Deprecated breaks_in_ha_version 2027.5",
+            "timestamp": 1793620000.0,
+        }
+    )
+    report = {
+        "installed_count": 55,
+        "affected_count": 55,
+        "affected_domains": [f"comp_{i}" for i in range(55)],
+        "affected_cards": [],
+        "installed_versions": {f"comp_{i}": "1.0.0" for i in range(55)},
+        "details": many_details,
+        "total_findings": 55,
+        "broken_now": {},
+        "imminent": {},
+        "broken_now_cards": {},
+        "imminent_cards": {},
+        "links": {},
+        "card_links": {},
+        "upgrade_preview": {"status": "action_needed", "target_release": "2027.5"},
+        "impact": {
+            "comp_0": {"entity_count": 4, "device_count": 2, "config_entries": 1, "disabled": False}
+        },
+        "available_updates": {"comp_0": "2.0.0"},
+        "core_update_version": "2027.5.0",
+        "repair_ignored_domains": (),
+    }
+    coord = SimpleNamespace(
+        data=report,
+        log_correlator=correlator,
+        is_scanning=False,
+        last_update_success=True,
+        last_error=None,
+        index_url="https://example.invalid/index.json",
+    )
+    hass = SimpleNamespace(data={DOMAIN: {"e1": coord}})
+
+    results = []
+    errors = []
+
+    def make_conn(is_admin):
+        return SimpleNamespace(
+            user=SimpleNamespace(is_admin=is_admin),
+            send_result=lambda msg_id, payload: results.append((msg_id, payload)),
+            send_error=lambda msg_id, code, message: errors.append((msg_id, code, message)),
+        )
+
+    # Non-admin must be rejected
+    ws_get_report(hass, make_conn(False), {"id": 1, "type": WS_GET_REPORT})
+    assert errors == [(1, "unauthorized", "Unauthorized")]
+    assert results == []
+
+    # Admin receives full 55-row report + impact + live runtime_activity + scrubbed drafts
+    ws_get_report(hass, make_conn(True), {"id": 2, "type": WS_GET_REPORT})
+    assert len(results) == 1
+    msg_id, payload = results[0]
+    assert msg_id == 2
+    assert len(payload["report"]["details"]) == 55
+    assert payload["upgrade_preview"]["status"] == "action_needed"
+    assert payload["impact"]["comp_0"]["entity_count"] == 4
+    assert payload["runtime_activity"]["comp_0"]["count"] == 1
+    assert payload["available_updates"] == {"comp_0": "2.0.0"}
+    assert "ghp_1234567890abcdef" not in payload["issue_drafts"]["integration:comp_0"]
+    json.dumps(payload)
+
+    # Unconfigured hass returns not_configured error
+    errors.clear()
+    ws_get_report(SimpleNamespace(data={}), make_conn(True), {"id": 3, "type": WS_GET_REPORT})
+    assert errors[0][0] == 3
+    assert errors[0][1] == "not_configured"
+
+
+def test_sidebar_panel_options_and_lifecycle_on_load_reload_unload(
+    tmp_path, sample_index, monkeypatch
+):
+    from custom_components.breakage_radar import panel as panel_mod
+
+    # OptionsFlow defaults to False and persists True/False cleanly
+    flow = BreakageRadarOptionsFlow()
+    form = asyncio.run(flow.async_step_init())
+    field = next(k for k in form["data_schema"].schema if k == CONF_SIDEBAR_PANEL)
+    default_val = field.default() if callable(field.default) else field.default
+    assert default_val is False
+
+    saved_on = asyncio.run(
+        flow.async_step_init({CONF_ALERT_WINDOW_DAYS: "30", CONF_SIDEBAR_PANEL: True})
+    )
+    assert saved_on["data"][CONF_SIDEBAR_PANEL] is True
+
+    saved_off = asyncio.run(
+        flow.async_step_init({CONF_ALERT_WINDOW_DAYS: "30", CONF_SIDEBAR_PANEL: False})
+    )
+    assert CONF_SIDEBAR_PANEL not in saved_off["data"]
+
+    # Track static, panel, remove, and bus unsub calls
+    static_calls = []
+    panel_calls = []
+    remove_calls = []
+    bus_unsubs = []
+
+    async def fake_static(paths):
+        static_calls.append(paths)
+
+    async def fake_register_panel(hass, **kwargs):
+        panel_calls.append(kwargs)
+
+    def fake_remove_panel(hass, url_path):
+        remove_calls.append(url_path)
+
+    monkeypatch.setattr(panel_mod.panel_custom, "async_register_panel", fake_register_panel)
+    monkeypatch.setattr(panel_mod.frontend, "async_remove_panel", fake_remove_panel)
+
+    components = tmp_path / "custom_components"
+    components.mkdir()
+
+    def make_entry(sidebar_enabled: bool):
+        on_unload = []
+        return SimpleNamespace(
+            entry_id="entry-ux",
+            options={CONF_SIDEBAR_PANEL: sidebar_enabled} if sidebar_enabled else {},
+            async_on_unload=on_unload.append,
+            add_update_listener=lambda cb: (lambda: None),
+            _on_unload=on_unload,
+        )
+
+    tasks = []
+    hass = SimpleNamespace(
+        config=SimpleNamespace(path=lambda *parts: str(components if parts == ("custom_components",) else tmp_path.joinpath(*parts))),
+        config_entries=SimpleNamespace(
+            async_entries=lambda d: [],
+            async_forward_entry_setups=lambda e, p: asyncio.sleep(0),
+            async_unload_platforms=lambda e, p: asyncio.sleep(0, result=True),
+        ),
+        services=SimpleNamespace(
+            has_service=lambda d, s: False,
+            async_register=lambda *a, **kw: None,
+        ),
+        http=SimpleNamespace(async_register_static_paths=fake_static),
+        bus=SimpleNamespace(async_listen=lambda ev, cb: (lambda: bus_unsubs.append(ev))),
+        states=SimpleNamespace(get=lambda _id: None),
+        data={},
+        is_stopping=False,
+        async_add_executor_job=lambda func, *args: asyncio.sleep(0, result=func(*args)),
+        async_create_background_task=lambda coro, name=None: (tasks.append(coro), coro)[1],
+    )
+
+    async def fake_first_refresh(self):
+        self.data = await self._async_update_data()
+        self.last_update_success = True
+
+    monkeypatch.setattr(
+        BreakageRadarCoordinator,
+        "_fetch_index",
+        lambda self: asyncio.sleep(0, result=sample_index),
+    )
+    monkeypatch.setattr(
+        BreakageRadarCoordinator,
+        "async_config_entry_first_refresh",
+        fake_first_refresh,
+        raising=False,
+    )
+    monkeypatch.setattr(
+        BreakageRadarCoordinator,
+        "async_add_listener",
+        lambda self, cb: (lambda: None),
+        raising=False,
+    )
+
+    async def run_lifecycle():
+        assert await async_setup(hass, {}) is True
+        assert WS_GET_REPORT in hass.data["websocket_api_commands"]
+
+        # 1. Setup with sidebar_panel=False: no static or panel registration
+        entry_off = make_entry(False)
+        assert await async_setup_entry(hass, entry_off) is True
+        for task in tasks:
+            await task
+        tasks.clear()
+        assert static_calls == []
+        assert panel_calls == []
+        assert len(entry_off._on_unload) == 3  # log_correlator unsub + listener + update listener
+        assert await async_unload_entry(hass, entry_off) is True
+        assert DOMAIN not in hass.data
+        assert remove_calls == []
+
+        # 2. Setup with sidebar_panel=True: registers static path + panel
+        entry_on = make_entry(True)
+        assert await async_setup_entry(hass, entry_on) is True
+        for task in tasks:
+            await task
+        tasks.clear()
+        assert len(static_calls) == 1
+        assert static_calls[0][0].url_path == PANEL_STATIC_URL
+        assert len(panel_calls) == 1
+        assert panel_calls[0]["frontend_url_path"] == PANEL_URL_PATH
+        assert panel_calls[0]["module_url"] == PANEL_STATIC_URL
+        assert panel_calls[0]["require_admin"] is True
+
+        # 3. Unload removes sidebar panel, keeps static path guarded across reload
+        assert await async_unload_entry(hass, entry_on) is True
+        assert remove_calls == [PANEL_URL_PATH]
+        assert DOMAIN not in hass.data
+
+        # 4. Reload back with sidebar_panel=True: static path NOT re-registered, panel IS
+        entry_reload = make_entry(True)
+        assert await async_setup_entry(hass, entry_reload) is True
+        for task in tasks:
+            await task
+        tasks.clear()
+        assert len(static_calls) == 1
+        assert len(panel_calls) == 2
+
+    asyncio.run(run_lifecycle())
+
+
+def test_manifest_translations_and_frontend_js_validity(repo_root):
+    base = repo_root / "custom_components" / "breakage_radar"
+    manifest = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["dependencies"] == ["http", "panel_custom", "websocket_api"]
+    keys_after_name = list(manifest.keys())[2:]
+    assert keys_after_name == sorted(keys_after_name)
+
+    strings = json.loads((base / "strings.json").read_text(encoding="utf-8"))
+    english = json.loads((base / "translations" / "en.json").read_text(encoding="utf-8"))
+    assert strings == english
+    assert CONF_SIDEBAR_PANEL in strings["options"]["step"]["init"]["data"]
+    assert CONF_SIDEBAR_PANEL in strings["options"]["step"]["init"]["data_description"]
+
+    js_path = base / "frontend" / "breakage-radar-panel.js"
+    assert js_path.exists()
+    js_src = js_path.read_text(encoding="utf-8")
+    assert "\u2014" not in js_src
+    assert "breakage-radar-panel" in js_src
+    assert "breakage_radar/get_report" in js_src
+    assert "callService" in js_src
+    assert "available_update_version" in js_src
+
+    node_check = subprocess.run(
+        ["node", "--check", str(js_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert node_check.returncode == 0, node_check.stderr
