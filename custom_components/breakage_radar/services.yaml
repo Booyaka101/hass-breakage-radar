@@ -48,3 +48,11 @@ unignore:
       selector:
         text:
           multiple: true
+
+check_domain:
+  fields:
+    domain:
+      required: true
+      example: localtuya
+      selector:
+        text:

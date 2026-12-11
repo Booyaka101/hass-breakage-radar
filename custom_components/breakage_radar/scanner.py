@@ -10,14 +10,18 @@ a scan that checked nothing has proven nothing.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
+import io
 import json
 import os
+import posixpath
+import zlib
 from collections.abc import Callable, Iterator
 from functools import partial
 from typing import Any
 
-from .discovery import IGNORED_DIRECTORIES, _manifest_identity
+from .discovery import IGNORED_DIRECTORIES, _manifest_identity, discover_card_inventory
 from .rules_engine import (
     ENGINE_VERSION,
     JS_SUFFIXES,
@@ -28,6 +32,9 @@ from .rules_engine import (
     match_js_source,
     scan_sources,
 )
+
+#: Strict upper bound for in-memory .js.gz decompression and .js.map reads.
+MAX_DECOMPRESSED_BYTES = 4 * 1024 * 1024
 
 #: Matches the crawler's VENDOR_MARKERS so both sides judge the same files.
 UNSCANNED_DIRECTORIES = IGNORED_DIRECTORIES | frozenset(
@@ -350,6 +357,138 @@ def scan_installed(
     }
 
 
+def _is_minified_safe(rule: Any) -> bool:
+    """True when a rule can run reliably on minified JS bundles."""
+    if getattr(rule, "minified_safe", False):
+        return True
+    match = getattr(rule, "match", None)
+    return isinstance(match, dict) and bool(match.get("minified_safe"))
+
+
+def _companion_map_path(absolute_path: str) -> str | None:
+    """Return an existing ``.map`` companion path for a JS or gzipped JS file."""
+    candidates = (
+        [f"{absolute_path[:-3]}.map", f"{absolute_path}.map"]
+        if absolute_path.endswith(".gz")
+        else [f"{absolute_path}.map"]
+    )
+    for candidate in candidates:
+        try:
+            if os.path.isfile(candidate):
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
+def _card_signature_files(files: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Include companion ``.map`` files in the cache signature when present."""
+    entries = list(files)
+    for absolute, relative in files:
+        if map_path := _companion_map_path(absolute):
+            entries.append((map_path, f"{relative}.map"))
+    return entries
+
+
+def _decode_card_bytes(
+    raw: bytes, *, compressed: bool, max_decompressed: int = MAX_DECOMPRESSED_BYTES
+) -> tuple[str | None, str]:
+    """Decompress optional gzip and decode UTF-8 strictly.
+
+    Returns ``(text, error_kind)`` where ``error_kind`` is ``""``,
+    ``"compressed_cap"``, or ``"unreadable"``.
+    """
+    payload = raw
+    if compressed:
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(raw)) as gz:
+                payload = gz.read(max_decompressed + 1)
+        except (gzip.BadGzipFile, EOFError, OSError, zlib.error):
+            return None, "unreadable"
+        if len(payload) > max_decompressed:
+            return None, "compressed_cap"
+    try:
+        return payload.decode("utf-8"), ""
+    except UnicodeDecodeError:
+        return None, "unreadable"
+
+
+def _normalize_sourcemap_path(source_name: str) -> str | None:
+    """Clean bundler prefixes and reject vendor or declaration entries."""
+    cleaned = source_name.strip().replace("\\", "/")
+    if not cleaned or cleaned.startswith("\x00"):
+        return None
+    for prefix in ("webpack:///./", "webpack:///", "vite:///", "rollup:///", "file:///"):
+        if cleaned.startswith(prefix):
+            cleaned = cleaned[len(prefix) :]
+            break
+    if "://" in cleaned:
+        cleaned = cleaned.split("://", 1)[1]
+    parts = [
+        part
+        for part in posixpath.normpath(cleaned).split("/")
+        if part not in ("", ".", "..")
+    ]
+    if not parts:
+        return None
+    if any(part in UNSCANNED_DIRECTORIES or part == "webpack" for part in parts):
+        return None
+    rel = "/".join(parts)
+    if rel.endswith(".d.ts"):
+        return None
+    return rel
+
+
+def _read_sourcemap_sources(
+    map_path: str, max_bytes: int = MAX_DECOMPRESSED_BYTES
+) -> tuple[list[tuple[str, str]], bool]:
+    """Read ``sourcesContent`` entries from a ``.js.map`` within ``max_bytes``.
+
+    Returns ``(extracted_sources, fully_covered)``.
+    """
+    try:
+        with open(map_path, "rb") as handle:
+            if os.fstat(handle.fileno()).st_size > max_bytes:
+                return [], False
+            raw = handle.read(max_bytes + 1)
+    except OSError:
+        return [], False
+    if len(raw) > max_bytes:
+        return [], False
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return [], False
+    if not isinstance(data, dict):
+        return [], False
+    sources = data.get("sources")
+    contents = data.get("sourcesContent")
+    if not isinstance(sources, list) or not isinstance(contents, list):
+        return [], False
+
+    extracted: list[tuple[str, str]] = []
+    total_bytes = 0
+    fully_covered = True
+    for index, source_name in enumerate(sources):
+        if not isinstance(source_name, str):
+            continue
+        rel = _normalize_sourcemap_path(source_name)
+        if rel is None:
+            continue
+        content = contents[index] if index < len(contents) else None
+        if not isinstance(content, str):
+            fully_covered = False
+            continue
+        encoded_len = len(content.encode("utf-8"))
+        if total_bytes + encoded_len > max_bytes:
+            fully_covered = False
+            break
+        total_bytes += encoded_len
+        extracted.append((rel, content))
+
+    return extracted, bool(extracted) and fully_covered
+
+
 def _scan_card(
     card_name: str,
     files: list[tuple[str, str]],
@@ -358,30 +497,69 @@ def _scan_card(
     *,
     max_files: int,
     max_bytes: int,
+    root_prefix: str | None = None,
 ) -> dict[str, Any]:
     """Run the js matchers over one installed card. Never raises.
 
-    HACS usually installs a card as its released, minified bundle, which the
-    matchers refuse to guess at. Such a card comes back ``unknown`` with the
-    skip counted, and the report falls back to the index's verdict on the
-    card's source repository.
+    Supports UTF-8 strict decoding, gzip-compressed bundles up to a 4 MB
+    decompressed cap, ``.js.map`` ``sourcesContent`` recovery, and
+    ``minified_safe`` rules on minified bundles without marking minified-only
+    bundles clean.
     """
     stats = ScanStats()
     findings: list[Any] = []
     counts = {"file_count_skips": 0, "file_size_skips": 0, "unreadable": 0}
     skipped_minified = 0
-    readable_files = [entry for entry in files if not entry[1].endswith(".gz")]
-    skipped_compressed = len(files) - len(readable_files)
+    skipped_compressed = 0
+    prefix = root_prefix or f"www/community/{card_name}"
+    abs_by_rel = {relative: absolute for absolute, relative in files}
+    minified_safe_rules = [rule for rule in rules if _is_minified_safe(rule)]
 
     for relative, raw in _read_files(
-        readable_files, max_files=max_files, max_bytes=max_bytes, counts=counts
+        files, max_files=max_files, max_bytes=max_bytes, counts=counts
     ):
-        scan_path = f"www/community/{card_name}/{relative}"
-        text = raw.decode("utf-8", "replace")
-        if looks_minified_js(scan_path, text):
-            skipped_minified += 1
+        is_gz = relative.endswith(".gz")
+        inner_rel = relative.removesuffix(".gz")
+        scan_path = f"{prefix}/{inner_rel}"
+        text, decode_err = _decode_card_bytes(
+            raw, compressed=is_gz, max_decompressed=MAX_DECOMPRESSED_BYTES
+        )
+        if decode_err == "compressed_cap":
+            skipped_compressed += 1
             continue
-        findings.extend(match_js_source(scan_path, text, rules, stats))
+        if decode_err == "unreadable" or text is None:
+            counts["unreadable"] += 1
+            continue
+
+        if not looks_minified_js(scan_path, text):
+            findings.extend(match_js_source(scan_path, text, rules, stats))
+            continue
+
+        map_path = _companion_map_path(abs_by_rel.get(relative, ""))
+        extracted, map_complete = (
+            _read_sourcemap_sources(map_path, MAX_DECOMPRESSED_BYTES)
+            if map_path
+            else ([], False)
+        )
+        bundle_verified = False
+        if extracted:
+            bundle_verified = map_complete
+            for src_rel, src_text in extracted:
+                src_scan_path = f"{prefix}/{src_rel}"
+                if looks_minified_js(src_scan_path, src_text):
+                    bundle_verified = False
+                    if minified_safe_rules:
+                        findings.extend(
+                            match_js_source(src_scan_path, src_text, minified_safe_rules, None)
+                        )
+                else:
+                    findings.extend(match_js_source(src_scan_path, src_text, rules, stats))
+        if not bundle_verified:
+            skipped_minified += 1
+            if minified_safe_rules:
+                findings.extend(
+                    match_js_source(scan_path, text, minified_safe_rules, None)
+                )
 
     findings = [finding.to_dict() for finding in dedupe_js_findings(findings)]
     skipped_files = counts["file_count_skips"] + counts["file_size_skips"]
@@ -450,12 +628,11 @@ def scan_cards(
     max_files: int = 100,
     max_bytes: int = 2_000_000,
     cache: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] | None = None,
+    www_dir: str | None = None,
+    lovelace_resources_path: str | None = None,
 ) -> dict[str, Any]:
-    """Scan every card HACS installed under ``www/community``.
-
-    The same shape as :func:`scan_installed`, keyed by the card's directory
-    name, which is also the repository basename the index's plugin entries
-    are joined on.
+    """Scan installed Lovelace cards under ``www/community`` and optional ``www/``
+    / ``.storage/lovelace_resources``.
     """
     fingerprint = rules_fingerprint(rules_payload, current_version)
     rules = [
@@ -473,44 +650,76 @@ def scan_cards(
         "skipped_compressed": 0,
     }
     cached_cards = 0
+    hacstags: dict[str, str] = {}
 
-    discovery_incomplete = False
-    try:
-        entries = sorted(os.scandir(community_dir), key=lambda e: e.name)
-    except FileNotFoundError:
-        entries = []
-    except OSError:
-        entries = []
-        discovery_incomplete = True
-
-    for entry in entries:
+    if www_dir is None and lovelace_resources_path is None:
+        discovery_incomplete = False
         try:
-            if not entry.is_dir() or entry.name.startswith("."):
-                continue
+            entries = sorted(os.scandir(community_dir), key=lambda e: e.name)
+        except FileNotFoundError:
+            entries = []
         except OSError:
+            entries = []
             discovery_incomplete = True
-            continue
 
-        files, unreadable_dirs = _walk(entry.path, _is_card_source)
+        card_targets: list[tuple[str, str, bool, str]] = []
+        for entry in entries:
+            try:
+                if not entry.is_dir() or entry.name.startswith("."):
+                    continue
+            except OSError:
+                discovery_incomplete = True
+                continue
+            card_targets.append(
+                (entry.name, entry.path, False, f"www/community/{entry.name}")
+            )
+    else:
+        inventory = discover_card_inventory(
+            community_dir,
+            www_dir=www_dir,
+            lovelace_resources_path=lovelace_resources_path,
+        )
+        discovery_incomplete = bool(inventory["discovery_incomplete"])
+        hacstags = dict(inventory["hacstags"])
+        card_targets = []
+        for name in inventory["cards"]:
+            loc = inventory["locations"].get(name)
+            if loc is None:
+                card_targets.append((name, "", False, f"www/community/{name}"))
+            else:
+                card_targets.append(
+                    (name, loc["path"], bool(loc["is_file"]), loc["root_prefix"])
+                )
+
+    for name, path, is_file, root_prefix in card_targets:
+        if not path:
+            files, unreadable_dirs = [], 0
+        elif is_file:
+            files, unreadable_dirs = [(path, os.path.basename(path))], 0
+        else:
+            files, unreadable_dirs = _walk(path, _is_card_source)
+
+        sig_files = _card_signature_files(files)
         result, was_cached = _cached(
             cache,
             # Namespaced: the integration scan shares this cache, and a card
             # can be named after a domain.
-            f"card:{entry.name}",
-            _signature(files, unreadable_dirs, fingerprint, max_files, max_bytes),
+            f"card:{name}",
+            _signature(sig_files, unreadable_dirs, fingerprint, max_files, max_bytes),
             partial(
                 _scan_card,
-                entry.name,
+                name,
                 files,
                 unreadable_dirs,
                 rules,
                 max_files=max_files,
                 max_bytes=max_bytes,
+                root_prefix=root_prefix,
             ),
         )
         cached_cards += was_cached
 
-        cards[entry.name] = result
+        cards[name] = result
         for key in totals:
             totals[key] += result.get(key, 0)
 
@@ -523,4 +732,5 @@ def scan_cards(
         "rule_ids": sorted(rule.id for rule in rules),
         "rules_fingerprint": fingerprint,
         "engine_version": ENGINE_VERSION,
+        **({"hacstags": hacstags} if hacstags else {}),
     }

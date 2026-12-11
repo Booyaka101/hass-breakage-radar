@@ -185,6 +185,8 @@ def build_report(
     local_card_scan: dict[str, Any] | None = None,
     preview_target: str = "",
     unavailable_scans: Collection[str] = (),
+    available_updates: Mapping[str, str] | None = None,
+    core_update_version: str = "",
 ) -> dict[str, Any]:
     """Match installed custom integrations against the published index.
 
@@ -293,6 +295,11 @@ def build_report(
     card_reasons: dict[str, str] = {}
     outdated_integrations: dict[str, str] = {}
     outdated_cards: dict[str, str] = {}
+    updates_map = {
+        str(k): str(v)
+        for k, v in (available_updates or {}).items()
+        if isinstance(k, str) and v
+    }
     links: dict[str, dict[str, Any]] = {}
     card_links: dict[str, dict[str, Any]] = {}
     link_ranks: dict[tuple[str, str], tuple[tuple[int, ...], int]] = {}
@@ -428,6 +435,7 @@ def build_report(
                 and (rule.get("match") or {}).get("type") in PYTHON_MATCHER_TYPES
                 and finding.get("rule_id") not in tagged_hits
             ) else {}
+            avail_update = updates_map.get(domain, "")
             if not beyond_horizon:
                 if when == "broken_now":
                     previous = broken_bucket.get(domain)
@@ -460,6 +468,7 @@ def build_report(
                         "issues_enabled": upstream.get("issues_enabled"),
                         "report": upstream_report,
                         **({"release_hint": release_hint} if release_hint else {}),
+                        **({"available_update_version": avail_update} if avail_update else {}),
                     }
             detail = {
                 "domain": domain,
@@ -492,6 +501,8 @@ def build_report(
                 detail["upstream_report"] = upstream_report
             if release_hint:
                 detail["release_hint"] = release_hint
+            if avail_update:
+                detail["available_update_version"] = avail_update
             if not beyond_horizon:
                 details.append(detail)
             if preview_target and not uncertainty:
@@ -687,6 +698,8 @@ def build_report(
         "index_generated_utc": index.get("generated_utc", ""),
         "index_core_version": index.get("core_version", ""),
         "index_schema": index.get("schema"),
+        **({"available_updates": updates_map} if updates_map else {}),
+        **({"core_update_version": core_update_version} if core_update_version else {}),
         "earliest_release": next(
             (group["release"] for group in schedule if group["when"] != "unscheduled"), None,
         ),

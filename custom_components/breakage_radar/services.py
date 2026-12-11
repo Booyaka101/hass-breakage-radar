@@ -21,8 +21,10 @@ SERVICE_SNOOZE = "snooze"
 SERVICE_UNSNOOZE = "unsnooze"
 SERVICE_IGNORE = "ignore"
 SERVICE_UNIGNORE = "unignore"
+SERVICE_CHECK_DOMAIN = "check_domain"
 
 ATTR_DOMAINS = "domains"
+ATTR_DOMAIN = "domain"
 ATTR_DAYS = "days"
 
 
@@ -47,6 +49,79 @@ _SNOOZE_SCHEMA = vol.Schema(
         ),
     }
 )
+_CHECK_DOMAIN_SCHEMA = vol.Schema({vol.Required(ATTR_DOMAIN): str})
+
+
+def build_domain_check_response(report: Mapping[str, Any], domain: str) -> dict[str, Any]:
+    """Build the structured ``check_domain`` service response from a report."""
+    installed_versions = report.get("installed_versions") or {}
+    scan_coverage = report.get("scan_coverage") or {}
+    int_components = (scan_coverage.get("integrations") or {}).get("components") or {}
+    card_components = (scan_coverage.get("cards") or {}).get("components") or {}
+    findings = [
+        dict(detail)
+        for detail in (report.get("details") or ())
+        if isinstance(detail, Mapping) and detail.get("domain") == domain
+    ]
+
+    is_integration = domain in installed_versions or domain in int_components
+    is_card = (
+        domain in card_components
+        or domain in (report.get("affected_cards") or ())
+        or domain in (report.get("clean_cards") or ())
+        or domain in (report.get("cards_not_analysed") or ())
+        or any(d.get("kind") == "card" for d in findings)
+    )
+    kind = "card" if is_card and not is_integration else "integration" if is_integration else "unknown"
+    coverage_bucket = "cards" if kind == "card" else "integrations"
+    component_cov = dict(
+        ((scan_coverage.get(coverage_bucket) or {}).get("components") or {}).get(domain) or {}
+    )
+    if reason := (
+        component_cov.get("reason")
+        or (report.get("not_in_index_reasons") or {}).get(domain)
+        or (report.get("cards_not_analysed_reasons") or {}).get(domain)
+    ):
+        component_cov.setdefault("reason", reason)
+
+    snoozed_until = (report.get("snoozed_domains") or {}).get(domain)
+    if domain in (report.get("ignored_domains") or ()):
+        status = "ignored"
+    elif snoozed_until:
+        status = "snoozed"
+    elif domain in (report.get("broken_now") or {}) or domain in (report.get("broken_now_cards") or {}):
+        status = "broken_now"
+    elif domain in (report.get("imminent") or {}) or domain in (report.get("imminent_cards") or {}):
+        status = "imminent"
+    elif domain in (report.get("affected_domains") or ()) or domain in (report.get("affected_cards") or ()):
+        status = "affected"
+    elif domain in (report.get("clean_domains") or ()) or domain in (report.get("clean_cards") or ()):
+        status = "clean"
+    elif domain in (report.get("not_in_index") or ()) or domain in (report.get("cards_not_analysed") or ()):
+        status = "unknown"
+    elif findings:
+        status = "unconfirmed"
+    else:
+        status = "not_installed"
+
+    links_key = "card_links" if kind == "card" else "links"
+    avail_update = (
+        ((report.get(links_key) or {}).get(domain) or {}).get("available_update_version")
+        or (report.get("available_updates") or {}).get(domain)
+        or next((f.get("available_update_version") for f in findings if f.get("available_update_version")), "")
+    )
+    response: dict[str, Any] = {
+        "domain": domain,
+        "kind": kind,
+        "status": status,
+        "installed_version": str(installed_versions.get(domain, "")) if kind == "integration" else "",
+        "available_update_version": str(avail_update or ""),
+        "findings": findings,
+        "coverage": component_cov,
+    }
+    if snoozed_until:
+        response["snoozed_until"] = snoozed_until
+    return response
 
 
 def apply_suppression_options(
@@ -149,6 +224,34 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def handle_unignore(call: ServiceCall) -> dict[str, Any] | None:
         return await _handle(call, action=SERVICE_UNIGNORE)
 
+    async def handle_check_domain(call: ServiceCall) -> dict[str, Any]:
+        entries = hass.config_entries.async_entries(DOMAIN)
+        if not entries:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="not_configured",
+            )
+        raw_domain = call.data.get(ATTR_DOMAIN)
+        domain = raw_domain.strip() if isinstance(raw_domain, str) else ""
+        if not domain:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="empty_domains",
+            )
+        coordinator = (getattr(hass, "data", None) or {}).get(DOMAIN, {}).get(entries[0].entry_id)
+        report = getattr(coordinator, "data", None)
+        if not isinstance(report, Mapping):
+            return {
+                "domain": domain,
+                "kind": "unknown",
+                "status": "scanning" if getattr(coordinator, "is_scanning", False) else "unavailable",
+                "installed_version": "",
+                "available_update_version": "",
+                "findings": [],
+                "coverage": {},
+            }
+        return build_domain_check_response(report, domain)
+
     hass.services.async_register(
         DOMAIN,
         SERVICE_SNOOZE,
@@ -176,4 +279,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         handle_unignore,
         schema=_DOMAINS_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_CHECK_DOMAIN,
+        handle_check_domain,
+        schema=_CHECK_DOMAIN_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )
