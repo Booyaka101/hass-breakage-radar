@@ -201,7 +201,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Booyaka101/hass-breakage-radar@v1.25.0
+      - uses: Booyaka101/hass-breakage-radar@v1.26.0
 ```
 
 That is the whole thing. It works unchanged on a card repository.
@@ -212,7 +212,7 @@ workflow file, and then it is not there to warn you about the one landing next
 month either. When you want a gate, ask for one:
 
 ```yaml
-      - uses: Booyaka101/hass-breakage-radar@v1.25.0
+      - uses: Booyaka101/hass-breakage-radar@v1.26.0
         with:
           fail-on: imminent    # already released, or within window-days
           window-days: "90"
@@ -241,7 +241,7 @@ Add Breakage Radar to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/Booyaka101/hass-breakage-radar
-    rev: v1.25.0
+    rev: v1.26.0
     hooks:
       - id: breakage-radar-check
 ```
@@ -258,7 +258,7 @@ To prepare a checkout for Home Assistant `2027.5`, add this Action step
 after checking out your code:
 
 ```yaml
-- uses: Booyaka101/hass-breakage-radar@v1.25.0
+- uses: Booyaka101/hass-breakage-radar@v1.26.0
   with:
     fail-on: target
     target-version: "2027.5"
