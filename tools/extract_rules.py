@@ -34,12 +34,12 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
-import logging
 import re
 import sys
 import tarfile
+from collections.abc import Collection, Iterable, Iterator
 from pathlib import Path
-from typing import Any, Collection, Iterable, Iterator
+from typing import Any
 
 if __package__ in (None, ""):  # allow `python tools/extract_rules.py`
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -217,7 +217,19 @@ def _plausible_kwarg(
     return False
 
 
-def _message_for(callee: str, symbol: str, release: str) -> str:
+_DECORATOR_CALLS = frozenset(
+    {
+        "deprecated_function",
+        "deprecated_class",
+        "deprecated_substitute",
+        "deprecated_hass_argument",
+    }
+)
+
+
+def _message_for(
+    callee: str, symbol: str, release: str, replacement: str = ""
+) -> str:
     """A readable message for helpers that carry no prose of their own."""
     if callee == "deprecated_hass_argument":
         return (
@@ -226,8 +238,13 @@ def _message_for(callee: str, symbol: str, release: str) -> str:
             f"argument from the call."
         )
     if callee == "deprecated_class":
-        return f"uses `{symbol}`, which is deprecated and removed in Home Assistant {release}."
-    return f"uses `{symbol}`, deprecated and removed in Home Assistant {release}."
+        base = (
+            f"uses `{symbol}`, which is deprecated and removed in Home Assistant "
+            f"{release}."
+        )
+        return f"{base} Use `{replacement}` instead." if replacement else base
+    base = f"uses `{symbol}`, deprecated and removed in Home Assistant {release}."
+    return f"{base} Use `{replacement}` instead." if replacement else base
 
 
 def _logs_it_as(lead: str, what: str) -> str:
@@ -381,10 +398,16 @@ def _literal(node: ast.expr | None) -> str | None:
 
 
 def _what_text(node: ast.Call) -> str:
-    """Best-effort text of the first positional argument, f-strings included."""
+    """Best-effort text of the first positional argument, f-strings included.
+
+    Rejects bare ``ast.Name`` variables (e.g. ``report_usage(what, ...)`` inside
+    internal core wrapper helpers) so they never turn into bogus prose rules.
+    """
     if not node.args:
         return ""
     first = node.args[0]
+    if isinstance(first, ast.Name):
+        return ""
     literal = _literal(first)
     if literal is not None:
         return literal
@@ -401,6 +424,18 @@ def _what_text(node: ast.Call) -> str:
         return ast.unparse(first)
     except Exception:  # pragma: no cover - unparse is total in 3.12
         return ""
+
+
+def _decorator_replacement(callee: str, node: ast.Call) -> str:
+    """Replacement symbol or path passed as arg 0 to a deprecation decorator."""
+    if callee not in ("deprecated_function", "deprecated_class", "deprecated_substitute"):
+        return ""
+    if node.args:
+        return _literal(node.args[0]) or ""
+    for keyword in node.keywords:
+        if keyword.arg in ("replacement", "substitute_name"):
+            return _literal(keyword.value) or ""
+    return ""
 
 
 def _written_name(expr: ast.expr | None) -> str:
@@ -587,7 +622,11 @@ def derive_matcher(
         }
 
     module = module_of(path) if path else ""
-    if callee in ("deprecated_hass_argument", "deprecated_function"):
+    if callee in (
+        "deprecated_hass_argument",
+        "deprecated_function",
+        "deprecated_substitute",
+    ):
         # The *decorated* function is the deprecated one; the argument is the
         # replacement. `enclosing` is e.g. "FlowHandler.show_advanced_options",
         # and a method is pinned to its class so that
@@ -605,10 +644,13 @@ def derive_matcher(
 
     if callee == "deprecated_class":
         symbol = _tail(enclosing)
-        if symbol and _trusted(symbol, discarded):
+        if symbol and _trusted(symbol, discarded, pinned=bool(module)):
             # A deprecated class shows up in third-party code either as a base
             # class or as a constructor call.
-            return {"type": "classbase", "bases": [symbol]}
+            matcher = {"type": "classbase", "bases": [symbol]}
+            if module:
+                matcher["modules"] = [module]
+            return matcher
         return None
 
     if callee not in ("report_usage", "report"):
@@ -679,6 +721,8 @@ def _kind_for(callee: str, matcher: dict[str, Any] | None) -> str:
         "call_hass_argument": "call",
         "attr": "attr",
         "attr_access": "attr",
+        "import": "import",
+        "import_from": "import",
         "moduledef": "moduledef",
     }.get(matcher["type"], "call")
 
@@ -686,7 +730,7 @@ def _kind_for(callee: str, matcher: dict[str, Any] | None) -> str:
 def _symbol_for(callee: str, what: str, enclosing: str, matcher) -> str:
     if matcher and matcher.get("in_class_base"):
         return f"{matcher['in_class_base'][0]}.{matcher['names'][0]}"
-    if callee in ("deprecated_function", "deprecated_class", "deprecated_hass_argument"):
+    if callee in _DECORATOR_CALLS:
         return enclosing or what
     if matcher:
         names = matcher.get("names") or matcher.get("bases") or []
@@ -840,10 +884,15 @@ def extract_from_source(
             None,
         )
 
+        what = _what_text(node) if callee in ("report_usage", "report") else ""
+        scope = marker_scope(chain)
+        if callee in ("report_usage", "report") and not what and scope is None:
+            continue
         record = {
             "callee": callee,
             "version": version,
-            "what": _what_text(node),
+            "what": what,
+            "replacement": _decorator_replacement(callee, node),
             "issue_key": _issue_key(callee, node) if callee in ISSUE_CALLS else "",
             "enclosing": _enclosing_name([n.name for n in chain]),
             "path": path,
@@ -851,7 +900,6 @@ def extract_from_source(
             "params": params,
             "guard": marker_guard(guards, enclosing_func),
         }
-        scope = marker_scope(chain)
         if scope is None:
             yield record
             continue
@@ -1120,7 +1168,9 @@ def _rule_message(
         return _scoped_message(symbol, release, what)
     if matcher and matcher["type"] in ("call_missing_arg_key", "call_missing_kwarg"):
         return _missing_option_message(matcher, release, what)
-    return what or _message_for(callee, symbol, release)
+    return what or _message_for(
+        callee, symbol, release, record.get("replacement") or ""
+    )
 
 
 def build_rules(
@@ -1179,6 +1229,14 @@ def build_rules(
                 if callee in API_DEPRECATION_CALLS
                 else None
             )
+            if matcher is not None and matcher.get("type") == "classbase" and matcher.get("modules") and entity_exports:
+                for base in matcher.get("bases", ()):
+                    for mod in list(matcher["modules"]):
+                        for exported in sorted(set(entity_exports.get(f"{mod}.{base}", ()))):
+                            if exported.endswith(f".{base}"):
+                                exp_mod = exported[: -len(base) - 1]
+                                if exp_mod not in matcher["modules"]:
+                                    matcher["modules"].append(exp_mod)
             if matcher is None and discarded is not None:
                 discarded.extend(
                     {
@@ -1234,7 +1292,7 @@ def build_rules(
             origin="core-ast",
             confidence=declared["confidence"] if declared else "medium",
             match=matcher,
-            replacement=declared["replacement"] if declared else None,
+            replacement=(declared["replacement"] if declared else record.get("replacement")) or None,
         )
         payload = rule.to_dict()
         payload["expired"] = not is_pending(release, pending_floor)
@@ -1266,6 +1324,7 @@ def retain_vanished(
     floor: str,
     core_version: str,
     discarded: list[dict[str, Any]],
+    retained_date: str | None = None,
 ) -> list[dict[str, Any]]:
     """Rules this run no longer finds, kept because their removal is still ahead.
 
@@ -1286,6 +1345,10 @@ def retain_vanished(
     # otherwise publish the retired entry beside the one that replaced it.
     found = {rule["id"] for rule in rules} | {rule["symbol"] for rule in rules}
     refused = {entry["symbol"] for entry in discarded}
+    gate_rejected_sources = {
+        r.get("source") for r in rules if not r.get("matchable") and r.get("source")
+    } | {d.get("source") for d in discarded if d.get("source")}
+    stamp_date = retained_date or utc_now_iso()[:10]
     kept: list[dict[str, Any]] = []
     for rule in previous.get("rules", []):
         if rule.get("origin") != "core-ast":
@@ -1297,7 +1360,14 @@ def retain_vanished(
         if rule.get("symbol") in refused:
             continue
         carried = dict(rule)
+        reason = (
+            "gate_rejected"
+            if rule.get("source") and rule["source"] in gate_rejected_sources
+            else "core_deleted"
+        )
         carried.setdefault("retained_since", core_version)
+        carried.setdefault("retained_date", stamp_date)
+        carried.setdefault("retain_reason", reason)
         carried["expired"] = False
         kept.append(carried)
     return kept
