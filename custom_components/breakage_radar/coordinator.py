@@ -28,6 +28,8 @@ from .const import (
     UPDATE_INTERVAL,
 )
 from .discovery import discover_cards, discover_installed
+from .impact import collect_household_impact
+from .log_correlator import RuntimeLogCorrelator
 from .preview import build_preview, next_stable, unchecked_components
 from .report import build_report, validate_index
 from .scanner import rules_fingerprint, scan_cards, scan_installed
@@ -117,6 +119,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         snoozed_domains: Mapping[str, str] | None = None,
         preview_target: str = "",
         comparison_enabled: bool = False,
+        log_correlator: RuntimeLogCorrelator | None = None,
     ) -> None:
         super().__init__(
             hass,
@@ -131,6 +134,9 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.snoozed_domains = dict(snoozed_domains or {})
         self.preview_target = preview_target
         self.comparison_enabled = comparison_enabled
+        self.log_correlator = (
+            log_correlator if log_correlator is not None else RuntimeLogCorrelator()
+        )
         self.last_error: str | None = None
         self.scan_errors: dict[str, str | None] = {"integrations": None, "cards": None}
         self._index: dict[str, Any] | None = None
@@ -462,6 +468,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._index = index
         self._installed = installed
         self._cards = cards
+        self.log_correlator.set_known_domains(installed.keys())
         self._core_update_version, self._available_updates = self._collect_update_entities()
         self._scan_generation += 1
         if self._force_next_scan or self._force_scan_generation > self._completed_generation:
@@ -532,6 +539,12 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         }
         effective_ignored = tuple(sorted(set(self.ignored_domains) | report["snoozed_domains"].keys()))
         report["repair_ignored_domains"] = effective_ignored
+        report["impact"] = collect_household_impact(
+            self.hass, report.get("installed_versions", ())
+        )
+        report["runtime_activity"] = self.log_correlator.snapshot(
+            exclude_domains=effective_ignored
+        )
         if self.comparison_enabled:
             self._comparison_used_cache = bool(
                 (local_scan or {}).get("cached_domains") or (self._card_scan or {}).get("cached_cards")

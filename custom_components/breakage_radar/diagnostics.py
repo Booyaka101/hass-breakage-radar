@@ -26,6 +26,13 @@ async def async_get_config_entry_diagnostics(
     scan_errors = getattr(coordinator, "scan_errors", None)
     scan_lock = getattr(coordinator, "_scan_lock", None)
 
+    correlator = getattr(coordinator, "log_correlator", None)
+    runtime_activity = (
+        report["runtime_activity"]
+        if "runtime_activity" in report
+        else (correlator.snapshot() if correlator is not None else {})
+    )
+
     return {
         "index": {
             "url": coordinator.index_url,
@@ -52,6 +59,8 @@ async def async_get_config_entry_diagnostics(
         },
         "coverage": report.get("scan_coverage"),
         "upgrade_preview": report.get("upgrade_preview"),
+        "impact": report.get("impact") or {},
+        "runtime_activity": runtime_activity,
         **({"scan_comparison": coordinator.scan_comparison} if coordinator.comparison_enabled else {}),
         "health": {
             "index_update_success": getattr(coordinator, "last_update_success", None),

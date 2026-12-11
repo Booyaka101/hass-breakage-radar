@@ -52,6 +52,9 @@ SNOOZE_DAYS_DEFAULT: Final = 30
 SNOOZE_DAYS_CHOICES: Final = (30, 60, 90, 180)
 CONF_PREVIEW_TARGET: Final = "preview_target"
 CONF_SCAN_COMPARISON: Final = "scan_comparison"
+CONF_SIDEBAR_PANEL: Final = "sidebar_panel"
+PANEL_URL_PATH: Final = "breakage-radar"
+PANEL_STATIC_URL: Final = "/breakage_radar_panel"
 
 #: However wide the window, only the nearest few deadlines get their own
 #: notification. The rest stay in the summary, which lists every date anyway.
