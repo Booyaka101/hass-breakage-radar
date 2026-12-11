@@ -1,0 +1,7 @@
+- id: breakage-radar-check
+  name: Home Assistant Breakage Radar
+  description: Check custom integrations and Lovelace cards for scheduled Home Assistant API removals.
+  entry: breakage-radar-check
+  language: python
+  pass_filenames: false
+  types_or: [python, javascript, ts]

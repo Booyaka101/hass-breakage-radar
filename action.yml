@@ -47,10 +47,39 @@ inputs:
     description: "Stable Home Assistant release for fail-on: target."
     required: false
     default: ""
+  diff-base:
+    description: "Optional git ref to restrict findings to lines changed since that ref."
+    required: false
+    default: ""
+  baseline:
+    description: "Optional path to a hash-keyed baseline JSON file of accepted findings."
+    required: false
+    default: ""
+  sarif-file:
+    description: "Optional path where the SARIF 2.1.0 report will be written."
+    required: false
+    default: ""
   python-version:
     description: "Python used to parse your source. Newer parses more syntax."
     required: false
     default: "3.14"
+
+outputs:
+  findings-count:
+    description: "Total number of findings reported."
+    value: ${{ steps.scan.outputs.findings-count }}
+  blocking-count:
+    description: "Number of findings that block under the selected fail-on policy."
+    value: ${{ steps.scan.outputs.blocking-count }}
+  complete:
+    description: "Whether the source scan covered all selected files without skips or parse errors."
+    value: ${{ steps.scan.outputs.complete }}
+  sarif-file:
+    description: "Path to the generated SARIF 2.1.0 report."
+    value: ${{ steps.scan.outputs.sarif-file }}
+  json-file:
+    description: "Path to the generated JSON report."
+    value: ${{ steps.scan.outputs.json-file }}
 
 runs:
   using: composite
@@ -61,6 +90,7 @@ runs:
         python-version: ${{ inputs.python-version }}
 
     - name: Scan for scheduled removals
+      id: scan
       shell: bash
       env:
         RADAR_PATH: ${{ inputs.path }}
@@ -70,14 +100,24 @@ runs:
         RADAR_RULES: ${{ inputs.rules }}
         RADAR_HA_VERSION: ${{ inputs.ha-version }}
         RADAR_TARGET_VERSION: ${{ inputs.target-version }}
+        RADAR_DIFF_BASE: ${{ inputs.diff-base }}
+        RADAR_BASELINE: ${{ inputs.baseline }}
+        RADAR_SARIF_FILE: ${{ inputs.sarif-file }}
         RADAR_ACTION_PATH: ${{ github.action_path }}
       run: |
         set -euo pipefail
+        json_out="${RUNNER_TEMP:-/tmp}/breakage-radar.json"
+        sarif_out="$RADAR_SARIF_FILE"
+        if [ -z "$sarif_out" ]; then
+          sarif_out="${RUNNER_TEMP:-/tmp}/breakage-radar.sarif"
+        fi
         args=(
           "$RADAR_PATH"
           --format github
           --fail-on "$RADAR_FAIL_ON"
           --window-days "$RADAR_WINDOW_DAYS"
+          --json-out "$json_out"
+          --sarif-out "$sarif_out"
         )
         # "pinned" is the rule set committed at the tag this action was
         # resolved from, so the version you pin is the pin. No network.
@@ -90,9 +130,40 @@ runs:
         if [ -n "$RADAR_TARGET_VERSION" ]; then
           args+=(--target-version "$RADAR_TARGET_VERSION")
         fi
+        if [ -n "$RADAR_DIFF_BASE" ]; then
+          args+=(--diff-base "$RADAR_DIFF_BASE")
+        fi
+        if [ -n "$RADAR_BASELINE" ]; then
+          args+=(--baseline "$RADAR_BASELINE")
+        fi
         case "$RADAR_REQUIRE_COMPLETE" in
           true) args+=(--require-complete) ;;
           false) ;;
           *) echo "::error::require-complete must be true or false"; exit 2 ;;
         esac
-        python "$RADAR_ACTION_PATH/tools/check_local.py" "${args[@]}"
+        rc=0
+        python "$RADAR_ACTION_PATH/tools/check_local.py" "${args[@]}" || rc=$?
+        if [ -n "${GITHUB_OUTPUT:-}" ]; then
+          RADAR_JSON_OUT="$json_out" RADAR_SARIF_OUT="$sarif_out" python - <<'PY' >> "$GITHUB_OUTPUT"
+        import json
+        import os
+        from pathlib import Path
+
+        json_path = Path(os.environ["RADAR_JSON_OUT"])
+        sarif_path = Path(os.environ["RADAR_SARIF_OUT"])
+        findings_count = 0
+        blocking_count = 0
+        complete = False
+        if json_path.is_file():
+            data = json.loads(json_path.read_text(encoding="utf-8"))
+            findings_count = len(data.get("findings", []))
+            blocking_count = int(data.get("blocking_count", 0))
+            complete = bool(data.get("complete", False))
+        print(f"findings-count={findings_count}")
+        print(f"blocking-count={blocking_count}")
+        print(f"complete={'true' if complete else 'false'}")
+        print(f"sarif-file={sarif_path if sarif_path.is_file() else ''}")
+        print(f"json-file={json_path if json_path.is_file() else ''}")
+        PY
+        fi
+        exit "$rc"
