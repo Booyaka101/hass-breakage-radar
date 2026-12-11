@@ -993,3 +993,316 @@ def test_findings_are_ordered_by_release_not_by_text(
     main([str(fixtures_dir / "true_positive"), "--rules", str(warning_rules)])
     out = capsys.readouterr().out
     assert out.index("device_tracker.py:7") < out.index("device_tracker.py:12")
+
+
+# --------------------------------------------------------------------------- #
+# Parity limits & TEST_DIRECTORIES exclusion
+# --------------------------------------------------------------------------- #
+
+
+def test_limits_match_scanner_parity():
+    from tools.check_local import (
+        CARD_MAX_BYTES,
+        CARD_MAX_FILES,
+        MAX_BYTES,
+        MAX_FILES,
+        TEST_DIRECTORIES,
+    )
+
+    assert MAX_FILES == 600
+    assert MAX_BYTES == 1_000_000
+    assert CARD_MAX_FILES == 100
+    assert CARD_MAX_BYTES == 2_000_000
+    assert {"test", "tests", "testing", "fixtures", "__tests__", "__fixtures__"} <= TEST_DIRECTORIES
+
+
+def test_card_file_cap_and_sidecar_outputs(tmp_path, card_rules, monkeypatch, capsys):
+    (tmp_path / "a.js").write_text("const value = 1;\n", encoding="utf-8")
+    (tmp_path / "b.js").write_text("const other = 2;\n", encoding="utf-8")
+    monkeypatch.setattr("tools.check_local.CARD_MAX_FILES", 1)
+
+    json_out = tmp_path / "out" / "report.json"
+    sarif_out = tmp_path / "out" / "report.sarif"
+    code = main([
+        str(tmp_path),
+        "--rules", str(card_rules),
+        "--format", "github",
+        "--json-out", str(json_out),
+        "--sarif-out", str(sarif_out),
+        "--require-complete",
+    ])
+    capsys.readouterr()
+    assert code == 2
+    json_payload = json.loads(json_out.read_text(encoding="utf-8"))
+    sarif_payload = json.loads(sarif_out.read_text(encoding="utf-8"))
+    assert json_payload["skipped"]["capped"] == 1
+    assert json_payload["complete"] is False
+    assert sarif_payload["version"] == "2.1.0"
+
+
+def test_test_directories_are_excluded_from_python_and_js_scans(
+    tmp_path, local_rules, card_rules, capsys
+):
+    comp = tmp_path / "custom_components" / "demo"
+    (comp / "tests").mkdir(parents=True)
+    (comp / "fixtures").mkdir(parents=True)
+    (comp / "__tests__").mkdir(parents=True)
+    (comp / "sensor.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (comp / "tests" / "device_tracker.py").write_text("def setup_scanner(): pass\n", encoding="utf-8")
+    (comp / "fixtures" / "device_tracker.py").write_text("def setup_scanner(): pass\n", encoding="utf-8")
+    (comp / "__tests__" / "card.js").write_text(
+        'hass.callWS({type: "config/device_registry/list"});\nconsole.log(d.config_entries);\n',
+        encoding="utf-8",
+    )
+
+    rules_data = json.loads(local_rules.read_text(encoding="utf-8"))
+    rules_data["rules"].extend(json.loads(card_rules.read_text(encoding="utf-8"))["rules"])
+    combined = tmp_path / "combined.json"
+    combined.write_text(json.dumps(rules_data), encoding="utf-8")
+
+    code = main([str(tmp_path), "--rules", str(combined), "--format", "json"])
+    report = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert report["files_scanned"] == 1
+    assert report["findings"] == []
+
+
+# --------------------------------------------------------------------------- #
+# --format sarif
+# --------------------------------------------------------------------------- #
+
+
+def test_sarif_format_emits_valid_sarif_210(fixtures_dir, local_rules, capsys):
+    code = main([
+        str(fixtures_dir / "true_positive"), "--rules", str(local_rules), "--format", "sarif",
+    ])
+    assert code == 1
+    sarif = json.loads(capsys.readouterr().out)
+    assert sarif["version"] == "2.1.0"
+    assert "sarif-2.1.0" in sarif["$schema"]
+    run = sarif["runs"][0]
+    driver_rule = run["tool"]["driver"]["rules"][0]
+    assert driver_rule["id"] == "legacy-device-tracker-platform"
+    assert driver_rule["helpUri"].startswith("https://")
+    result = run["results"][0]
+    assert result["ruleId"] == "legacy-device-tracker-platform"
+    assert result["level"] == "error"
+    loc = result["locations"][0]["physicalLocation"]
+    assert loc["artifactLocation"]["uri"] == "custom_components/fixture_tracker/device_tracker.py"
+    assert loc["region"]["startLine"] == 12
+
+
+# --------------------------------------------------------------------------- #
+# Inline ignore comments
+# --------------------------------------------------------------------------- #
+
+
+def test_inline_ignore_comments_via_tokenize(tmp_path, warning_rules, capsys):
+    comp = tmp_path / "custom_components" / "demo"
+    comp.mkdir(parents=True)
+    (comp / "device_tracker.py").write_text(
+        "from homeassistant.const import CONF_HOST  # breakage-radar: ignore[const-conf-host]\n"
+        "\n"
+        "NOTE = '# breakage-radar: ignore'\n"
+        "\n"
+        "def setup_scanner():  # breakage-radar: ignore\n"
+        "    return True\n",
+        encoding="utf-8",
+    )
+    code = main([str(tmp_path), "--rules", str(warning_rules), "--format", "json"])
+    report = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert report["findings"] == []
+
+    # An inline ignore inside a string literal must not suppress a finding on that line.
+    (comp / "device_tracker.py").write_text(
+        "from homeassistant.const import CONF_HOST\n"
+        "S = '# breakage-radar: ignore'\n"
+        "def setup_scanner():  # breakage-radar: ignore[const-conf-host]\n"
+        "    return True\n",
+        encoding="utf-8",
+    )
+    code = main([str(tmp_path), "--rules", str(warning_rules), "--format", "json"])
+    report = json.loads(capsys.readouterr().out)
+    assert code == 1
+    assert len(report["findings"]) == 2
+
+
+# --------------------------------------------------------------------------- #
+# Hash-keyed --baseline and --write-baseline
+# --------------------------------------------------------------------------- #
+
+
+def test_baseline_suppresses_shifted_lines_and_catches_new_ones(tmp_path, local_rules, capsys):
+    comp = tmp_path / "custom_components" / "demo"
+    comp.mkdir(parents=True)
+    tracker = comp / "device_tracker.py"
+    tracker.write_text("def setup_scanner():\n    return True\n", encoding="utf-8")
+    baseline = tmp_path / "baseline.json"
+
+    assert main([
+        str(tmp_path), "--rules", str(local_rules),
+        "--write-baseline", str(baseline), "--fail-on", "never",
+    ]) == 0
+    capsys.readouterr()
+    assert baseline.is_file()
+
+    # Shift the function down by adding blank lines; hash still matches.
+    tracker.write_text("\n\n\ndef setup_scanner():\n    return True\n", encoding="utf-8")
+    assert main([
+        str(tmp_path), "--rules", str(local_rules), "--baseline", str(baseline),
+    ]) == 0
+    assert "no scheduled removals" in capsys.readouterr().out
+
+    # Add a second matching function; baseline has count 1 so the 2nd still fails.
+    tracker.write_text(
+        "\n\n\ndef setup_scanner():\n    return True\n\ndef get_scanner():\n    return True\n",
+        encoding="utf-8",
+    )
+    assert main([
+        str(tmp_path), "--rules", str(local_rules), "--baseline", str(baseline), "--format", "json",
+    ]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert len(report["findings"]) == 1
+    assert report["findings"][0]["line"] == 7
+
+
+def test_missing_baseline_exits_2(fixtures_dir, local_rules, tmp_path):
+    assert main([
+        str(fixtures_dir / "true_positive"), "--rules", str(local_rules),
+        "--baseline", str(tmp_path / "missing.json"),
+    ]) == 2
+
+
+# --------------------------------------------------------------------------- #
+# --diff-base
+# --------------------------------------------------------------------------- #
+
+
+def test_diff_base_filters_to_changed_lines(tmp_path, local_rules, capsys):
+    def git(*args: str) -> None:
+        subprocess.run(
+            ["git", "-C", str(tmp_path), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+    git("init")
+    git("config", "user.email", "test@example.com")
+    git("config", "user.name", "Test")
+
+    comp_a = tmp_path / "custom_components" / "alpha"
+    comp_b = tmp_path / "custom_components" / "beta"
+    comp_a.mkdir(parents=True)
+    comp_b.mkdir(parents=True)
+    (comp_a / "device_tracker.py").write_text("def setup_scanner():\n    return True\n", encoding="utf-8")
+    (comp_b / "device_tracker.py").write_text("VALUE = 1\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "base")
+
+    # Add a new finding in beta without touching alpha.
+    (comp_b / "device_tracker.py").write_text(
+        "VALUE = 1\ndef get_scanner():\n    return True\n", encoding="utf-8"
+    )
+    code = main([
+        str(tmp_path), "--rules", str(local_rules), "--diff-base", "HEAD", "--format", "json",
+    ])
+    report = json.loads(capsys.readouterr().out)
+    assert code == 1
+    assert len(report["findings"]) == 1
+    assert report["findings"][0]["file"] == "custom_components/beta/device_tracker.py"
+    assert report["findings"][0]["line"] == 2
+
+    # Bad git ref exits 2.
+    assert main([
+        str(tmp_path), "--rules", str(local_rules), "--diff-base", "nonexistent-ref",
+    ]) == 2
+
+
+# --------------------------------------------------------------------------- #
+# pyproject.toml [tool.breakage-radar] config
+# --------------------------------------------------------------------------- #
+
+
+def test_pyproject_toml_config_applies_when_flags_omitted_and_cli_overrides(
+    tmp_path, local_rules, capsys
+):
+    comp = tmp_path / "custom_components" / "demo"
+    comp.mkdir(parents=True)
+    (comp / "device_tracker.py").write_text("def setup_scanner():\n    return True\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.breakage-radar]\n"
+        f'rules = "{local_rules.as_posix()}"\n'
+        'format = "json"\n'
+        'fail-on = "target"\n'
+        'target-version = "2027.4"\n'
+        "require-complete = true\n",
+        encoding="utf-8",
+    )
+
+    # Target 2027.4 is before 2027.5 so pyproject config passes with exit 0 in JSON format.
+    code = main([str(tmp_path)])
+    report = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert report["target_gate"]["target_version"] == "2027.4"
+    assert report["blocking_count"] == 0
+
+    # Explicit CLI flags override pyproject.toml defaults.
+    code = main([str(tmp_path), "--fail-on", "any"])
+    report = json.loads(capsys.readouterr().out)
+    assert code == 1
+    assert report["blocking_count"] == 1
+
+
+# --------------------------------------------------------------------------- #
+# --diff and --fix codemod integration
+# --------------------------------------------------------------------------- #
+
+
+def test_diff_and_fix_flags_rewrite_and_verify(tmp_path, capsys):
+    comp = tmp_path / "custom_components" / "demo"
+    comp.mkdir(parents=True)
+    target_file = comp / "sensor.py"
+    original = (
+        "from homeassistant.helpers.service import async_extract_entity_ids\n"
+        "\n"
+        "def run(hass, call):\n"
+        "    return async_extract_entity_ids(hass, call)\n"
+    )
+    target_file.write_text(original, encoding="utf-8")
+    rules = tmp_path / "rules.json"
+    rules.write_text(
+        json.dumps(
+            {
+                "rules": [
+                    {
+                        "id": "core-call-async-extract-entity-ids",
+                        "breaks_in": "2026.10",
+                        "symbol": "async_extract_entity_ids",
+                        "message": "Drop hass arg.",
+                        "confidence": "high",
+                        "match": {
+                            "type": "call_hass_argument",
+                            "names": ["async_extract_entity_ids"],
+                            "modules": ["homeassistant.helpers.service"],
+                        },
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    diff_code = main([str(tmp_path), "--rules", str(rules), "--diff"])
+    diff_out = capsys.readouterr().out
+    assert diff_code == 1
+    assert "-    return async_extract_entity_ids(hass, call)" in diff_out
+    assert "+    return async_extract_entity_ids(call)" in diff_out
+    assert target_file.read_text(encoding="utf-8") == original
+
+    fix_code = main([str(tmp_path), "--rules", str(rules), "--fix", "--format", "json"])
+    report = json.loads(capsys.readouterr().out)
+    assert fix_code == 0
+    assert report["findings"] == []
+    assert "async_extract_entity_ids(call)" in target_file.read_text(encoding="utf-8")
