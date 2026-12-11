@@ -5,7 +5,10 @@ import pytest
 
 from custom_components.breakage_radar.preview import DETAIL_ROWS
 from custom_components.breakage_radar.sensor import (
-    LastCheckedSensor, PreviewDetailSensor, PreviewNextStepSensor, UpgradePreviewSensor,
+    LastCheckedSensor,
+    PreviewDetailSensor,
+    PreviewNextStepSensor,
+    UpgradePreviewSensor,
 )
 
 
@@ -154,6 +157,7 @@ def test_last_checked_attributes_and_binary_sensor_are_translated(repo_root):
         assert attrs["reason"]["name"]
         assert "last_complete_check" not in entity["sensor"]
         assert entity["binary_sensor"]["scan_in_progress"]["name"]
+        assert entity["binary_sensor"]["upgrade_blockers"]["name"]
 
 
 def test_scan_in_progress_feedback_across_entities():
@@ -163,7 +167,11 @@ def test_scan_in_progress_feedback_across_entities():
 
     from custom_components.breakage_radar import PLATFORMS
     from custom_components.breakage_radar.binary_sensor import (
-        ScanInProgressBinarySensor, async_setup_entry as setup_binary_sensor,
+        ScanInProgressBinarySensor,
+        UpgradeBlockersBinarySensor,
+    )
+    from custom_components.breakage_radar.binary_sensor import (
+        async_setup_entry as setup_binary_sensor,
     )
     from custom_components.breakage_radar.button import ScanNowButton
     from custom_components.breakage_radar.const import DOMAIN
@@ -188,8 +196,12 @@ def test_scan_in_progress_feedback_across_entities():
     added = []
     hass = SimpleNamespace(data={DOMAIN: {"test": coordinator}})
     asyncio.run(setup_binary_sensor(hass, entry, added.extend))
-    assert len(added) == 1 and isinstance(added[0], ScanInProgressBinarySensor)
+    assert len(added) == 2
+    assert isinstance(added[0], ScanInProgressBinarySensor)
+    assert isinstance(added[1], UpgradeBlockersBinarySensor)
     binary = added[0]
+    blockers_binary = added[1]
+    assert blockers_binary.entity_id == "binary_sensor.breakage_radar_upgrade_blockers"
     button = ScanNowButton(coordinator, entry, "scan_now")
     preview = UpgradePreviewSensor(coordinator, entry, "upgrade_preview")
     detail = PreviewDetailSensor(coordinator, entry, "what_needs_attention")
@@ -198,6 +210,7 @@ def test_scan_in_progress_feedback_across_entities():
 
     assert binary.available is True
     assert binary.is_on is True
+    assert blockers_binary.available is False
     assert button.available is False
     assert preview.native_value == "scanning"
     assert preview.extra_state_attributes == {"target_release": "2027.5", "coverage_state": "checking"}
@@ -207,6 +220,8 @@ def test_scan_in_progress_feedback_across_entities():
 
     coordinator.is_scanning = False
     assert binary.is_on is False
+    assert blockers_binary.available is True
+    assert blockers_binary.is_on is False
     assert button.available is True
     assert preview.native_value == "no_known_blockers"
     assert detail.native_value == "0"
@@ -218,10 +233,36 @@ def test_scan_in_progress_feedback_across_entities():
 
     coordinator.last_update_success = False
     assert binary.available is True
+    assert blockers_binary.available is False
     assert button.available is True
     assert preview.native_value == "index_unavailable"
     assert detail.native_value is None
     assert step.native_value == "retry_download"
+
+
+@pytest.mark.parametrize(
+    ("preview", "expected_available", "expected_on"),
+    [
+        ({"status": "action_needed", "blocker_count": 2, "full_local_scan": True, "coverage_state": "complete"}, True, True),
+        ({"status": "action_needed_incomplete", "blocker_count": 1, "full_local_scan": False, "coverage_state": "limited"}, True, True),
+        ({"status": "no_known_blockers", "blocker_count": 0, "full_local_scan": True, "coverage_state": "complete"}, True, False),
+        ({"status": "no_blockers_limited", "blocker_count": 0, "full_local_scan": False, "coverage_state": "limited"}, False, False),
+        ({"status": "incomplete", "blocker_count": 0, "full_local_scan": False, "coverage_state": "failed"}, False, False),
+        ({"status": "index_stale", "blocker_count": 1, "full_local_scan": False, "coverage_state": "stale"}, False, True),
+        ({"status": "scanning", "blocker_count": 0, "full_local_scan": False, "coverage_state": "checking"}, False, False),
+    ],
+)
+def test_upgrade_blockers_binary_sensor_guardrail(preview, expected_available, expected_on):
+    from custom_components.breakage_radar.binary_sensor import UpgradeBlockersBinarySensor
+
+    coordinator = SimpleNamespace(
+        last_update_success=True,
+        is_scanning=False,
+        data={"upgrade_preview": preview},
+    )
+    sensor = UpgradeBlockersBinarySensor(coordinator, SimpleNamespace(entry_id="test"))
+    assert sensor.available is expected_available
+    assert sensor.is_on is expected_on
 
 
 def test_setup_removes_retired_last_complete_check_entity(monkeypatch):

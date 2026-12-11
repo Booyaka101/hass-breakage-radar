@@ -342,7 +342,9 @@ def test_unverified_card_bundle_does_not_clear_repair(
         card.mkdir()
         bundle = card / bundle_name
         source = b"const x = 1;\n"
-        bundle.write_bytes(gzip.compress(source) if bundle_name.endswith(".gz") else source)
+        # Exceed the 4 MB decompressed cap so .js.gz stays an unverified compressed bundle.
+        gz_payload = b"const x = 1;\n" * 400_000
+        bundle.write_bytes(gzip.compress(gz_payload) if bundle_name.endswith(".gz") else source)
         script = card / "card.js"
         if files_checked:
             script.write_bytes(source)

@@ -20,7 +20,9 @@ from custom_components.breakage_radar.const import (
 )
 from custom_components.breakage_radar.services import (
     ATTR_DAYS,
+    ATTR_DOMAIN,
     ATTR_DOMAINS,
+    SERVICE_CHECK_DOMAIN,
     SERVICE_IGNORE,
     SERVICE_SNOOZE,
     SERVICE_UNIGNORE,
@@ -73,6 +75,7 @@ def test_async_setup_registers_all_actions_with_optional_response():
     for name in (SERVICE_SNOOZE, SERVICE_UNSNOOZE, SERVICE_IGNORE, SERVICE_UNIGNORE):
         info = hass.services.registered[(DOMAIN, name)]
         assert info["supports_response"] == SupportsResponse.OPTIONAL
+    assert hass.services.registered[(DOMAIN, SERVICE_CHECK_DOMAIN)]["supports_response"] == SupportsResponse.ONLY
 
 
 def test_snooze_unsnooze_ignore_and_unignore_actions():
@@ -145,7 +148,7 @@ def test_actions_raise_service_validation_error_when_unconfigured_or_empty():
 def test_services_yaml_and_translations_agree(repo_root):
     base = repo_root / "custom_components" / "breakage_radar"
     services_yaml = yaml.safe_load((base / "services.yaml").read_text(encoding="utf-8"))
-    expected = {SERVICE_SNOOZE, SERVICE_UNSNOOZE, SERVICE_IGNORE, SERVICE_UNIGNORE}
+    expected = {SERVICE_SNOOZE, SERVICE_UNSNOOZE, SERVICE_IGNORE, SERVICE_UNIGNORE, SERVICE_CHECK_DOMAIN}
     assert set(services_yaml) == expected
     for name in ("strings.json", "translations/en.json"):
         strings = json.loads((base / name).read_text(encoding="utf-8"))
@@ -153,3 +156,72 @@ def test_services_yaml_and_translations_agree(repo_root):
         for svc, spec in services_yaml.items():
             assert set(strings["services"][svc]["fields"]) == set(spec["fields"])
         assert {"not_configured", "empty_domains"} <= set(strings["exceptions"])
+
+
+def test_check_domain_returns_structured_status_findings_and_coverage():
+    entry = SimpleNamespace(entry_id="entry-1", options={})
+    report = {
+        "installed_versions": {"fixture_tracker": "0.1.0", "clean_one": "1.2.0"},
+        "broken_now": {"fixture_tracker": "2027.5"},
+        "imminent": {},
+        "affected_domains": ["fixture_tracker"],
+        "clean_domains": ["clean_one"],
+        "not_in_index": [],
+        "ignored_domains": [],
+        "snoozed_domains": {},
+        "affected_cards": [],
+        "clean_cards": ["power-card"],
+        "cards_not_analysed": [],
+        "broken_now_cards": {},
+        "imminent_cards": {},
+        "links": {"fixture_tracker": {"available_update_version": "0.2.0"}},
+        "card_links": {},
+        "details": [
+            {
+                "domain": "fixture_tracker",
+                "kind": "integration",
+                "rule_id": "legacy-device-tracker-platform",
+                "breaks_in": "2027.5",
+                "file": "custom_components/fixture_tracker/device_tracker.py",
+                "line": 12,
+                "available_update_version": "0.2.0",
+            }
+        ],
+        "scan_coverage": {
+            "integrations": {
+                "components": {
+                    "fixture_tracker": {"status": "affected", "files_scanned": 1},
+                    "clean_one": {"status": "clean", "files_scanned": 2},
+                }
+            },
+            "cards": {
+                "components": {
+                    "power-card": {"status": "clean", "files_scanned": 1},
+                }
+            },
+        },
+    }
+    hass = SimpleNamespace(
+        services=_FakeServices(),
+        config_entries=_FakeEntries([entry]),
+        data={DOMAIN: {"entry-1": SimpleNamespace(data=report, is_scanning=False)}},
+    )
+    asyncio.run(async_setup(hass, {}))
+    handler = hass.services.registered[(DOMAIN, SERVICE_CHECK_DOMAIN)]["handler"]
+
+    res = asyncio.run(handler(_call({ATTR_DOMAIN: " fixture_tracker "}, return_response=True)))
+    assert res["domain"] == "fixture_tracker"
+    assert res["kind"] == "integration"
+    assert res["status"] == "broken_now"
+    assert res["installed_version"] == "0.1.0"
+    assert res["available_update_version"] == "0.2.0"
+    assert len(res["findings"]) == 1
+    assert res["coverage"]["files_scanned"] == 1
+
+    card_res = asyncio.run(handler(_call({ATTR_DOMAIN: "power-card"}, return_response=True)))
+    assert card_res["kind"] == "card"
+    assert card_res["status"] == "clean"
+    assert card_res["findings"] == []
+
+    missing_res = asyncio.run(handler(_call({ATTR_DOMAIN: "unknown_comp"}, return_response=True)))
+    assert missing_res["status"] == "not_installed"
