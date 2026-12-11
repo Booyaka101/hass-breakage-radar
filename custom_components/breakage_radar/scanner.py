@@ -21,7 +21,11 @@ from collections.abc import Callable, Iterator
 from functools import partial
 from typing import Any
 
-from .discovery import IGNORED_DIRECTORIES, discover_card_inventory
+from .discovery import (
+    IGNORED_DIRECTORIES,
+    discover_card_inventory,
+    read_component_manifest,
+)
 from .rules_engine import (
     ENGINE_VERSION,
     JS_SUFFIXES,
@@ -191,24 +195,6 @@ def _read_files(
         yield relative, raw
 
 
-def _read_manifest(directory: str, fallback: str) -> tuple[str, str, str | None]:
-    """Read ``manifest.json`` once for domain identity, version, and raw text."""
-    try:
-        with open(os.path.join(directory, "manifest.json"), encoding="utf-8") as handle:
-            text = handle.read()
-        manifest = json.loads(text)
-        if isinstance(manifest, dict):
-            domain = manifest.get("domain")
-            return (
-                domain if isinstance(domain, str) and domain else fallback,
-                str(manifest.get("version") or ""),
-                text,
-            )
-    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
-        pass
-    return fallback, "", None
-
-
 def _scan_domain(
     directory_name: str,
     files: list[tuple[str, str]],
@@ -338,7 +324,7 @@ def scan_installed(
             discovery_incomplete = True
             continue
 
-        domain, version, manifest_text = _read_manifest(entry.path, entry.name)
+        domain, version, manifest_text = read_component_manifest(entry.path, entry.name)
         files, unreadable_dirs = _walk(entry.path, _is_python)
         sig_files = list(files)
         manifest_sources: tuple[tuple[str, str], ...] = ()

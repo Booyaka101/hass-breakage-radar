@@ -486,6 +486,34 @@ def _record(
     }
 
 
+def _token_js_record(
+    token: str,
+    *,
+    prefix: str,
+    pattern: str,
+    message: str,
+    breaks_in: str,
+    source_loc: str,
+    confidence: str,
+    replacement: str | None,
+) -> dict[str, Any]:
+    return _record(
+        rule_id=f"{prefix}-{_slug(token)}",
+        symbol=token,
+        message=message,
+        breaks_in=breaks_in,
+        source_loc=source_loc,
+        confidence=confidence,
+        replacement=replacement,
+        match={
+            "type": "js",
+            "pattern": pattern,
+            "token": token,
+            "minified_safe": True,
+        },
+    )
+
+
 def _element_record(
     tag: str,
     message: str,
@@ -494,20 +522,15 @@ def _element_record(
     confidence: str,
     replacement: str | None,
 ) -> dict[str, Any]:
-    return _record(
-        rule_id=f"frontend-element-{_slug(tag)}",
-        symbol=tag,
+    return _token_js_record(
+        tag,
+        prefix="frontend-element",
+        pattern="custom_element",
         message=message,
         breaks_in=breaks_in,
         source_loc=source_loc,
         confidence=confidence,
         replacement=replacement,
-        match={
-            "type": "js",
-            "pattern": "custom_element",
-            "token": tag,
-            "minified_safe": True,
-        },
     )
 
 
@@ -519,20 +542,15 @@ def _ws_record(
     confidence: str,
     replacement: str | None,
 ) -> dict[str, Any]:
-    return _record(
-        rule_id=f"frontend-ws-{_slug(cmd)}",
-        symbol=cmd,
+    return _token_js_record(
+        cmd,
+        prefix="frontend-ws",
+        pattern="ws_command",
         message=message,
         breaks_in=breaks_in,
         source_loc=source_loc,
         confidence=confidence,
         replacement=replacement,
-        match={
-            "type": "js",
-            "pattern": "ws_command",
-            "token": cmd,
-            "minified_safe": True,
-        },
     )
 
 
