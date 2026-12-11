@@ -167,6 +167,34 @@ def read_python(
     return collected
 
 
+def read_manifests(
+    components: Path, skipped: dict[str, int] | None = None
+) -> list[tuple[str, str]]:
+    """``(custom_components/<dir>/manifest.json, text)`` for each component."""
+    collected: list[tuple[str, str]] = []
+    for domain_dir in _component_dirs(components):
+        manifest_path = domain_dir / "manifest.json"
+        if not manifest_path.is_file():
+            continue
+        if skipped is not None:
+            raw = _read_bytes(manifest_path, skipped)
+            if raw is None:
+                continue
+        else:
+            try:
+                raw = manifest_path.read_bytes()
+            except OSError:
+                continue
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            if skipped is not None:
+                skipped["undecodable"] += 1
+            continue
+        collected.append((f"custom_components/{domain_dir.name}/manifest.json", text))
+    return collected
+
+
 def read_javascript(
     root: Path, skipped: dict[str, int], *, has_matchers: bool
 ) -> list[tuple[str, str]]:
@@ -1270,9 +1298,12 @@ def _run_scan_and_filter(
     diff_info: tuple[Path, dict[str, set[int]]] | None,
     baseline_counts: Counter[tuple[str, str, str, str]] | None,
     write_baseline_path: Path | None,
+    manifest_sources: Iterable[tuple[str, str]] = (),
 ) -> tuple[list[Finding], ScanStats]:
     stats = ScanStats()
-    findings = scan_sources(python_sources, js_sources, rules, stats)
+    findings = scan_sources(
+        python_sources, js_sources, rules, stats, manifest_sources=manifest_sources
+    )
     findings, inline_suppressed = filter_inline_ignores(findings, sources_text)
     if inline_suppressed:
         LOGGER.info("suppressed %d finding(s) via inline ignore comment", inline_suppressed)
@@ -1356,6 +1387,16 @@ def _check(args: argparse.Namespace) -> int:
 
     sources_text = _decode_python_texts(python_sources)
     sources_text.update(js_sources)
+    has_manifest_matchers = any(
+        rule.match and rule.match.get("type") == "manifest_requirement"
+        for rule in rules
+    )
+    manifest_sources = (
+        read_manifests(components, skipped)
+        if components is not None and has_manifest_matchers
+        else []
+    )
+    sources_text.update(manifest_sources)
 
     findings, stats = _run_scan_and_filter(
         python_sources,
@@ -1366,6 +1407,7 @@ def _check(args: argparse.Namespace) -> int:
         diff_info=diff_info,
         baseline_counts=baseline_counts,
         write_baseline_path=args.write_baseline if not args.fix else None,
+        manifest_sources=manifest_sources,
     )
 
     if args.diff:
@@ -1410,6 +1452,7 @@ def _check(args: argparse.Namespace) -> int:
             diff_info=diff_info,
             baseline_counts=baseline_counts,
             write_baseline_path=args.write_baseline,
+            manifest_sources=manifest_sources,
         )
 
     LOGGER.info(

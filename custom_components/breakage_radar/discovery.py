@@ -322,17 +322,25 @@ def discover_cards(
     )["cards"]
 
 
-def _manifest_identity(directory: str, fallback: str) -> tuple[str, str]:
-    """The manifest domain and version, with the folder as a domain fallback."""
+def read_component_manifest(directory: str, fallback: str) -> tuple[str, str, str | None]:
+    """Read ``manifest.json`` once for domain identity, version, and raw text."""
     try:
         with open(os.path.join(directory, "manifest.json"), encoding="utf-8") as handle:
-            manifest = json.load(handle)
+            text = handle.read()
+        manifest = json.loads(text)
         if isinstance(manifest, dict):
             domain = manifest.get("domain")
             return (
                 domain if isinstance(domain, str) and domain else fallback,
                 str(manifest.get("version") or ""),
+                text,
             )
     except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         pass
-    return fallback, ""
+    return fallback, "", None
+
+
+def _manifest_identity(directory: str, fallback: str) -> tuple[str, str]:
+    """The manifest domain and version, with the folder as a domain fallback."""
+    domain, version, _ = read_component_manifest(directory, fallback)
+    return domain, version

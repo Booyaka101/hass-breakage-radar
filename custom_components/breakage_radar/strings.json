@@ -23,7 +23,8 @@
           "snooze_domains": "Snooze integrations or cards temporarily",
           "snooze_days": "Snooze duration for newly snoozed items",
           "preview_target": "Home Assistant release to preview",
-          "scan_comparison": "Enable experimental scan comparison"
+          "scan_comparison": "Enable experimental scan comparison",
+          "sidebar_panel": "Show Breakage Radar in the sidebar"
         },
         "data_description": {
           "alert_window_days": "Home Assistant releases once a month, on the first Wednesday, so each 30 days is roughly one release of warning.",
@@ -32,7 +33,8 @@
           "snooze_domains": "Temporarily hide selected integrations or cards until their snooze expires. Remove an item here to un-snooze it early.",
           "snooze_days": "How long to suppress newly added items in the snooze list. Existing active snoozes keep their current end date.",
           "preview_target": "Leave blank to check the next stable release, or enter a year and month such as 2027.5. This doesn't change which Repairs alerts you receive.",
-          "scan_comparison": "Adds controls for comparing scans and makes Scan now reread installed files. Turning this off removes the controls but keeps your last saved baseline on this device."
+          "scan_comparison": "Adds controls for comparing scans and makes Scan now reread installed files. Turning this off removes the controls but keeps your last saved baseline on this device.",
+          "sidebar_panel": "Adds an admin-only Breakage Radar panel to the Home Assistant sidebar with full findings, search filters, household impact, and one-click actions."
         }
       }
     },

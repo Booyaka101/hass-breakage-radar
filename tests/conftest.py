@@ -9,6 +9,7 @@ sensor class* is exercised rather than a copy of its logic. When Home Assistant
 
 from __future__ import annotations
 
+import functools
 import json
 import sys
 import types
@@ -222,6 +223,78 @@ def _install_homeassistant_stubs() -> None:
     device_tracker_mod.ScannerEntity = ScannerEntity
     device_tracker_mod.TrackerEntity = TrackerEntity
     device_tracker_mod.DeviceScanner = DeviceScanner
+
+    http_mod = module("homeassistant.components.http")
+
+    class StaticPathConfig:  # noqa: D101
+        def __init__(self, url_path, path, cache_headers=True):
+            self.url_path = url_path
+            self.path = path
+            self.cache_headers = cache_headers
+
+    http_mod.StaticPathConfig = StaticPathConfig
+
+    panel_custom_mod = module("homeassistant.components.panel_custom")
+
+    async def async_register_panel(hass, **kwargs):  # noqa: D103
+        return None
+
+    panel_custom_mod.async_register_panel = async_register_panel
+
+    frontend_mod = module("homeassistant.components.frontend")
+
+    def async_remove_panel(hass, frontend_url_path):  # noqa: D103
+        return None
+
+    frontend_mod.async_remove_panel = async_remove_panel
+
+    websocket_api_mod = module("homeassistant.components.websocket_api")
+    websocket_api_mod.ActiveConnection = type("ActiveConnection", (), {})
+
+    def websocket_command(schema):  # noqa: D103
+        def decorator(func):
+            cmd_type = None
+            if isinstance(schema, dict):
+                for key, val in schema.items():
+                    if getattr(key, "schema", key) == "type":
+                        cmd_type = val
+                        break
+            func._ws_schema = schema
+            func._ws_command = cmd_type
+            return func
+
+        return decorator
+
+    def require_admin(func):  # noqa: D103
+        @functools.wraps(func)
+        def wrapper(hass, connection, msg):
+            user = getattr(connection, "user", None)
+            if user is None or not getattr(user, "is_admin", False):
+                connection.send_error(msg["id"], "unauthorized", "Unauthorized")
+                return None
+            return func(hass, connection, msg)
+
+        wrapper._ws_require_admin = True
+        if hasattr(func, "_ws_schema"):
+            wrapper._ws_schema = func._ws_schema
+        if hasattr(func, "_ws_command"):
+            wrapper._ws_command = func._ws_command
+        return wrapper
+
+    def async_response(func):  # noqa: D103
+        return func
+
+    def async_register_command(hass, command):  # noqa: D103
+        data = getattr(hass, "data", None)
+        if isinstance(data, dict):
+            cmd_type = getattr(command, "_ws_command", None)
+            if cmd_type:
+                data.setdefault("websocket_api_commands", {})[cmd_type] = command
+
+    websocket_api_mod.websocket_command = websocket_command
+    websocket_api_mod.require_admin = require_admin
+    websocket_api_mod.async_response = async_response
+    websocket_api_mod.async_register_command = async_register_command
 
     helpers = module("homeassistant.helpers")
     helpers.__path__ = []

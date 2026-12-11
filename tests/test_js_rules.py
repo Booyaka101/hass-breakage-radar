@@ -64,7 +64,9 @@ def test_all_four_rules_fire_on_their_own_token(repo_root, fixtures_dir):
     ids = {f.rule_id for f in match_js_source("admin-card.ts", command, rules)}
     assert ids == {"device-registry-remove-config-entry-command"}
     replacements = {
-        r.id: (r.replacement, r.breaks_in) for r in rules
+        r.id: (r.replacement, r.breaks_in)
+        for r in rules
+        if r.id.startswith("device-registry-")
     }
     assert replacements == {
         "device-registry-config-entries-field": ("config_entry_id", "2027.8"),

@@ -4,6 +4,12 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.27.0 - 2026-12-11
+
+- Core dependency constraint pre-flight (`tools/rules_engine.py`, `tools/extract_rules.py`, `tools/check_local.py`, `tools/scan.py`, `custom_components/breakage_radar/scanner.py`): bump `ENGINE_VERSION` to `23` (synced byte-for-byte), add stdlib PEP 440 hard-pin conflict checking (`manifest_requirement`) and `extract_package_constraints()` for `homeassistant/package_constraints.txt`, and wire `manifest.json` scanning across CLI, crawler, and local HA scans. (#108)
+- Frontend rule extractor and confirmed component removals (`tools/extract_frontend_rules.py`, `data/manual_rules.json`): add stdlib extractor for `home-assistant/frontend` `@deprecated` JSDoc and `console.warn` signals, plus `minified_safe` `custom_element` rules for `mwc-progress-bar`, `ha-textfield`/`ha-outlined-text-field`, `ha-md-list`/`ha-md-list-item`, and `ha-list`/`ha-list-item`/`ha-check-list-item`/`ha-radio-list-item`. (#108)
+- Household blast radius, live log correlation, and opt-in sidebar panel (`custom_components/breakage_radar/`): add read-only registry `impact.py`, in-memory `system_log_event` correlation (`log_correlator.py`), admin-gated `breakage_radar/get_report` WebSocket API, and opt-in zero-build `<breakage-radar-panel>` UI (`CONF_SIDEBAR_PANEL`, default `false`). (#108)
+
 ## 1.26.0 - 2026-12-11
 
 - Engine v22 and extractor accuracy fixes (`tools/rules_engine.py`, `tools/extract_rules.py`, `data/manual_rules.json`): wire `deprecated_substitute` into `derive_matcher()`, emit module-pinned `classbase` rules (rescuing `InfraredEntity`), reject wrapper-variable prose rules (`core-prose-what`), add `retained_date` and `retain_reason` to `retain_vanished()`, unwrap `ast.NamedExpr` walrus receivers, support scoped non-property methods and `functools.partial`/`async_add_executor_job` `hass` calls, add `minified_safe` and declarative `js` matchers, and add 19 PEP 594 Python 3.12-3.14 removed stdlib module rules. (#107)

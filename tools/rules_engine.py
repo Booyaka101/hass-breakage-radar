@@ -4,7 +4,8 @@ A *rule* says "this piece of Python stops working in Home Assistant release X".
 A *matcher* is the machine-checkable half of a rule.  :func:`match_source` runs
 every matcher over one parsed file and yields findings.
 
-Twelve matcher types cover every deprecation Breakage Radar currently ships:
+Twelve matcher types cover every deprecation Breakage Radar currently ships,
+plus JavaScript and manifest requirement checks:
 
 ``moduledef``          a module-level ``def``/``async def`` with one of ``names``
 ``classbase``          a ``class`` whose base list mentions one of ``bases``
@@ -39,6 +40,10 @@ Twelve matcher types cover every deprecation Breakage Radar currently ships:
                        for the device-registry WebSocket API, which breaks
                        Lovelace cards rather than Python integrations. Handled
                        by :func:`match_js_source`, never by :func:`match_source`
+``manifest_requirement``
+                       a conflicting Python package pin in ``manifest.json``
+                       ``requirements`` against Core ``package_constraints.txt``.
+                       Handled by :func:`match_manifest_source`
 
 Every matcher may additionally be constrained with ``files`` (a list of exact
 basenames, e.g. ``["device_tracker.py"]``), ``attr`` matchers with
@@ -58,6 +63,7 @@ installed code. ``tests/test_local_scan.py`` asserts the two copies never drift.
 from __future__ import annotations
 
 import ast
+import json
 import re
 from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass, field
@@ -81,13 +87,14 @@ MATCHER_TYPES = frozenset(
         "import",
         "import_from",
         "js",
+        "manifest_requirement",
     }
 )
 
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 22
+ENGINE_VERSION = 23
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -3178,11 +3185,286 @@ def match_source(
     return findings
 
 
+_PEP440_PRE_MAP = {
+    "a": 1,
+    "alpha": 1,
+    "b": 2,
+    "beta": 2,
+    "c": 3,
+    "pre": 3,
+    "preview": 3,
+    "rc": 3,
+}
+_PEP440_RE = re.compile(
+    r"""^\s*v?
+    (?:(?P<epoch>[0-9]+)!)?
+    (?P<release>[0-9]+(?:\.[0-9]+)*)
+    (?P<pre>[-_.]?(?P<pre_l>alpha|a|beta|b|preview|pre|rc|c)[-_.]?(?P<pre_n>[0-9]+)?)?
+    (?P<post>(?:-(?P<post_n1>[0-9]+))|(?:[-_.]?(?P<post_l>post|rev|r)[-_.]?(?P<post_n2>[0-9]+)?))?
+    (?P<dev>[-_.]?dev[-_.]?(?P<dev_n>[0-9]+)?)?
+    (?:\+(?P<local>[a-z0-9]+(?:[._-][a-z0-9]+)*))?
+    \s*$""",
+    re.VERBOSE | re.IGNORECASE,
+)
+_PEP440_WILDCARD_RE = re.compile(
+    r"^\s*v?(?:(?P<epoch>[0-9]+)!)?(?P<prefix>[0-9]+(?:\.[0-9]+)*)\.\*\s*$",
+    re.IGNORECASE,
+)
+_REQ_HEAD_RE = re.compile(
+    r"^\s*([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:\[[^\]]*\])?\s*(.*)$"
+)
+_SPEC_CLAUSE_RE = re.compile(r"^\s*(===|==|~=|<=|>=|<|>|!=)\s*(.+?)\s*$")
+_HARD_CONFLICT_OPS = frozenset({"==", "===", "<", "<=", "~="})
+
+
+@dataclass(frozen=True)
+class _Pep440Version:
+    epoch: int
+    release_raw: tuple[int, ...]
+    cmp_key: tuple[Any, ...]
+    local_key: tuple[tuple[int, int | str], ...] | None
+
+
+def normalize_package_name(name: str) -> str:
+    """Normalize a Python distribution name per PEP 503."""
+    return re.sub(r"[-_.]+", "-", name.strip()).lower()
+
+
+def parse_pep440_version(raw: str) -> _Pep440Version | None:
+    """Parse a PEP 440 version string into a comparable key using stdlib only."""
+    match = _PEP440_RE.match(raw)
+    if not match:
+        return None
+    epoch = int(match.group("epoch") or 0)
+    release_raw = tuple(int(part) for part in match.group("release").split("."))
+    stripped = list(release_raw)
+    while stripped and stripped[-1] == 0:
+        stripped.pop()
+    pre_l = match.group("pre_l")
+    post_group = match.group("post")
+    dev_group = match.group("dev")
+    if pre_l is None and post_group is None and dev_group is not None:
+        pre_tag = (0, 0, 0)
+    elif pre_l is None:
+        pre_tag = (2, 0, 0)
+    else:
+        pre_tag = (1, _PEP440_PRE_MAP[pre_l.lower()], int(match.group("pre_n") or 0))
+    if post_group is None:
+        post_tag = (0, 0)
+    else:
+        post_num = match.group("post_n1") or match.group("post_n2") or "0"
+        post_tag = (1, int(post_num))
+    dev_tag = (1, 0) if dev_group is None else (0, int(match.group("dev_n") or 0))
+    local_raw = match.group("local")
+    local_key = (
+        tuple(
+            (0, int(part)) if part.isdigit() else (1, part.lower())
+            for part in re.split(r"[._-]", local_raw)
+        )
+        if local_raw
+        else None
+    )
+    cmp_key = (epoch, tuple(stripped), pre_tag, post_tag, dev_tag)
+    return _Pep440Version(epoch, release_raw, cmp_key, local_key)
+
+
+def _match_wildcard_prefix(
+    core: _Pep440Version, spec_epoch: int, prefix: tuple[int, ...]
+) -> bool:
+    if core.epoch != spec_epoch:
+        return False
+    padded = core.release_raw + (0,) * max(0, len(prefix) - len(core.release_raw))
+    return padded[: len(prefix)] == prefix
+
+
+def _parse_requirement(raw: str) -> tuple[str, list[tuple[str, str]]] | None:
+    """Parse ``pkg[extras] op ver,...`` skipping markers, URLs, and unpinned names."""
+    text = raw.strip()
+    if not text or ";" in text or "@" in text or "://" in text or text.startswith("-"):
+        return None
+    head = _REQ_HEAD_RE.match(text)
+    if not head:
+        return None
+    pkg = normalize_package_name(head.group(1))
+    spec_part = head.group(2).strip()
+    if "[" in spec_part or "]" in spec_part:
+        return None
+    if spec_part.startswith("(") and spec_part.endswith(")"):
+        spec_part = spec_part[1:-1].strip()
+    if not spec_part:
+        return None
+
+    clauses: list[tuple[str, str]] = []
+    for raw_clause in spec_part.split(","):
+        clause = raw_clause.strip()
+        if not clause:
+            return None
+        match = _SPEC_CLAUSE_RE.match(clause)
+        if not match:
+            return None
+        op, ver_str = match.group(1), match.group(2).strip()
+        if op == "===":
+            clauses.append((op, ver_str))
+            continue
+        if ver_str.endswith(".*"):
+            if op not in ("==", "!=") or not _PEP440_WILDCARD_RE.match(ver_str):
+                return None
+            clauses.append((op, ver_str))
+            continue
+        parsed = parse_pep440_version(ver_str)
+        if parsed is None or (op == "~=" and len(parsed.release_raw) < 2):
+            return None
+        clauses.append((op, ver_str))
+    return pkg, clauses
+
+
+def _clause_excludes_core(
+    op: str, ver_str: str, core: _Pep440Version, core_raw: str
+) -> bool:
+    if op not in _HARD_CONFLICT_OPS:
+        return False
+    if op == "===":
+        return core_raw.strip().lower() != ver_str.strip().lower()
+    if op == "==" and ver_str.endswith(".*"):
+        wm = _PEP440_WILDCARD_RE.match(ver_str)
+        if not wm:
+            return False
+        spec_epoch = int(wm.group("epoch") or 0)
+        prefix = tuple(int(part) for part in wm.group("prefix").split("."))
+        return not _match_wildcard_prefix(core, spec_epoch, prefix)
+    spec = parse_pep440_version(ver_str)
+    if spec is None:
+        return False
+    if op == "==":
+        if spec.local_key is not None:
+            return (core.cmp_key, core.local_key or ()) != (spec.cmp_key, spec.local_key)
+        return core.cmp_key != spec.cmp_key
+    if op == "<":
+        return not (core.cmp_key < spec.cmp_key)
+    if op == "<=":
+        return not (core.cmp_key <= spec.cmp_key)
+    if op == "~=":
+        prefix = spec.release_raw[:-1]
+        return core.cmp_key < spec.cmp_key or not _match_wildcard_prefix(
+            core, spec.epoch, prefix
+        )
+    return False
+
+
+def _requirement_conflicts(clauses: list[tuple[str, str]], core_ver_raw: str) -> bool:
+    """True when a hard specifier clause provably excludes ``core_ver_raw``."""
+    core = parse_pep440_version(core_ver_raw)
+    if core is None:
+        return any(
+            op == "===" and core_ver_raw.strip().lower() != ver.strip().lower()
+            for op, ver in clauses
+        )
+    return any(_clause_excludes_core(op, ver, core, core_ver_raw) for op, ver in clauses)
+
+
+def _manifest_requirement_line(text: str, requirement: str) -> int:
+    for needle in (json.dumps(requirement), requirement, '"requirements"'):
+        offset = text.find(needle)
+        if offset != -1:
+            return text.count("\n", 0, offset) + 1
+    return 1
+
+
+def match_manifest_source(
+    path: str,
+    source: str | bytes,
+    rules: Iterable[Rule],
+    stats: ScanStats | None = None,
+) -> list[Finding]:
+    """Check one component ``manifest.json`` against ``manifest_requirement`` rules.
+
+    Does not increment ``stats.files_scanned`` so existing Python/JS coverage
+    counts remain unchanged. Invalid JSON, non-dict payloads, unpinned packages,
+    ``>=``/standalone ``!=``, and PEP 508 environment markers are ignored.
+    """
+    _ = stats  # kept for signature parity with match_source and match_js_source
+    if isinstance(source, bytes):
+        try:
+            text = source.decode("utf-8")
+        except UnicodeDecodeError:
+            return []
+    else:
+        text = source
+
+    manifest_rules = [
+        rule
+        for rule in rules
+        if rule.match
+        and rule.match.get("type") == "manifest_requirement"
+        and _file_allowed(rule.match, path)
+    ]
+    if not manifest_rules:
+        return []
+
+    try:
+        payload = json.loads(text)
+    except (json.JSONDecodeError, ValueError):
+        return []
+    if not isinstance(payload, dict):
+        return []
+    requirements = payload.get("requirements")
+    if not isinstance(requirements, list):
+        return []
+
+    parsed_reqs: list[tuple[str, str, list[tuple[str, str]]]] = []
+    for entry in requirements:
+        if not isinstance(entry, str):
+            continue
+        parsed = _parse_requirement(entry)
+        if parsed is not None:
+            parsed_reqs.append((entry.strip(), parsed[0], parsed[1]))
+    if not parsed_reqs:
+        return []
+
+    findings: list[Finding] = []
+    seen: set[tuple[str, int, str]] = set()
+    for rule in manifest_rules:
+        raw_constraints = rule.match.get("constraints") if rule.match else None
+        if not isinstance(raw_constraints, dict) or not raw_constraints:
+            continue
+        constraints = {
+            normalize_package_name(pkg): ver.strip()
+            for pkg, ver in raw_constraints.items()
+            if isinstance(pkg, str) and isinstance(ver, str) and ver.strip()
+        }
+        if not constraints:
+            continue
+        breaks_in = normalise_version(rule.breaks_in)
+        for req_text, pkg, clauses in parsed_reqs:
+            core_ver = constraints.get(pkg)
+            if not core_ver or not _requirement_conflicts(clauses, core_ver):
+                continue
+            line = _manifest_requirement_line(text, req_text)
+            key = (rule.id, line, req_text)
+            if key in seen:
+                continue
+            seen.add(key)
+            findings.append(
+                Finding(
+                    rule_id=rule.id,
+                    breaks_in=breaks_in,
+                    file=path,
+                    line=line,
+                    confidence=rule.confidence,
+                    symbol=req_text,
+                    uncertainty="",
+                )
+            )
+    findings.sort(key=lambda f: (f.file, f.line, f.rule_id, f.symbol))
+    return findings
+
+
 def scan_sources(
     python: Iterable[tuple[str, str | bytes]],
     javascript: Iterable[tuple[str, str]],
     rules: Iterable[Rule],
     stats: ScanStats | None = None,
+    manifest_sources: Iterable[tuple[str, str]] = (),
 ) -> list[Finding]:
     """Every finding for one repository's Python and JavaScript.
 
@@ -3232,6 +3514,8 @@ def scan_sources(
         for finding in match_js_source(path, text, rules, stats)
     ]
     findings.extend(dedupe_js_findings(js_findings))
+    for path, text in manifest_sources:
+        findings.extend(match_manifest_source(path, text, rules, stats))
     return findings
 
 
