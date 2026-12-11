@@ -38,7 +38,7 @@ import re
 import sys
 import tarfile
 from collections.abc import Collection, Iterable, Iterator
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 if __package__ in (None, ""):  # allow `python tools/extract_rules.py`
@@ -64,6 +64,8 @@ from tools.rules_engine import (  # noqa: E402
     is_future,
     is_pending,
     normalise_version,
+    normalize_package_name,
+    parse_pep440_version,
     parse_version,
     resolve_imported_name,
 )
@@ -751,6 +753,60 @@ def _symbol_for(callee: str, what: str, enclosing: str, matcher) -> str:
     return (what[:80] + "...") if len(what) > 80 else what
 
 
+_CONSTRAINT_PIN_RE = re.compile(
+    r"^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*==\s*([^\s,;<>=!~]+)$"
+)
+
+
+def extract_package_constraints(
+    path: str, source: bytes, *, core_version: str = ""
+) -> list[dict[str, Any]]:
+    """Parse ``homeassistant/package_constraints.txt`` into one raw rule record."""
+    parts = PurePosixPath(path.replace("\\", "/")).parts
+    if parts[-2:] != ("homeassistant", "package_constraints.txt"):
+        return []
+    text = source.decode("utf-8", "replace")
+    joined_lines: list[str] = []
+    pending = ""
+    for raw_line in text.splitlines():
+        stripped = raw_line.rstrip()
+        if stripped.endswith("\\"):
+            pending += stripped[:-1] + " "
+            continue
+        joined_lines.append(pending + raw_line)
+        pending = ""
+    if pending:
+        joined_lines.append(pending)
+
+    constraints: dict[str, str] = {}
+    for raw_line in joined_lines:
+        line = re.split(r"(?:^|\s)#", raw_line, maxsplit=1)[0].strip()
+        if not line or line.startswith("-") or ";" in line or "@" in line or "://" in line:
+            continue
+        match = _CONSTRAINT_PIN_RE.match(line)
+        if not match:
+            continue
+        pkg, ver = match.group(1), match.group(2).strip()
+        if parse_pep440_version(ver) is None:
+            continue
+        constraints[normalize_package_name(pkg)] = ver
+
+    if not constraints:
+        return []
+    return [
+        {
+            "callee": "package_constraints",
+            "version": core_version,
+            "constraints": dict(sorted(constraints.items())),
+            "symbol": "package_constraints.txt",
+            "what": "",
+            "enclosing": "",
+            "path": "homeassistant/package_constraints.txt",
+            "line": 1,
+        }
+    ]
+
+
 def iter_core_python(tarball: Path) -> Iterator[tuple[str, bytes]]:
     """Yield ``(path_relative_to_repo_root, source_bytes)`` for core .py files."""
     with tarfile.open(tarball, "r:gz") as archive:
@@ -1092,6 +1148,29 @@ def _entity_member_rule(
     }
 
 
+def _package_constraints_rule(
+    record: dict[str, Any], release: str
+) -> dict[str, Any]:
+    """Rule payload for ``homeassistant/package_constraints.txt``."""
+    constraints = dict(sorted(record["constraints"].items()))
+    return {
+        "id": "core-package-constraints",
+        "kind": "manifest",
+        "symbol": "package_constraints.txt",
+        "message": (
+            f"Declares a Python package requirement in `manifest.json` that "
+            f"conflicts with Home Assistant {release} `package_constraints.txt`."
+        ),
+        "confidence": "high",
+        "match": {
+            "type": "manifest_requirement",
+            "constraints": constraints,
+        },
+        "replacement": "",
+        "occurrences": len(constraints),
+    }
+
+
 def _import_rule(record: dict[str, Any], release: str) -> dict[str, Any]:
     """The rule for one deprecated import, as ``build_rules`` wants it."""
     symbol = record["symbol"]
@@ -1179,6 +1258,7 @@ def build_rules(
     discarded: list[dict[str, Any]] | None = None,
     *,
     entity_exports: dict[str, list[str]] | None = None,
+    core_version: str = "",
 ) -> list[dict[str, Any]]:
     """Collapse raw call sites into deduplicated, published rules.
 
@@ -1195,7 +1275,9 @@ def build_rules(
 
     for record in sorted(records, key=lambda r: (r["path"], r["line"])):
         callee = record["callee"]
-        version = record["version"]
+        version = record.get("version") or (
+            core_version if callee == "package_constraints" else ""
+        )
         if not VERSION_RE.match(version):
             LOGGER.debug("skipping non-release version %r", version)
             continue
@@ -1206,12 +1288,17 @@ def build_rules(
             _entity_member_rule(record, release, entity_exports or {})
             if callee in _ENTITY_MEMBER_CALLS else None
         )
-        declared = imported or member
+        pkg_constraints = (
+            _package_constraints_rule(record, release)
+            if callee == "package_constraints"
+            else None
+        )
+        declared = imported or member or pkg_constraints
 
         if declared:
             matcher = declared["match"]
             symbol = declared["symbol"]
-            kind = "import" if imported else "attr"
+            kind = declared.get("kind") or ("import" if imported else "attr")
             rule_id = declared["id"]
         else:
             rejected: list[tuple[str, str]] = []
@@ -1274,7 +1361,11 @@ def build_rules(
 
         existing = by_id.get(rule_id)
         if existing:
-            existing["occurrences"] += 1
+            if pkg_constraints and existing.get("match", {}).get("type") == "manifest_requirement":
+                existing["match"]["constraints"].update(pkg_constraints["match"]["constraints"])
+                existing["occurrences"] = len(existing["match"]["constraints"])
+            else:
+                existing["occurrences"] += 1
             # Keep the earliest (lowest) removal release -- that is the deadline.
             if is_future(existing["breaks_in"], release):
                 existing["breaks_in"] = release
@@ -1296,7 +1387,7 @@ def build_rules(
         )
         payload = rule.to_dict()
         payload["expired"] = not is_pending(release, pending_floor)
-        payload["occurrences"] = 1
+        payload["occurrences"] = declared.get("occurrences", 1) if declared else 1
         payload["source_url"] = (
             f"https://github.com/home-assistant/core/blob/dev/{record['path']}"
             f"#L{record['line']}"
@@ -1373,6 +1464,51 @@ def retain_vanished(
     return kept
 
 
+def extract_from_tarball(
+    tarball: Path, *, core_ver: str | None = None
+) -> tuple[list[dict[str, Any]], dict[str, list[str]], list[str], dict[str, int]]:
+    """Extract all deprecation records and package constraints from a core tarball."""
+    resolved_core = core_ver or core_version(tarball)
+    records: list[dict[str, Any]] = []
+    unparsed: list[str] = []
+    counts = {"files": 0, "imports": 0, "members": 0, "constraints": 0}
+    entity_exports: dict[str, list[str]] = {}
+
+    with tarfile.open(tarball, "r:gz") as archive:
+        for member in archive:
+            if not member.isfile():
+                continue
+            _, _, relative = member.name.partition("/")
+            if relative == "homeassistant/package_constraints.txt":
+                handle = archive.extractfile(member)
+                if handle is not None:
+                    found_constraints = extract_package_constraints(
+                        relative, handle.read(), core_version=resolved_core
+                    )
+                    if found_constraints:
+                        counts["constraints"] += len(found_constraints[0]["constraints"])
+                        records.extend(found_constraints)
+                continue
+            if not relative.startswith("homeassistant/") or not relative.endswith(".py"):
+                continue
+            handle = archive.extractfile(member)
+            if handle is None:
+                continue
+            source = handle.read()
+            counts["files"] += 1
+            records.extend(extract_from_source(relative, source, unparsed))
+            found = list(extract_deprecated_constants(relative, source, unparsed))
+            counts["imports"] += len(found)
+            records.extend(found)
+            found = list(extract_deprecated_entity_members(relative, source, unparsed))
+            counts["members"] += len(found)
+            records.extend(found)
+            for canonical, exported in _entity_package_exports(relative, source, unparsed):
+                entity_exports.setdefault(canonical, []).append(exported)
+
+    return records, entity_exports, unparsed, counts
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--ref", default="dev", help="core git ref (default: dev)")
@@ -1438,30 +1574,20 @@ def main(argv: list[str] | None = None) -> int:
             latest.rc,
         )
 
-    records: list[dict[str, Any]] = []
-    unparsed: list[str] = []
-    files = 0
-    imports = 0
-    members = 0
-    entity_exports: dict[str, list[str]] = {}
-    for path, source in iter_core_python(tarball):
-        files += 1
-        records.extend(extract_from_source(path, source, unparsed))
-        found = list(extract_deprecated_constants(path, source, unparsed))
-        imports += len(found)
-        records.extend(found)
-        found = list(extract_deprecated_entity_members(path, source, unparsed))
-        members += len(found)
-        records.extend(found)
-        for canonical, exported in _entity_package_exports(path, source, unparsed):
-            entity_exports.setdefault(canonical, []).append(exported)
+    records, entity_exports, unparsed, counts = extract_from_tarball(
+        tarball, core_ver=current
+    )
+    files = counts["files"]
+    imports = counts["imports"]
+    members = counts["members"]
     LOGGER.info(
         "scanned %d core files, %d deprecation call sites, %d deprecated import(s), "
-        "%d deprecated entity member(s)",
+        "%d deprecated entity member(s), %d package constraint(s)",
         files,
-        len(records) - imports - members,
+        len(records) - imports - members - (1 if counts["constraints"] else 0),
         imports,
         members,
+        counts["constraints"],
     )
     if unparsed:
         LOGGER.warning(
@@ -1473,7 +1599,13 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     discarded: list[dict[str, Any]] = []
-    rules = build_rules(records, latest.floor, discarded, entity_exports=entity_exports)
+    rules = build_rules(
+        records,
+        latest.floor,
+        discarded,
+        entity_exports=entity_exports,
+        core_version=current,
+    )
     discarded.sort(
         key=lambda d: (parse_version(d["breaks_in"]), d["symbol"], d["source"])
     )

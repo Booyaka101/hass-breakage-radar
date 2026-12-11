@@ -297,8 +297,10 @@ def iter_javascript(
             yield path, text
 
 
-def iter_component_manifests(body: bytes) -> Iterator[tuple[str, str]]:
-    """Domain and version for each readable component manifest."""
+def _iter_component_manifest_records(
+    body: bytes,
+) -> Iterator[tuple[str, str, str, str]]:
+    """Yield ``(domain, version, path, text)`` for each readable component manifest."""
     with tarfile.open(fileobj=io.BytesIO(body), mode="r:gz") as archive:
         for member in archive:
             if not member.isfile() or member.size > 512 * 1024:
@@ -314,9 +316,10 @@ def iter_component_manifests(body: bytes) -> Iterator[tuple[str, str]]:
             handle = archive.extractfile(member)
             if handle is None:
                 continue
+            text = handle.read().decode("utf-8", "replace")
             try:
-                payload = json.loads(handle.read().decode("utf-8", "replace"))
-            except (json.JSONDecodeError, UnicodeDecodeError):
+                payload = json.loads(text)
+            except json.JSONDecodeError:
                 continue
             if not isinstance(payload, dict):
                 continue
@@ -325,7 +328,15 @@ def iter_component_manifests(body: bytes) -> Iterator[tuple[str, str]]:
             yield (
                 domain if isinstance(domain, str) and domain else path.split("/")[1],
                 version if isinstance(domain, str) and domain and isinstance(version, str) else "",
+                path,
+                text,
             )
+
+
+def iter_component_manifests(body: bytes) -> Iterator[tuple[str, str]]:
+    """Domain and version for each readable component manifest."""
+    for domain, version, _path, _text in _iter_component_manifest_records(body):
+        yield domain, version
 
 
 def iter_manifest_domains(body: bytes) -> list[str]:
@@ -439,7 +450,9 @@ def scan_repo(
         # modules inside custom_components/, where they break on the WebSocket
         # rules the same way a standalone card does.
         plugin = category == "plugin"
-        manifests = [] if plugin else list(iter_component_manifests(body))
+        manifest_records = [] if plugin else list(_iter_component_manifest_records(body))
+        manifests = [(domain, version) for domain, version, _path, _text in manifest_records]
+        manifest_sources = [(path, text) for _domain, _version, path, text in manifest_records]
         domains = sorted({domain for domain, _ in manifests})
         release_domain = manifests[0][0] if len(manifests) == 1 else ""
         findings = scan_sources(
@@ -447,6 +460,7 @@ def scan_repo(
             iter_javascript(body, skipped, whole_repo=plugin),
             rules,
             stats,
+            manifest_sources=manifest_sources,
         )
     except tarfile.TarError as err:
         record["status"] = "error"

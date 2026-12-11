@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterator
 from functools import partial
 from typing import Any
 
-from .discovery import IGNORED_DIRECTORIES, _manifest_identity, discover_card_inventory
+from .discovery import IGNORED_DIRECTORIES, discover_card_inventory
 from .rules_engine import (
     ENGINE_VERSION,
     JS_SUFFIXES,
@@ -191,6 +191,24 @@ def _read_files(
         yield relative, raw
 
 
+def _read_manifest(directory: str, fallback: str) -> tuple[str, str, str | None]:
+    """Read ``manifest.json`` once for domain identity, version, and raw text."""
+    try:
+        with open(os.path.join(directory, "manifest.json"), encoding="utf-8") as handle:
+            text = handle.read()
+        manifest = json.loads(text)
+        if isinstance(manifest, dict):
+            domain = manifest.get("domain")
+            return (
+                domain if isinstance(domain, str) and domain else fallback,
+                str(manifest.get("version") or ""),
+                text,
+            )
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        pass
+    return fallback, "", None
+
+
 def _scan_domain(
     directory_name: str,
     files: list[tuple[str, str]],
@@ -199,6 +217,7 @@ def _scan_domain(
     *,
     max_files: int,
     max_bytes: int,
+    manifest_sources: tuple[tuple[str, str], ...] = (),
 ) -> dict[str, Any]:
     """Run the matchers over one component directory. Never raises.
 
@@ -214,7 +233,12 @@ def _scan_domain(
             files, max_files=max_files, max_bytes=max_bytes, counts=counts
         )
     )
-    findings = [finding.to_dict() for finding in scan_sources(sources, (), rules, stats)]
+    findings = [
+        finding.to_dict()
+        for finding in scan_sources(
+            sources, (), rules, stats, manifest_sources=manifest_sources
+        )
+    ]
 
     skipped_files = counts["file_count_skips"] + counts["file_size_skips"]
     unparsed = len(stats.syntax_errors) + counts["unreadable"]
@@ -314,12 +338,19 @@ def scan_installed(
             discovery_incomplete = True
             continue
 
-        domain, version = _manifest_identity(entry.path, entry.name)
+        domain, version, manifest_text = _read_manifest(entry.path, entry.name)
         files, unreadable_dirs = _walk(entry.path, _is_python)
+        sig_files = list(files)
+        manifest_sources: tuple[tuple[str, str], ...] = ()
+        if manifest_text is not None:
+            sig_files.append((os.path.join(entry.path, "manifest.json"), "manifest.json"))
+            manifest_sources = (
+                (f"custom_components/{entry.name}/manifest.json", manifest_text),
+            )
         result, was_cached = _cached(
             cache,
             domain,
-            _signature(files, unreadable_dirs, fingerprint, max_files, max_bytes),
+            _signature(sig_files, unreadable_dirs, fingerprint, max_files, max_bytes),
             partial(
                 _scan_domain,
                 entry.name,
@@ -328,6 +359,7 @@ def scan_installed(
                 rules,
                 max_files=max_files,
                 max_bytes=max_bytes,
+                manifest_sources=manifest_sources,
             ),
         )
         cached_domains += was_cached
