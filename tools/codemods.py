@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from tools.rules_engine import (
     Finding,
     Rule,
+    _looks_like_hass,
     build_import_map,
     match_source,
 )
@@ -121,14 +122,6 @@ def _called_name(node: ast.Call) -> str | None:
     if isinstance(node.func, ast.Attribute):
         return node.func.attr
     return None
-
-
-def _looks_like_hass(node: ast.expr) -> bool:
-    if isinstance(node, ast.Name):
-        return node.id in ("hass", "_hass")
-    if isinstance(node, ast.Attribute):
-        return node.attr in ("hass", "_hass")
-    return False
 
 
 def _module_matches(matcher: dict, node: ast.Call, name: str, imports: dict[str, str]) -> bool:

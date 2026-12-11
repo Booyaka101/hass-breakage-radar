@@ -65,10 +65,12 @@ def test_pages_root_holds_only_published_artifacts(repo_root):
     published = sorted(p.name for p in (repo_root / "docs").iterdir())
     assert published == [
         ".nojekyll",
+        "badges.json",
         "feed.xml",
         "feed.xsl",
         "index.html",
         "index.json",
+        "rules-history.json",
     ], published
 
 

@@ -431,22 +431,13 @@ def look_up(
     facts = repo_facts(full_name, token=token)
     canonical = facts.pop("canonical", full_name)
 
-    def refresh_report(report: dict[str, Any]) -> dict[str, Any] | None:
+    def refresh_item(
+        confirm_fn: Callable[..., dict[str, Any] | None], item: dict[str, Any]
+    ) -> dict[str, Any] | None:
         return _confirmed(
-            confirm_report,
+            confirm_fn,
             full_name,
-            report,
-            term,
-            current_version=current_version,
-            token=token,
-            canonical=canonical,
-        )
-
-    def refresh_pr(fix_pr: dict[str, Any]) -> dict[str, Any] | None:
-        return _confirmed(
-            confirm_fix_pr,
-            full_name,
-            fix_pr,
+            item,
             term,
             current_version=current_version,
             token=token,
@@ -457,11 +448,11 @@ def look_up(
         # Turning issues off hides the existing ones, and the API answers 404
         # or 410 for them, which is what drops the link. Saying "nowhere to
         # report it" while the report is still there to read would be worse.
-        current = refresh_report(known)
+        current = refresh_item(confirm_report, known)
         if current:
             facts["report"] = current
     if known_pr and not facts["issues_enabled"] and not facts["archived"]:
-        current_pr = refresh_pr(known_pr)
+        current_pr = refresh_item(confirm_fix_pr, known_pr)
         if current_pr:
             facts["fix_pr"] = current_pr
     if facts["issues_enabled"] and not facts["archived"]:
@@ -509,7 +500,7 @@ def look_up(
             report,
             known,
             ranker=lambda c: _rank(c, term, current_version=current_version),
-            refresher=refresh_report,
+            refresher=lambda item: refresh_item(confirm_report, item),
         )
         if report:
             facts["report"] = report
@@ -518,7 +509,7 @@ def look_up(
             fix_pr,
             known_pr,
             ranker=lambda c: _pr_rank(c, term, current_version=current_version),
-            refresher=refresh_pr,
+            refresher=lambda item: refresh_item(confirm_fix_pr, item),
         )
         if fix_pr:
             facts["fix_pr"] = fix_pr

@@ -650,6 +650,40 @@ class _BaseRadarRepairFlow(RepairsFlow):
         )
 
 
+    async def _run_init_step(
+        self,
+        user_input: dict[str, Any] | None,
+        *,
+        extract_actions: Any,
+        build_placeholders: Any,
+        build_schema: Any,
+    ) -> dict[str, Any]:
+        entry, coordinator = self._entry_and_coordinator()
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            ignore, snooze, rescan = extract_actions(user_input)
+            if not ignore and not snooze and not rescan:
+                errors["base"] = "no_action_selected"
+            else:
+                self._apply_actions(
+                    entry,
+                    coordinator,
+                    ignore=ignore,
+                    snooze=snooze,
+                    snooze_days=int(user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT)),
+                    rescan=rescan,
+                )
+                return self.async_create_entry(data={})
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=build_schema(coordinator),
+            description_placeholders=build_placeholders(coordinator),
+            errors=errors,
+        )
+
+
 class ManageWarningsRepairFlow(_BaseRadarRepairFlow):
     """Let users ignore, snooze, or rescan directly from the summary Repair."""
 
@@ -669,53 +703,41 @@ class ManageWarningsRepairFlow(_BaseRadarRepairFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         """Manage the open warnings listed in the summary Repair."""
-        entry, coordinator = self._entry_and_coordinator()
-        errors: dict[str, str] = {}
+        def _extract(inp: dict[str, Any]) -> tuple[list[str], list[str], bool]:
+            return (
+                list(inp.get("ignore_domains") or ()),
+                list(inp.get(CONF_SNOOZE_DOMAINS) or ()),
+                bool(inp.get("rescan")),
+            )
 
-        if user_input is not None:
-            ignore = list(user_input.get("ignore_domains") or ())
-            snooze = list(user_input.get(CONF_SNOOZE_DOMAINS) or ())
-            rescan = bool(user_input.get("rescan"))
-            if not ignore and not snooze and not rescan:
-                errors["base"] = "no_action_selected"
-            else:
-                self._apply_actions(
-                    entry,
-                    coordinator,
-                    ignore=ignore,
-                    snooze=snooze,
-                    snooze_days=int(user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT)),
-                    rescan=rescan,
-                )
-                return self.async_create_entry(data={})
+        def _schema(coordinator: Any) -> vol.Schema:
+            options_list = self._open_items(coordinator)
+            return vol.Schema(
+                {
+                    vol.Optional("ignore_domains", default=[]): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options_list,
+                            multiple=True,
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Optional(CONF_SNOOZE_DOMAINS, default=[]): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options_list,
+                            multiple=True,
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Optional(CONF_SNOOZE_DAYS, default=str(SNOOZE_DAYS_DEFAULT)): self._snooze_days_selector(),
+                    vol.Optional("rescan", default=False): bool,
+                }
+            )
 
-        options_list = self._open_items(coordinator)
-        placeholders = self._issue_placeholders()
-        schema = vol.Schema(
-            {
-                vol.Optional("ignore_domains", default=[]): SelectSelector(
-                    SelectSelectorConfig(
-                        options=options_list,
-                        multiple=True,
-                        mode=SelectSelectorMode.DROPDOWN,
-                    )
-                ),
-                vol.Optional(CONF_SNOOZE_DOMAINS, default=[]): SelectSelector(
-                    SelectSelectorConfig(
-                        options=options_list,
-                        multiple=True,
-                        mode=SelectSelectorMode.DROPDOWN,
-                    )
-                ),
-                vol.Optional(CONF_SNOOZE_DAYS, default=str(SNOOZE_DAYS_DEFAULT)): self._snooze_days_selector(),
-                vol.Optional("rescan", default=False): bool,
-            }
-        )
-        return self.async_show_form(
-            step_id="init",
-            data_schema=schema,
-            description_placeholders=placeholders,
-            errors=errors,
+        return await self._run_init_step(
+            user_input,
+            extract_actions=_extract,
+            build_placeholders=lambda _coord: self._issue_placeholders(),
+            build_schema=_schema,
         )
 
 
@@ -744,55 +766,46 @@ class ComponentWarningRepairFlow(_BaseRadarRepairFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         """Manage an individual broken or imminent Repair."""
-        entry, coordinator = self._entry_and_coordinator()
         domain, kind = self._target_identity()
-        errors: dict[str, str] = {}
 
-        if user_input is not None:
-            action = str(user_input.get("action") or "").strip()
-            rescan = bool(user_input.get("rescan")) or action == "rescan"
+        def _extract(inp: dict[str, Any]) -> tuple[list[str], list[str], bool]:
+            action = str(inp.get("action") or "").strip()
+            rescan = bool(inp.get("rescan")) or action == "rescan"
             ignore = [domain] if action == "ignore" and domain else []
             snooze = [domain] if action == "snooze" and domain else []
-            if not ignore and not snooze and not rescan:
-                errors["base"] = "no_action_selected"
-            else:
-                self._apply_actions(
-                    entry,
-                    coordinator,
-                    ignore=ignore,
-                    snooze=snooze,
-                    snooze_days=int(user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT)),
-                    rescan=rescan,
-                )
-                return self.async_create_entry(data={})
+            return ignore, snooze, rescan
 
-        placeholders = self._issue_placeholders()
-        if "issue_draft" not in placeholders:
-            report = getattr(coordinator, "data", None) or {}
-            release = str(self._data.get("release") or placeholders.get("release") or "")
-            link = (
-                (report.get("card_links") or {}) if kind == "card" else (report.get("links") or {})
-            ).get(domain, {})
-            placeholders["issue_draft"] = build_issue_draft(report, domain, kind, release, link)
+        def _placeholders(coordinator: Any) -> dict[str, str]:
+            placeholders = self._issue_placeholders()
+            if "issue_draft" not in placeholders:
+                report = getattr(coordinator, "data", None) or {}
+                release = str(self._data.get("release") or placeholders.get("release") or "")
+                link = (
+                    (report.get("card_links") or {}) if kind == "card" else (report.get("links") or {})
+                ).get(domain, {})
+                placeholders["issue_draft"] = build_issue_draft(report, domain, kind, release, link)
+            return placeholders
 
-        schema = vol.Schema(
-            {
-                vol.Optional("action"): SelectSelector(
-                    SelectSelectorConfig(
-                        options=list(COMPONENT_ACTION_OPTIONS),
-                        mode=SelectSelectorMode.DROPDOWN,
-                        translation_key="component_repair_action",
-                    )
-                ),
-                vol.Optional(CONF_SNOOZE_DAYS, default=str(SNOOZE_DAYS_DEFAULT)): self._snooze_days_selector(),
-                vol.Optional("rescan", default=False): bool,
-            }
-        )
-        return self.async_show_form(
-            step_id="init",
-            data_schema=schema,
-            description_placeholders=placeholders,
-            errors=errors,
+        def _schema(_coordinator: Any) -> vol.Schema:
+            return vol.Schema(
+                {
+                    vol.Optional("action"): SelectSelector(
+                        SelectSelectorConfig(
+                            options=list(COMPONENT_ACTION_OPTIONS),
+                            mode=SelectSelectorMode.DROPDOWN,
+                            translation_key="component_repair_action",
+                        )
+                    ),
+                    vol.Optional(CONF_SNOOZE_DAYS, default=str(SNOOZE_DAYS_DEFAULT)): self._snooze_days_selector(),
+                    vol.Optional("rescan", default=False): bool,
+                }
+            )
+
+        return await self._run_init_step(
+            user_input,
+            extract_actions=_extract,
+            build_placeholders=_placeholders,
+            build_schema=_schema,
         )
 
 

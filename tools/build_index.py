@@ -507,7 +507,7 @@ def build_badges(
 
 def write_badges(output_dir: Path, payload: dict[str, Any]) -> Path:
     """Write ``badges.json`` to ``output_dir``."""
-    return write_json(output_dir / "badges.json", payload, indent=1)
+    return write_json(output_dir / "badges.json", payload, indent=None)
 
 
 # --------------------------------------------------------------------------- #
@@ -587,7 +587,7 @@ footer {{ max-width:1180px; margin:0 auto; padding:0 20px 50px; color:var(--mute
 .badge-archived {{ color:var(--bad); border-color:var(--bad); }}
 .badge-issue {{ color:var(--warn); border-color:var(--warn); }}
 .badge-pr {{ color:var(--ok); border-color:var(--ok); }}
-.badge-draft {{ color:var(--accent); border-color:var(--accent); }}
+.badge-draft {{ color:var(--accent); border-color:var(--accent); background:transparent; cursor:pointer; font-family:inherit; }}
 .replacement {{ display:block; color:var(--ok); margin-top:2px; }}
 .hint {{ color:var(--ok); }}
 .stack-panel {{ background:var(--panel); border:1px solid var(--line);
@@ -866,16 +866,164 @@ loadStackState();
 q.addEventListener('input', apply);
 cat.addEventListener('change', apply);
 conf.addEventListener('change', apply);
-if (ruleFilter) ruleFilter.addEventListener('change', () => {{ saveStackState(); apply(); }});
-if (targetRelease) targetRelease.addEventListener('change', () => {{ saveStackState(); apply(); }});
-document.getElementById('stack-apply').addEventListener('click', () => {{ saveStackState(); apply(); }});
+if (ruleFilter) ruleFilter.addEventListener('change', () => {{ saveStackState(); document.addEventListener('click', ev => {{
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
+  if (!btn) return;
+  const row = btn.closest('tr');
+  if (!row) return;
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
+  if (!repoUrl) return;
+  const release = row.dataset.release || '';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+  const firstId = ruleIds[0] || '';
+  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
+  const symbol = firstMeta.symbol || firstId || 'deprecated API';
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
+  const lines = [
+    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
+    ''
+  ];
+  if (version) lines.push('Scanned version: `' + version + '`');
+  lines.push('', 'Findings:');
+  hitEls.forEach(el => {{
+    const code = el.querySelector('code');
+    const a = el.querySelector('a');
+    if (code && a) {{
+      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+    }} else if (el.textContent) {{
+      lines.push('- ' + el.textContent.trim());
+    }}
+  }});
+  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
+  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
+  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
+  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
+  window.open(url, '_blank', 'noopener');
+}});
+apply(); }});
+if (targetRelease) targetRelease.addEventListener('change', () => {{ saveStackState(); document.addEventListener('click', ev => {{
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
+  if (!btn) return;
+  const row = btn.closest('tr');
+  if (!row) return;
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
+  if (!repoUrl) return;
+  const release = row.dataset.release || '';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+  const firstId = ruleIds[0] || '';
+  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
+  const symbol = firstMeta.symbol || firstId || 'deprecated API';
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
+  const lines = [
+    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
+    ''
+  ];
+  if (version) lines.push('Scanned version: `' + version + '`');
+  lines.push('', 'Findings:');
+  hitEls.forEach(el => {{
+    const code = el.querySelector('code');
+    const a = el.querySelector('a');
+    if (code && a) {{
+      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+    }} else if (el.textContent) {{
+      lines.push('- ' + el.textContent.trim());
+    }}
+  }});
+  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
+  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
+  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
+  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
+  window.open(url, '_blank', 'noopener');
+}});
+apply(); }});
+document.getElementById('stack-apply').addEventListener('click', () => {{ saveStackState(); document.addEventListener('click', ev => {{
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
+  if (!btn) return;
+  const row = btn.closest('tr');
+  if (!row) return;
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
+  if (!repoUrl) return;
+  const release = row.dataset.release || '';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+  const firstId = ruleIds[0] || '';
+  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
+  const symbol = firstMeta.symbol || firstId || 'deprecated API';
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
+  const lines = [
+    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
+    ''
+  ];
+  if (version) lines.push('Scanned version: `' + version + '`');
+  lines.push('', 'Findings:');
+  hitEls.forEach(el => {{
+    const code = el.querySelector('code');
+    const a = el.querySelector('a');
+    if (code && a) {{
+      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+    }} else if (el.textContent) {{
+      lines.push('- ' + el.textContent.trim());
+    }}
+  }});
+  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
+  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
+  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
+  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
+  window.open(url, '_blank', 'noopener');
+}});
+apply(); }});
 document.getElementById('stack-clear').addEventListener('click', () => {{
   stackInput.value = '';
   targetRelease.value = '';
   if (ruleFilter) ruleFilter.value = '';
   saveStackState();
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-  apply();
+  document.addEventListener('click', ev => {{
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
+  if (!btn) return;
+  const row = btn.closest('tr');
+  if (!row) return;
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
+  if (!repoUrl) return;
+  const release = row.dataset.release || '';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+  const firstId = ruleIds[0] || '';
+  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
+  const symbol = firstMeta.symbol || firstId || 'deprecated API';
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
+  const lines = [
+    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
+    ''
+  ];
+  if (version) lines.push('Scanned version: `' + version + '`');
+  lines.push('', 'Findings:');
+  hitEls.forEach(el => {{
+    const code = el.querySelector('code');
+    const a = el.querySelector('a');
+    if (code && a) {{
+      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+    }} else if (el.textContent) {{
+      lines.push('- ' + el.textContent.trim());
+    }}
+  }});
+  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
+  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
+  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
+  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
+  window.open(url, '_blank', 'noopener');
+}});
+apply();
 }});
 document.getElementById('stack-share').addEventListener('click', () => {{
   saveStackState();
@@ -893,7 +1041,44 @@ document.getElementById('stack-share').addEventListener('click', () => {{
   }} else {{
     status.textContent = 'URL hash updated.';
   }}
-  apply();
+  document.addEventListener('click', ev => {{
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
+  if (!btn) return;
+  const row = btn.closest('tr');
+  if (!row) return;
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
+  if (!repoUrl) return;
+  const release = row.dataset.release || '';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+  const firstId = ruleIds[0] || '';
+  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
+  const symbol = firstMeta.symbol || firstId || 'deprecated API';
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
+  const lines = [
+    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
+    ''
+  ];
+  if (version) lines.push('Scanned version: `' + version + '`');
+  lines.push('', 'Findings:');
+  hitEls.forEach(el => {{
+    const code = el.querySelector('code');
+    const a = el.querySelector('a');
+    if (code && a) {{
+      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+    }} else if (el.textContent) {{
+      lines.push('- ' + el.textContent.trim());
+    }}
+  }});
+  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
+  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
+  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
+  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
+  window.open(url, '_blank', 'noopener');
+}});
+apply();
 }});
 document.querySelectorAll('table').forEach(table => {{
   table.querySelectorAll('th').forEach((th, column) => {{
@@ -913,6 +1098,43 @@ document.querySelectorAll('table').forEach(table => {{
       rows.forEach(r => body.appendChild(r));
     }});
   }});
+}});
+document.addEventListener('click', ev => {{
+  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
+  if (!btn) return;
+  const row = btn.closest('tr');
+  if (!row) return;
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
+  if (!repoUrl) return;
+  const release = row.dataset.release || '';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+  const firstId = ruleIds[0] || '';
+  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
+  const symbol = firstMeta.symbol || firstId || 'deprecated API';
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
+  const lines = [
+    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
+    ''
+  ];
+  if (version) lines.push('Scanned version: `' + version + '`');
+  lines.push('', 'Findings:');
+  hitEls.forEach(el => {{
+    const code = el.querySelector('code');
+    const a = el.querySelector('a');
+    if (code && a) {{
+      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+    }} else if (el.textContent) {{
+      lines.push('- ' + el.textContent.trim());
+    }}
+  }});
+  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
+  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
+  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
+  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
+  window.open(url, '_blank', 'noopener');
 }});
 apply();
 </script>
@@ -1101,10 +1323,9 @@ def _upstream_badges(
         and not fix_pr
         and hits
     ):
-        draft_url = _draft_issue_url(integration, release, hits, rules_by_id)
         parts.append(
-            f'<a class="badge badge-draft" href="{html.escape(draft_url)}" '
-            'target="_blank" rel="noopener">Draft GitHub Issue</a>'
+            '<button type="button" class="badge badge-draft" data-draft="1" '
+            'title="Open a pre-filled GitHub issue">Draft GitHub Issue</button>'
         )
     return "".join(parts)
 
@@ -1425,12 +1646,27 @@ def render_html(payload: dict[str, Any]) -> str:
         for rel in all_releases
         if release_estimated_date(rel) is not None
     )
+    active_rule_meta = {
+        rule["id"]: {
+            k: v
+            for k, v in {
+                "symbol": rule.get("symbol") or "",
+                "message": clip(str(rule.get("message") or ""), 300),
+                "replacement": str(rule.get("replacement") or ""),
+                "source": str(rule.get("source_url") or rule.get("source") or ""),
+            }.items()
+            if v
+        }
+        for rule in payload["rules"]
+        if rule.get("repos_hit")
+    }
     stack_meta = json.dumps(
         {
             "clean_domains": payload.get("clean_domains", []),
             "clean_cards": payload.get("clean_cards", []),
             "unverified_minified_cards": payload.get("unverified_minified_cards", []),
             "unreachable_domains": payload.get("unreachable_domains", []),
+            "rules": active_rule_meta,
         },
         separators=(",", ":"),
     ).replace("</", "<\\/")

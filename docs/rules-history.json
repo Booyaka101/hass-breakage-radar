@@ -1,0 +1,285 @@
+{
+ "schema": 1,
+ "generated_utc": "2026-12-11T01:25:44Z",
+ "core_version": "2027.1",
+ "pending_floor": "2027.1",
+ "pending_floor_source": "pypi",
+ "rules_count": 15,
+ "rules": [
+  {
+   "id": "core-issue-kitchen-sink-out-of-blinker-fluid-2023.1",
+   "kind": "issue",
+   "symbol": "out_of_blinker_fluid",
+   "message": "`kitchen_sink` raises the `out_of_blinker_fluid` repair issue, and the configuration it reports stops working in Home Assistant 2023.1.",
+   "breaks_in": "2023.1",
+   "source": "homeassistant/components/kitchen_sink/__init__.py:203",
+   "origin": "core-ast",
+   "confidence": "medium",
+   "matchable": false,
+   "expired": true,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/kitchen_sink/__init__.py#L203"
+  },
+  {
+   "id": "core-issue-kitchen-sink-transmogrifier-deprecated-2023.1",
+   "kind": "issue",
+   "symbol": "transmogrifier_deprecated",
+   "message": "`kitchen_sink` raises the `transmogrifier_deprecated` repair issue, and the configuration it reports stops working in Home Assistant 2023.1.",
+   "breaks_in": "2023.1",
+   "source": "homeassistant/components/kitchen_sink/__init__.py:191",
+   "origin": "core-ast",
+   "confidence": "medium",
+   "matchable": false,
+   "expired": true,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/kitchen_sink/__init__.py#L191"
+  },
+  {
+   "id": "core-call-async-add-job",
+   "kind": "call",
+   "symbol": "async_add_job",
+   "message": "calls `async_add_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/03/13/deprecate_add_run_job/ for replacement options",
+   "breaks_in": "2025.4",
+   "source": "homeassistant/core.py:711",
+   "origin": "core-ast",
+   "confidence": "medium",
+   "matchable": true,
+   "match": {
+    "type": "call",
+    "names": [
+     "async_add_job"
+    ],
+    "modules": [
+     "homeassistant.core"
+    ]
+   },
+   "expired": true,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L711"
+  },
+  {
+   "id": "core-call-async-run-job",
+   "kind": "call",
+   "symbol": "async_run_job",
+   "message": "calls `async_run_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/03/13/deprecate_add_run_job/ for replacement options",
+   "breaks_in": "2025.4",
+   "source": "homeassistant/core.py:1041",
+   "origin": "core-ast",
+   "confidence": "medium",
+   "matchable": true,
+   "match": {
+    "type": "call",
+    "names": [
+     "async_run_job"
+    ],
+    "modules": [
+     "homeassistant.core"
+    ]
+   },
+   "expired": true,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L1041"
+  },
+  {
+   "id": "core-issue-tplink-siren-2025.4",
+   "kind": "issue",
+   "symbol": "siren",
+   "message": "`tplink` moves these entities to `siren`, and the ones on the old platform stop working in Home Assistant 2025.4.",
+   "breaks_in": "2025.4",
+   "source": "homeassistant/components/tplink/button.py:45",
+   "origin": "core-ast",
+   "confidence": "medium",
+   "matchable": false,
+   "expired": true,
+   "occurrences": 2,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tplink/button.py#L45"
+  },
+  {
+   "id": "core-call-async-add-hass-job",
+   "kind": "call",
+   "symbol": "async_add_hass_job",
+   "message": "calls `async_add_hass_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/04/07/deprecate_add_hass_job/ for replacement options",
+   "breaks_in": "2025.5",
+   "source": "homeassistant/core.py:767",
+   "origin": "core-ast",
+   "confidence": "medium",
+   "matchable": true,
+   "match": {
+    "type": "call",
+    "names": [
+     "async_add_hass_job"
+    ],
+    "modules": [
+     "homeassistant.core"
+    ]
+   },
+   "expired": true,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L767"
+  },
+  {
+   "id": "core-issue-homeassistant-config-entries-py-configentries-async-update-issues-2025.11",
+   "kind": "issue",
+   "symbol": "ConfigEntries.async_update_issues",
+   "message": "Home Assistant raises a repair issue, and the configuration it reports stops working in Home Assistant 2025.11.",
+   "breaks_in": "2025.11",
+   "source": "homeassistant/config_entries.py:3485",
+   "origin": "core-ast",
+   "confidence": "medium",
+   "matchable": false,
+   "expired": true,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3485"
+  },
+  {
+   "id": "core-prose-chatlog-async-update-llm-data",
+   "kind": "prose",
+   "symbol": "ChatLog.async_update_llm_data",
+   "message": "ChatLog.async_update_llm_data",
+   "breaks_in": "2026.1",
+   "source": "homeassistant/components/conversation/chat_log.py:854",
+   "origin": "core-ast",
+   "confidence": "medium",
+   "matchable": false,
+   "expired": true,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L854"
+  },
+  {
+   "id": "core-prose-creates-a-config-entry-when-another-entry-with-the-same-unique-id-exists",
+   "kind": "prose",
+   "symbol": "creates a config entry when another entry with the same unique ID exists",
+   "message": "creates a config entry when another entry with the same unique ID exists",
+   "breaks_in": "2026.3",
+   "source": "homeassistant/config_entries.py:1966",
+   "origin": "core-ast",
+   "confidence": "medium",
+   "matchable": false,
+   "expired": true,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L1966"
+  },
+  {
+   "id": "core-call-async-extract-config-entry-ids",
+   "kind": "call",
+   "symbol": "async_extract_config_entry_ids",
+   "message": "Passes hass to async_extract_config_entry_ids. 'Providing hass argument to the following service helpers is deprecated: verify_domain_control, extract_entity_ids, async_extract_entities, async_extract_entity_ids, and async_extract_config_entry_ids. ... Support for the hass argument will be removed in Home Assistant 2026.10.' The ServiceCall object has carried a reference to HomeAssistant as a property since 2025.1, so there is no replacement argument: 'just remove the hass argument'. A call that already omits it is not matched.",
+   "breaks_in": "2026.10",
+   "source": "https://developers.home-assistant.io/blog/2025/09/22/deprecate-hass-argument-service-helpers/",
+   "origin": "manual",
+   "confidence": "high",
+   "match": {
+    "type": "call_hass_argument",
+    "names": [
+     "async_extract_config_entry_ids"
+    ],
+    "modules": [
+     "homeassistant.helpers.service"
+    ]
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "core-call-async-extract-entities",
+   "kind": "call",
+   "symbol": "async_extract_entities",
+   "message": "Passes hass to async_extract_entities. 'Providing hass argument to the following service helpers is deprecated: verify_domain_control, extract_entity_ids, async_extract_entities, async_extract_entity_ids, and async_extract_config_entry_ids. ... Support for the hass argument will be removed in Home Assistant 2026.10.' The ServiceCall object has carried a reference to HomeAssistant as a property since 2025.1, so there is no replacement argument: 'just remove the hass argument'. A call that already omits it is not matched.",
+   "breaks_in": "2026.10",
+   "source": "https://developers.home-assistant.io/blog/2025/09/22/deprecate-hass-argument-service-helpers/",
+   "origin": "manual",
+   "confidence": "high",
+   "match": {
+    "type": "call_hass_argument",
+    "names": [
+     "async_extract_entities"
+    ],
+    "modules": [
+     "homeassistant.helpers.service"
+    ]
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "core-call-async-extract-entity-ids",
+   "kind": "call",
+   "symbol": "async_extract_entity_ids",
+   "message": "Passes hass to async_extract_entity_ids. 'Providing hass argument to the following service helpers is deprecated: verify_domain_control, extract_entity_ids, async_extract_entities, async_extract_entity_ids, and async_extract_config_entry_ids. ... Support for the hass argument will be removed in Home Assistant 2026.10.' The ServiceCall object has carried a reference to HomeAssistant as a property since 2025.1, so there is no replacement argument: 'just remove the hass argument'. A call that already omits it is not matched.",
+   "breaks_in": "2026.10",
+   "source": "https://developers.home-assistant.io/blog/2025/09/22/deprecate-hass-argument-service-helpers/",
+   "origin": "manual",
+   "confidence": "high",
+   "match": {
+    "type": "call_hass_argument",
+    "names": [
+     "async_extract_entity_ids"
+    ],
+    "modules": [
+     "homeassistant.helpers.service"
+    ]
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "core-call-extract-entity-ids",
+   "kind": "call",
+   "symbol": "extract_entity_ids",
+   "message": "Passes hass to extract_entity_ids. 'Providing hass argument to the following service helpers is deprecated: verify_domain_control, extract_entity_ids, async_extract_entities, async_extract_entity_ids, and async_extract_config_entry_ids. ... Support for the hass argument will be removed in Home Assistant 2026.10.' The ServiceCall object has carried a reference to HomeAssistant as a property since 2025.1, so there is no replacement argument: 'just remove the hass argument'. A call that already omits it is not matched.",
+   "breaks_in": "2026.10",
+   "source": "https://developers.home-assistant.io/blog/2025/09/22/deprecate-hass-argument-service-helpers/",
+   "origin": "manual",
+   "confidence": "high",
+   "supersedes": [
+    "blog-deprecate-hass-argument-service-helpers-2026.10"
+   ],
+   "match": {
+    "type": "call_hass_argument",
+    "names": [
+     "extract_entity_ids"
+    ],
+    "modules": [
+     "homeassistant.helpers.service"
+    ]
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "core-call-verify-domain-control",
+   "kind": "call",
+   "symbol": "verify_domain_control",
+   "message": "Passes hass to verify_domain_control. 'Providing hass argument to the following service helpers is deprecated: verify_domain_control, extract_entity_ids, async_extract_entities, async_extract_entity_ids, and async_extract_config_entry_ids. ... Support for the hass argument will be removed in Home Assistant 2026.10.' The decorator takes the domain on its own now: @verify_domain_control(DOMAIN). Only the form that passes hass is matched.",
+   "breaks_in": "2026.10",
+   "source": "https://developers.home-assistant.io/blog/2025/09/22/deprecate-hass-argument-service-helpers/",
+   "origin": "manual",
+   "confidence": "high",
+   "match": {
+    "type": "call_hass_argument",
+    "names": [
+     "verify_domain_control"
+    ],
+    "modules": [
+     "homeassistant.helpers.service"
+    ]
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "core-issue-homeassistant-unsupported-local-deps-2026.11",
+   "kind": "issue",
+   "symbol": "unsupported_local_deps",
+   "message": "`homeassistant` raises the `unsupported_local_deps` repair issue, and the configuration it reports stops working in Home Assistant 2026.11.",
+   "breaks_in": "2026.11",
+   "source": "homeassistant/components/homeassistant/__init__.py:128",
+   "origin": "core-ast",
+   "confidence": "medium",
+   "matchable": false,
+   "expired": true,
+   "occurrences": 1,
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/homeassistant/__init__.py#L128"
+  }
+ ]
+}

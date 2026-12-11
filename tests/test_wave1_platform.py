@@ -500,10 +500,11 @@ def test_render_html_permalinks_upstream_badges_draft_issue_and_stack_controls()
     assert "Replacement: <code>ScannerEntity</code>" in board
     assert "Replacement: <code>DeviceRegistry.async_get(device_id)</code>" in board
 
-    # Opt-in Draft GitHub Issue link appears ONLY for owner/int-soon (issues_enabled=True, no report/fix_pr).
+    # Opt-in Draft GitHub Issue button appears ONLY for owner/int-soon (issues_enabled=True, no report/fix_pr).
     assert board.count("Draft GitHub Issue") == 1
-    assert "https://github.com/owner/int-soon/issues/new?" in board
-    assert "https://github.com/owner/int-later/issues/new?" not in board
+    assert 'data-draft="1"' in board
+    assert 'data-repo="owner/int-soon"' in board
+    assert "/issues/new?title=" in board
 
     # Interactive My Installed Stack, Safe to Upgrade target, and Rule Explorer controls.
     assert 'id="my-stack"' in board
