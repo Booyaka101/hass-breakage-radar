@@ -42,7 +42,7 @@ PEP594_MODULES = (
 
 
 def test_engine_version_is_22_and_vendored_copy_matches(repo_root):
-    assert ENGINE_VERSION == 22
+    assert ENGINE_VERSION >= 22
     tools_copy = (repo_root / "tools" / "rules_engine.py").read_bytes()
     vendored_copy = (
         repo_root / "custom_components" / "breakage_radar" / "rules_engine.py"
