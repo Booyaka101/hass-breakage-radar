@@ -188,3 +188,19 @@ def test_an_old_engine_silently_skips_a_newer_type(
     old_rule = Rule.from_dict(shipped.to_dict())
     assert old_rule.matchable is False
     assert engine.match_source("custom_components/x/a.py", source, [old_rule]) == []
+
+
+def test_walrus_receiver_is_resolved_for_container_use_and_attr_access(shipped_matchable_rules):
+    source = (
+        "from homeassistant.helpers import device_registry as dr\n\n"
+        "def prune(hass, device_id):\n"
+        "    if (reg := dr.async_get(hass)).devices[device_id]:\n"
+        '        if (dev := reg.async_get_device_by_identifier({("x", "y")})).config_entries:\n'
+        "            return True\n"
+        "    return False\n"
+    )
+    hits = match_source("custom_components/x/a.py", source, shipped_matchable_rules)
+    assert sorted((f.rule_id, f.line, f.uncertainty) for f in hits) == [
+        ("device-entry-config-entries", 5, ""),
+        ("device-registry-devices-mapping", 4, ""),
+    ]

@@ -710,3 +710,103 @@ def test_a_matcher_is_not_run_on_a_file_that_cannot_contain_its_identifier(monke
     ]
     engine.match_source("x.py", "import os\nclass DeviceScanner:\n    pass\n", rules)
     assert ran == ["classbase"]
+
+
+def test_classbase_modules_pin_matches_only_imported_module():
+    rule = Rule(
+        id="core-classbase-infraredentity",
+        kind="classbase",
+        symbol="InfraredEntity",
+        message="uses InfraredEntity",
+        breaks_in="2027.6",
+        source="homeassistant/components/infrared/entity.py:225",
+        match={
+            "type": "classbase",
+            "bases": ["InfraredEntity"],
+            "modules": [
+                "homeassistant.components.infrared.entity",
+                "homeassistant.components.infrared",
+            ],
+        },
+    )
+    direct = (
+        "from homeassistant.components.infrared.entity import InfraredEntity\n"
+        "class MyIR(InfraredEntity):\n    pass\n"
+    )
+    aliased = (
+        "from homeassistant.components.infrared import InfraredEntity as BaseIR\n"
+        "class MyIR(BaseIR):\n    pass\n"
+    )
+    qualified = (
+        "from homeassistant.components.infrared import entity\n"
+        "class MyIR(entity.InfraredEntity):\n    pass\n"
+    )
+    local_class = (
+        "class InfraredEntity:\n    pass\n"
+        "class MyIR(InfraredEntity):\n    pass\n"
+    )
+    relative_import = (
+        "from .infrared import InfraredEntity\n"
+        "class MyIR(InfraredEntity):\n    pass\n"
+    )
+    other_pkg = (
+        "from my_lib.ir import InfraredEntity\n"
+        "class MyIR(InfraredEntity):\n    pass\n"
+    )
+    assert [f.line for f in match_source("custom_components/x/ir.py", direct, [rule])] == [2]
+    assert [f.line for f in match_source("custom_components/x/ir.py", aliased, [rule])] == [2]
+    assert [f.line for f in match_source("custom_components/x/ir.py", qualified, [rule])] == [2]
+    assert match_source("custom_components/x/ir.py", local_class, [rule]) == []
+    assert match_source("custom_components/x/ir.py", relative_import, [rule]) == []
+    assert match_source("custom_components/x/ir.py", other_pkg, [rule]) == []
+
+
+def test_scoped_methods_match_non_property_methods_only():
+    rule = Rule(
+        id="entity-async-legacy-method",
+        kind="attr",
+        symbol="SensorEntity.async_legacy_method",
+        message="deprecated method",
+        breaks_in="2027.9",
+        source="t",
+        match={
+            "type": "attr",
+            "methods": ["async_legacy_method", "sync_legacy"],
+            "in_class_base": ["SensorEntity"],
+        },
+    )
+    source = (
+        "from homeassistant.components.sensor import SensorEntity\n\n"
+        "class MySensor(SensorEntity):\n"
+        "    async def async_legacy_method(self):\n"
+        "        def sync_legacy():\n"
+        "            return 1\n"
+        "        return sync_legacy()\n\n"
+        "class PropSensor(SensorEntity):\n"
+        "    @property\n"
+        "    def sync_legacy(self):\n"
+        "        return 1\n\n"
+        "class Unrelated:\n"
+        "    def sync_legacy(self):\n"
+        "        return 1\n"
+    )
+    hits = match_source("custom_components/x/sensor.py", source, [rule])
+    assert [(f.line, f.symbol) for f in hits] == [(4, "async_legacy_method")]
+
+
+def test_call_hass_argument_matches_partial_and_executor_job():
+    source = (
+        "from functools import partial\n"
+        "from homeassistant.helpers.service import async_extract_entity_ids\n\n"
+        "async def run(hass, call):\n"
+        "    a = partial(async_extract_entity_ids, hass, call)\n"
+        "    b = partial(async_extract_entity_ids, call)\n"
+        "    c = await hass.async_add_executor_job(async_extract_entity_ids, hass, call)\n"
+        "    d = await hass.async_add_executor_job(async_extract_entity_ids, call)\n"
+        "    return a, b, c, d\n"
+    )
+    hits = match_source("custom_components/x/__init__.py", source, SERVICE_HASS_RULES)
+    assert [(f.line, f.symbol) for f in hits] == [
+        (5, "async_extract_entity_ids(hass, ...)"),
+        (7, "async_extract_entity_ids(hass, ...)"),
+    ]
