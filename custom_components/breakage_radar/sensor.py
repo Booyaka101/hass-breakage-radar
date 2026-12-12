@@ -216,8 +216,10 @@ class UpgradePreviewSensor(PreviewEntity):
         if counts := self._preview.get("coverage_counts"):
             summary = " · ".join(
                 f"{counts[key]} {label}" for key, label in (
-                    ("locally_checked", "checked locally"), ("partial_local", "partially checked"),
-                    ("public_index_only", "public index only"), ("not_checked", "not checked"),
+                    ("locally_checked", "checked locally"),
+                    ("partial_local", "partially checked"),
+                    ("public_index_only", "public index only (not checked locally)"),
+                    ("not_checked", "not checked"),
                 ) if counts[key]
             )
             attributes["coverage_summary"] = {

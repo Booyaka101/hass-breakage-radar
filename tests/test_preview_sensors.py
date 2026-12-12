@@ -33,6 +33,30 @@ def test_coverage_diagnostics_hint_only_appears_when_rows_are_omitted(overflow):
     assert ("Download diagnostics" in attrs.get("coverage_details", "")) == bool(overflow)
 
 
+def test_coverage_summary_clarifies_public_index_only_is_not_checked_locally():
+    rows = [coverage_row(f"card-{i}") for i in range(17)]
+    sensor = preview_sensor(
+        UpgradePreviewSensor,
+        {
+            "coverage_state": "limited",
+            "coverage_counts": {
+                "locally_checked": 35,
+                "partial_local": 4,
+                "public_index_only": 9,
+                "not_checked": 4,
+            },
+            "unchecked_details": rows,
+        },
+    )
+    attrs = sensor.extra_state_attributes
+    assert attrs["coverage_summary"] == (
+        "35 checked locally · 4 partially checked · "
+        "9 public index only (not checked locally) · 4 not checked"
+    )
+    assert sum(key.startswith("unchecked_") for key in attrs) == DETAIL_ROWS
+    assert attrs["additional_unchecked"] == 17 - DETAIL_ROWS
+
+
 def test_next_step_keeps_state_key_and_translates_label(repo_root):
     step = "review_unchecked_files"
     sensor = preview_sensor(PreviewNextStepSensor, {"next_step": step})
@@ -246,10 +270,12 @@ def test_scan_in_progress_feedback_across_entities():
         ({"status": "action_needed", "blocker_count": 2, "full_local_scan": True, "coverage_state": "complete"}, True, True),
         ({"status": "action_needed_incomplete", "blocker_count": 1, "full_local_scan": False, "coverage_state": "limited"}, True, True),
         ({"status": "no_known_blockers", "blocker_count": 0, "full_local_scan": True, "coverage_state": "complete"}, True, False),
-        ({"status": "no_blockers_limited", "blocker_count": 0, "full_local_scan": False, "coverage_state": "limited"}, False, False),
-        ({"status": "incomplete", "blocker_count": 0, "full_local_scan": False, "coverage_state": "failed"}, False, False),
+        ({"status": "no_blockers_limited", "blocker_count": 0, "full_local_scan": False, "coverage_state": "limited"}, True, None),
+        ({"status": "incomplete", "blocker_count": 0, "full_local_scan": False, "coverage_state": "limited"}, True, None),
+        ({"status": "incomplete", "blocker_count": 0, "full_local_scan": False, "coverage_state": "failed"}, False, None),
         ({"status": "index_stale", "blocker_count": 1, "full_local_scan": False, "coverage_state": "stale"}, False, True),
-        ({"status": "scanning", "blocker_count": 0, "full_local_scan": False, "coverage_state": "checking"}, False, False),
+        ({"status": "index_stale", "blocker_count": 0, "full_local_scan": False, "coverage_state": "stale"}, False, None),
+        ({"status": "scanning", "blocker_count": 0, "full_local_scan": False, "coverage_state": "checking"}, False, None),
     ],
 )
 def test_upgrade_blockers_binary_sensor_guardrail(preview, expected_available, expected_on):
@@ -263,6 +289,33 @@ def test_upgrade_blockers_binary_sensor_guardrail(preview, expected_available, e
     sensor = UpgradeBlockersBinarySensor(coordinator, SimpleNamespace(entry_id="test"))
     assert sensor.available is expected_available
     assert sensor.is_on is expected_on
+
+
+def test_upgrade_blockers_binary_sensor_unavailable_on_scanning_or_download_failure():
+    from custom_components.breakage_radar.binary_sensor import UpgradeBlockersBinarySensor
+
+    limited_preview = {
+        "status": "no_blockers_limited",
+        "blocker_count": 0,
+        "full_local_scan": False,
+        "coverage_state": "limited",
+    }
+    coordinator = SimpleNamespace(
+        last_update_success=True,
+        is_scanning=False,
+        data={"upgrade_preview": limited_preview},
+    )
+    sensor = UpgradeBlockersBinarySensor(coordinator, SimpleNamespace(entry_id="test"))
+    assert sensor.available is True
+    assert sensor.is_on is None
+    assert sensor.extra_state_attributes["coverage_state"] == "limited"
+
+    coordinator.is_scanning = True
+    assert sensor.available is False
+
+    coordinator.is_scanning = False
+    coordinator.last_update_success = False
+    assert sensor.available is False
 
 
 def test_setup_removes_retired_last_complete_check_entity(monkeypatch):

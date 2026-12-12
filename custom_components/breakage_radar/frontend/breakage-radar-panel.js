@@ -18,6 +18,31 @@ const WHEN_LABELS = {
   unscheduled: "Unscheduled",
 };
 
+const COVERAGE_STATE_META = {
+  complete: { label: "Complete", badgeClass: "badge-success" },
+  limited: { label: "Limited", badgeClass: "badge-warn" },
+  stale: { label: "Out of date", badgeClass: "badge-warn" },
+  failed: { label: "Check failed", badgeClass: "badge-error" },
+  checking: { label: "Checking", badgeClass: "badge-info" },
+};
+
+const GAP_STATE_META = {
+  not_checked: { label: "Not checked", badgeClass: "badge-error" },
+  partial_local: { label: "Partially checked", badgeClass: "badge-warn" },
+  public_index_only: {
+    label: "Public index only (not checked locally)",
+    badgeClass: "badge-info",
+  },
+};
+
+const INDEX_MATCH_LABELS = {
+  name_only: "Public index: name match",
+  ambiguous: "Public index: ambiguous match",
+  zero_files: "Public index: 0 files scanned",
+  stale: "Public index: out of date",
+  none: "Public index: no match",
+};
+
 function escapeHtml(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -260,6 +285,113 @@ class BreakageRadarPanel extends HTMLElement {
       return "";
     }
     return `<span class="badge badge-success">Update ${escapeHtml(avail)} available</span>`;
+  }
+
+  _renderCoverageSection(payload, preview, isScanning) {
+    if (!payload && this._loading) {
+      return "";
+    }
+    const counts = preview?.coverage_counts && typeof preview.coverage_counts === "object"
+      ? preview.coverage_counts
+      : null;
+    const unchecked = Array.isArray(preview?.unchecked_details) ? preview.unchecked_details : [];
+    const coverageState = isScanning ? "checking" : String(preview?.coverage_state || "");
+    const stateMeta = COVERAGE_STATE_META[coverageState] || {
+      label: coverageState || "Unknown",
+      badgeClass: "badge-muted",
+    };
+
+    const statsHtml = counts
+      ? `
+        <div class="summary-grid">
+          <div class="stat">
+            <div class="stat-label">Checked locally</div>
+            <div class="stat-value">${escapeHtml(counts.locally_checked ?? 0)}</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Partially checked</div>
+            <div class="stat-value">${escapeHtml(counts.partial_local ?? 0)}</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Public index only (not checked locally)</div>
+            <div class="stat-value">${escapeHtml(counts.public_index_only ?? 0)}</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Not checked</div>
+            <div class="stat-value">${escapeHtml(counts.not_checked ?? 0)}</div>
+          </div>
+        </div>`
+      : `<p class="muted">${isScanning ? "Local scan in progress; coverage breakdown will update when finished." : "Coverage breakdown will appear after a scan completes."}</p>`;
+
+    const gapRowsHtml = unchecked
+      .map((row) => {
+        const name = String(row?.name || "");
+        const rawKind = String(row?.kind || "");
+        const kindLabel = rawKind === "cards" || rawKind === "card"
+          ? "Card"
+          : rawKind === "integrations" || rawKind === "integration"
+            ? "Integration"
+            : (rawKind || "Component");
+        const gapState = String(row?.state || "not_checked");
+        const gapMeta = GAP_STATE_META[gapState] || {
+          label: gapState,
+          badgeClass: "badge-muted",
+        };
+        const indexMatch = String(row?.index_match || "none");
+        const indexLabel = INDEX_MATCH_LABELS[indexMatch] || `Public index: ${indexMatch}`;
+        const localSourceBadge = row?.has_local_source
+          ? '<span class="badge badge-muted">Local files found</span>'
+          : (rawKind === "cards" || rawKind === "card")
+            ? '<span class="badge badge-muted">No local files</span>'
+            : "";
+        return `
+          <tr>
+            <td><strong>${escapeHtml(name)}</strong></td>
+            <td><span class="badge badge-muted">${escapeHtml(kindLabel)}</span></td>
+            <td><span class="badge ${gapMeta.badgeClass}">${escapeHtml(gapMeta.label)}</span></td>
+            <td>
+              <div class="badge-row">
+                <span class="badge badge-muted">${escapeHtml(indexLabel)}</span>
+                ${localSourceBadge}
+              </div>
+            </td>
+            <td>${escapeHtml(row?.reason || "")}</td>
+          </tr>`;
+      })
+      .join("");
+
+    const gapsBodyHtml = isScanning && !unchecked.length
+      ? ""
+      : unchecked.length > 0
+        ? `
+          <div class="table-wrap coverage-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Component</th>
+                  <th>Kind</th>
+                  <th>Coverage state</th>
+                  <th>Source &amp; index match</th>
+                  <th>Reason</th>
+                </tr>
+              </thead>
+              <tbody>${gapRowsHtml}</tbody>
+            </table>
+          </div>`
+        : counts
+          ? '<p class="muted">All installed components were checked locally with no coverage gaps.</p>'
+          : "";
+
+    return `
+      <section class="card coverage-card">
+        <div class="section-header">
+          <h3>Coverage breakdown</h3>
+          ${coverageState ? `<span class="badge ${stateMeta.badgeClass}">${escapeHtml(stateMeta.label)}</span>` : ""}
+          ${unchecked.length ? `<span class="muted">${escapeHtml(`${unchecked.length} coverage gap${unchecked.length === 1 ? "" : "s"}`)}</span>` : ""}
+        </div>
+        ${statsHtml}
+        ${gapsBodyHtml}
+      </section>`;
   }
 
   _renderSuppressedSection(report) {
@@ -606,6 +738,26 @@ class BreakageRadarPanel extends HTMLElement {
           background: var(--secondary-background-color, rgba(255, 255, 255, 0.08));
           font-size: 13px;
         }
+        .section-header {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 10px;
+        }
+        .section-header h3, .suppressed-card h3 {
+          margin: 0;
+          font-size: 16px;
+          font-weight: 500;
+        }
+        .suppressed-card h3 {
+          margin-bottom: 10px;
+        }
+        .coverage-table-wrap {
+          margin-top: 14px;
+        }
+        .coverage-card .badge-row {
+          margin-top: 0;
+        }
       </style>
       <div class="container">
         <header class="header">
@@ -708,6 +860,8 @@ class BreakageRadarPanel extends HTMLElement {
                   </table>`
           }
         </section>
+
+        ${this._renderCoverageSection(payload, preview, isScanning)}
 
         ${this._renderSuppressedSection(report)}
       </div>

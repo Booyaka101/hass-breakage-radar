@@ -82,14 +82,21 @@ class UpgradeBlockersBinarySensor(RadarEntity, BinarySensorEntity):
         if preview.get("coverage_state") in ("checking", "stale", "failed"):
             return False
         blocker_count = preview.get("blocker_count")
-        if isinstance(blocker_count, int) and blocker_count > 0:
+        if isinstance(blocker_count, int) and not isinstance(blocker_count, bool) and blocker_count > 0:
             return True
-        return bool(preview.get("full_local_scan")) and blocker_count == 0
+        if blocker_count == 0:
+            return bool(preview.get("full_local_scan")) or preview.get("coverage_state") == "limited"
+        return False
 
     @property
-    def is_on(self) -> bool:
-        blocker_count = self._preview.get("blocker_count")
-        return isinstance(blocker_count, int) and blocker_count > 0
+    def is_on(self) -> bool | None:
+        preview = self._preview
+        blocker_count = preview.get("blocker_count")
+        if isinstance(blocker_count, int) and not isinstance(blocker_count, bool) and blocker_count > 0:
+            return True
+        if blocker_count == 0 and bool(preview.get("full_local_scan")):
+            return False
+        return None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
