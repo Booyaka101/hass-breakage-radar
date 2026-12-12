@@ -53,6 +53,8 @@ SNOOZE_DAYS_CHOICES: Final = (30, 60, 90, 180)
 CONF_PREVIEW_TARGET: Final = "preview_target"
 CONF_SCAN_COMPARISON: Final = "scan_comparison"
 CONF_SIDEBAR_PANEL: Final = "sidebar_panel"
+CONF_REMOTE_CARD_SOURCE: Final = "remote_card_source"
+CONF_GITHUB_TOKEN: Final = "github_token"
 PANEL_URL_PATH: Final = "breakage-radar"
 PANEL_STATIC_URL: Final = "/breakage_radar_panel"
 

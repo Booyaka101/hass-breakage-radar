@@ -47,6 +47,8 @@ CACHE_DIR = REPO_ROOT / ".cache"
 #: like ``data/manual_rules.json``: one record per withdrawal, with the reason
 #: and a link to the request. A missing file excludes nothing.
 EXCLUDED_PATH = DATA_DIR / "excluded.json"
+#: Custom repositories requested for inclusion in the public crawl (issue #114).
+EXTRA_REPOS_PATH = DATA_DIR / "extra_repos.json"
 
 USER_AGENT = (
     "hass-breakage-radar/1.0.0 (+https://github.com/Booyaka101/hass-breakage-radar)"
@@ -174,9 +176,9 @@ def write_json(path: Path, payload: Any, *, indent: int = 2) -> Path:
 
 def utc_now_iso() -> str:
     """Current UTC time as ``2026-08-08T12:34:56Z``."""
-    from datetime import datetime, timezone
+    from datetime import UTC, datetime
 
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def setup_logging(verbose: bool = False) -> None:
@@ -186,6 +188,45 @@ def setup_logging(verbose: bool = False) -> None:
     )
 
 
+def _load_repository_records(
+    path: Path, label: str, *, allow_categories: tuple[str, ...] = ()
+) -> list[dict[str, Any]]:
+    """Read a JSON ``{"repositories": [...]}`` list and validate ``owner/repo`` slugs."""
+    try:
+        with path.open(encoding="utf-8-sig") as handle:
+            doc = json.load(handle)
+    except FileNotFoundError:
+        return []
+    except (json.JSONDecodeError, UnicodeDecodeError) as err:
+        raise ValueError(f"invalid {label} {path}: {err}") from err
+    if not isinstance(doc, dict) or not isinstance(doc.get("repositories"), list):
+        raise ValueError(f"invalid {label} {path}: expected repositories array")
+    for record in doc["repositories"]:
+        if not isinstance(record, dict) or not isinstance(record.get("full_name"), str):
+            raise ValueError(f"invalid {label} record in {path}: expected full_name")
+        if len(record["full_name"].split("/")) != 2 or not all(record["full_name"].split("/")):
+            raise ValueError(f"invalid {label} record in {path}: expected owner/repo")
+        former_names = record.get("former_names", [])
+        if not isinstance(former_names, list) or any(
+            not isinstance(name, str) or len(name.split("/")) != 2 or not all(name.split("/"))
+            for name in former_names
+        ):
+            raise ValueError(f"invalid {label} record in {path}: expected former_names array of slugs")
+        if "domain" in record and not isinstance(record["domain"], str):
+            raise ValueError(f"invalid {label} record in {path}: expected domain string")
+        if "repo_id" in record and (
+            not isinstance(record["repo_id"], (str, int)) or isinstance(record["repo_id"], bool)
+        ):
+            raise ValueError(f"invalid {label} record in {path}: expected repository ID")
+        if allow_categories:
+            category = record.get("category")
+            if category not in allow_categories:
+                raise ValueError(
+                    f"invalid {label} record in {path}: category must be one of {allow_categories}"
+                )
+    return doc["repositories"]
+
+
 def load_excluded(path: Path | None = None) -> list[dict[str, Any]]:
     """Read ``data/excluded.json`` into a list of withdrawal records.
 
@@ -193,34 +234,16 @@ def load_excluded(path: Path | None = None) -> list[dict[str, Any]]:
     stop the crawl, never silently turn owner withdrawals into an empty list.
     A missing file remains optional for standalone uses of the tools.
     """
-    path = path or EXCLUDED_PATH
-    try:
-        with path.open(encoding="utf-8-sig") as handle:
-            doc = json.load(handle)
-    except FileNotFoundError:
-        return []
-    except (json.JSONDecodeError, UnicodeDecodeError) as err:
-        raise ValueError(f"invalid withdrawal list {path}: {err}") from err
-    if not isinstance(doc, dict) or not isinstance(doc.get("repositories"), list):
-        raise ValueError(f"invalid withdrawal list {path}: expected repositories array")
-    for record in doc["repositories"]:
-        if not isinstance(record, dict) or not isinstance(record.get("full_name"), str):
-            raise ValueError(f"invalid withdrawal record in {path}: expected full_name")
-        if len(record["full_name"].split("/")) != 2 or not all(record["full_name"].split("/")):
-            raise ValueError(f"invalid withdrawal record in {path}: expected owner/repo")
-        former_names = record.get("former_names", [])
-        if not isinstance(former_names, list) or any(
-            not isinstance(name, str) or len(name.split("/")) != 2 or not all(name.split("/"))
-            for name in former_names
-        ):
-            raise ValueError(f"invalid withdrawal record in {path}: expected former_names array of slugs")
-        if "domain" in record and not isinstance(record["domain"], str):
-            raise ValueError(f"invalid withdrawal record in {path}: expected domain string")
-        if "repo_id" in record and (
-            not isinstance(record["repo_id"], (str, int)) or isinstance(record["repo_id"], bool)
-        ):
-            raise ValueError(f"invalid withdrawal record in {path}: expected repository ID")
-    return doc["repositories"]
+    return _load_repository_records(path or EXCLUDED_PATH, "withdrawal list")
+
+
+def load_extra_repos(path: Path | None = None) -> list[dict[str, Any]]:
+    """Read ``data/extra_repos.json`` into a list of custom repository records."""
+    return _load_repository_records(
+        path or EXTRA_REPOS_PATH,
+        "custom repository list",
+        allow_categories=("integration", "plugin"),
+    )
 
 
 class Exclusion:

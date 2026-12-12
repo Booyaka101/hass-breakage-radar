@@ -171,6 +171,13 @@ def _scan_coverage(
                         "file_size_skips", "source_files", "unreadable_directories",
                     )
                 },
+                **{
+                    field: results.get(name, {}).get(field)
+                    for field in (
+                        "verification_source", "remote_repo", "remote_ref",
+                    )
+                    if results.get(name, {}).get(field) is not None
+                },
                 **({"status": "unknown", "reason": outdated[name]} if outdated and name in outdated else {}),
                 "index_match": (
                     "ambiguous" if name.lower() in ambiguous_matches
@@ -451,10 +458,11 @@ def build_report(
             scanned_version = (entry or {}).get("version", "")
             if source == "local":
                 # Discovery may have changed while the background scan ran.
-                # Cards have no discovered version, even if a domain shares their name.
+                # Cards only report a scanned version when verified from a tagged GitHub archive.
                 scanned_version = (
                     local_versions.get(domain, installed_version)
-                    if kind == "integration" else ""
+                    if kind == "integration"
+                    else str((cards_scanned_locally.get(domain) or {}).get("remote_ref") or "")
                 )
             release_hint = {**candidate, "symbol": rule.get("symbol") or symbol or ""} if (
                 candidate and not uncertainty
@@ -512,7 +520,14 @@ def build_report(
                     "Needs verification" if uncertainty else
                     "Removal date unknown" if when == "unscheduled" else describe_when(release, days)
                 ),
-                "repository": (entry or {}).get("full_name") or release_hint.get("repository", ""),
+                "repository": (
+                    (entry or {}).get("full_name")
+                    or release_hint.get("repository")
+                    or (
+                        str((cards_scanned_locally.get(domain) or {}).get("remote_repo") or "")
+                        if kind == "card" else ""
+                    )
+                ),
                 "scanned_version": scanned_version,
                 "installed_version": installed_version,
                 "message": clip(rule.get("message") or "", 300),

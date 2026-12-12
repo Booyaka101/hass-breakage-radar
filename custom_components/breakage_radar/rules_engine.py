@@ -65,10 +65,12 @@ from __future__ import annotations
 import ast
 import base64
 import binascii
+import io
 import json
 import posixpath
 import re
-from collections.abc import Callable, Collection, Iterable, Iterator
+import tarfile
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any
@@ -2040,6 +2042,12 @@ _DATA_SVG_URI_RE = re.compile(
 )
 _SOURCEMAP_URL_RE = re.compile(r"(?://|/\*)[#@]\s*sourceMappingURL=([^\s*]+)")
 MAX_SOURCEMAP_BYTES = 4 * 1024 * 1024
+TEST_DIRECTORIES = frozenset(
+    {"test", "tests", "testing", "fixtures", "__tests__", "__fixtures__"}
+)
+VENDOR_MARKERS = tuple(f"/{name}/" for name in sorted(VENDOR_DIRECTORIES))
+_SOURCE_DIRECTORIES = frozenset({"src", "source", "lib", "app", "components", "elements"})
+_BUILD_DIRECTORIES = frozenset({"dist", "build", "out", "release", "www"})
 
 
 def looks_minified_js(path: str, text: str) -> bool:
@@ -2152,6 +2160,197 @@ def decode_inline_sourcemap(
     except (ValueError, binascii.Error):
         return [], False
     return extract_sourcemap_data(raw, max_bytes=max_bytes, excluded_dirs=excluded_dirs)
+
+
+def is_test_path(relative: str) -> bool:
+    """True when ``relative`` sits inside a test/fixture directory."""
+    return bool(TEST_DIRECTORIES.intersection(relative.split("/")[:-1]))
+
+
+def component_path(relative: str) -> str | None:
+    """Extract ``custom_components/...`` outside test directories, else ``None``."""
+    if is_test_path(relative):
+        return None
+    parts = relative.split("/")
+    try:
+        index = parts.index("custom_components")
+    except ValueError:
+        return None
+    return "/".join(parts[index:])
+
+
+def _is_js_config_file(path: str) -> bool:
+    """True for build/tooling config files rather than card source code."""
+    base = path.rsplit("/", 1)[-1].lower()
+    return (
+        ".config." in base
+        or base.startswith(("gulpfile.", "gruntfile.", ".eslintrc.", ".prettierrc.", "tsconfig."))
+    )
+
+
+def _is_build_bundle_path(path: str) -> bool:
+    """True for root bundles or outputs inside standard build directories."""
+    if "/" not in path:
+        return True
+    return path.split("/", 1)[0].lower() in _BUILD_DIRECTORIES
+
+
+def has_verified_plugin_source(
+    unminified_paths: Collection[str], unverified_minified_paths: Collection[str]
+) -> bool:
+    """True when scanned unminified source covers a repo's committed bundle(s)."""
+    if not unverified_minified_paths:
+        return bool(unminified_paths)
+    if len(unverified_minified_paths) > 4 or not all(
+        _is_build_bundle_path(path) for path in unverified_minified_paths
+    ):
+        return False
+    source_paths = [p for p in unminified_paths if not _is_js_config_file(p)]
+    if not source_paths:
+        return False
+    return any(
+        p.endswith((".ts", ".tsx", ".jsx"))
+        or bool(_SOURCE_DIRECTORIES.intersection(p.split("/")[:-1]))
+        for p in source_paths
+    )
+
+
+def sourcemap_sources_for_tarball(
+    path: str,
+    text: str,
+    map_blobs: Mapping[str, bytes],
+    max_bytes: int = MAX_SOURCEMAP_BYTES,
+) -> tuple[list[tuple[str, str]], bool]:
+    """Recover ``sourcesContent`` from companion, relative, or inline sourcemaps."""
+    companion = f"{path}.map"
+    if companion in map_blobs:
+        return extract_sourcemap_data(map_blobs[companion], max_bytes=max_bytes)
+    target = sourcemap_comment_target(text)
+    if not target:
+        return [], False
+    if target.startswith("data:") and ";base64," in target:
+        return decode_inline_sourcemap(target, max_bytes=max_bytes)
+    if "://" in target or target.startswith("/"):
+        return [], False
+    rel_target = target.split("?", 1)[0].split("#", 1)[0]
+    if not rel_target:
+        return [], False
+    base_dir = posixpath.dirname(path)
+    joined = posixpath.normpath(f"{base_dir}/{rel_target}" if base_dir else rel_target)
+    if joined == ".." or joined.startswith("../"):
+        return [], False
+    if joined in map_blobs:
+        return extract_sourcemap_data(map_blobs[joined], max_bytes=max_bytes)
+    return [], False
+
+
+def iter_tarball_javascript(
+    body: bytes,
+    skipped: dict[str, int],
+    *,
+    whole_repo: bool,
+    telemetry: dict[str, Any] | None = None,
+    max_members: int = 50_000,
+    max_member_bytes: int = MAX_SOURCEMAP_BYTES,
+) -> Iterator[tuple[str, str]]:
+    """Yield ``(path, text)`` for scannable JS/TS files inside a repo ``.tar.gz``."""
+    js_entries: list[tuple[str, str]] = []
+    map_blobs: dict[str, bytes] = {}
+    with tarfile.open(fileobj=io.BytesIO(body), mode="r:gz") as archive:
+        for member_count, member in enumerate(archive, 1):
+            if member_count > max_members:
+                raise tarfile.TarError(f"tarball exceeds {max_members} members")
+            if not member.isfile() or member.size < 0 or member.size > max_member_bytes:
+                continue
+            _, _, relative = member.name.partition("/")
+            if is_test_path(relative):
+                continue
+            if whole_repo:
+                path = relative
+            else:
+                path = component_path(relative)
+                if path is None:
+                    continue
+            if path.endswith(".map"):
+                if any(marker in "/" + path for marker in VENDOR_MARKERS):
+                    continue
+                handle = archive.extractfile(member)
+                if handle is not None:
+                    map_blobs[path] = handle.read(max_member_bytes + 1)[:max_member_bytes]
+                continue
+            if not path.endswith(JS_SUFFIXES) or path.endswith(".d.ts"):
+                continue
+            if any(marker in "/" + path for marker in VENDOR_MARKERS):
+                skipped["skipped_vendor"] = skipped.get("skipped_vendor", 0) + 1
+                continue
+            handle = archive.extractfile(member)
+            if handle is None:
+                continue
+            text = handle.read(max_member_bytes + 1)[:max_member_bytes].decode(
+                "utf-8", "replace"
+            )
+            js_entries.append((path, text))
+
+    unminified_paths: list[str] = []
+    unverified_minified_paths: list[str] = []
+    minified_fallback: list[tuple[str, str]] = []
+
+    for path, text in js_entries:
+        if not looks_minified_js(path, text):
+            unminified_paths.append(path)
+            yield path, text
+            continue
+
+        extracted, map_complete = sourcemap_sources_for_tarball(
+            path, text, map_blobs, max_bytes=max_member_bytes
+        )
+        bundle_verified = False
+        if extracted:
+            bundle_verified = map_complete
+            for src_rel, src_text in extracted:
+                if looks_minified_js(src_rel, src_text):
+                    bundle_verified = False
+                    minified_fallback.append((src_rel, src_text))
+                else:
+                    unminified_paths.append(src_rel)
+                    yield src_rel, src_text
+        if not bundle_verified:
+            skipped["skipped_minified"] = skipped.get("skipped_minified", 0) + 1
+            unverified_minified_paths.append(path)
+            minified_fallback.append((path, text))
+
+    if telemetry is not None:
+        telemetry["unminified_paths"] = unminified_paths
+        telemetry["unverified_minified_paths"] = unverified_minified_paths
+        telemetry["minified_fallback"] = minified_fallback
+
+
+def apply_minified_js_fallback(
+    findings: list[Finding],
+    rules: Iterable[Rule],
+    fallback_entries: Iterable[tuple[str, str]],
+) -> list[Finding]:
+    """Run ``minified_safe`` JS rules on skipped bundles and dedupe JS findings."""
+    minified_rules = [
+        rule
+        for rule in rules
+        if rule.matchable
+        and rule.match
+        and rule.match.get("type") == "js"
+        and rule.minified_safe
+    ]
+    if not minified_rules:
+        return findings
+    extra_js = [
+        finding
+        for m_path, m_text in fallback_entries
+        for finding in match_js_source(m_path, m_text, minified_rules, None, minified_only=True)
+    ]
+    if not extra_js:
+        return findings
+    non_js = [f for f in findings if not f.file.endswith(JS_SUFFIXES)]
+    js_only = [f for f in findings if f.file.endswith(JS_SUFFIXES)]
+    return non_js + dedupe_js_findings(js_only + extra_js)
 
 
 def strip_js_comments(source: str) -> str:

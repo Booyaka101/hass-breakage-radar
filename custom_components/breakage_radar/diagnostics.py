@@ -45,6 +45,8 @@ async def async_get_config_entry_diagnostics(
             "report_window_days": getattr(coordinator, "report_window_days", 0),
             "ignored_domains": report.get("ignored_domains"),
             "snoozed_domains": report.get("snoozed_domains"),
+            "remote_card_source": bool(getattr(coordinator, "remote_card_source", False)),
+            "github_token_configured": bool(getattr(coordinator, "github_token", "")),
         },
         "scan": {
             "enabled": report.get("local_scan_enabled"),

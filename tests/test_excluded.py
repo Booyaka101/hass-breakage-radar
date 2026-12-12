@@ -395,3 +395,60 @@ def test_an_excluded_unreachable_domain_stays_out_of_the_index():
         RULES_DOC, findings, CATALOG_DOC, excluded=Exclusion([WITHDRAWN])
     )
     assert "hoymiles_hit_modbus" not in payload["unreachable_domains"]
+
+
+def test_catalog_merges_extra_repositories_and_respects_exclusions(tmp_path, monkeypatch):
+    from tools import catalog as catalog_module
+    from tools.common import load_extra_repos
+
+    integration_feed = {
+        "55": {"full_name": "a/kept", "domain": "kept", "last_version": "1.0.0"},
+    }
+    plugin_feed = {"9": {"full_name": "p/card", "last_version": "1.0.0"}}
+    monkeypatch.setattr(
+        catalog_module,
+        "http_get_json",
+        lambda url, **kw: plugin_feed if "/plugin/" in url else integration_feed,
+    )
+
+    extra_path = tmp_path / "extra_repos.json"
+    extra_path.write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "repositories": [
+                    {"full_name": "Deejayfool/hass-shutter-card", "category": "plugin"},
+                    {"full_name": "p/card", "category": "plugin"},
+                    {"full_name": "Kaluzaburza/hoymiles-hit-g3-ems", "category": "integration"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert len(load_extra_repos(extra_path)) == 3
+    output = tmp_path / "catalog.json"
+    excluded_path = _excluded_file(tmp_path)
+    assert (
+        catalog_main(
+            [
+                "--output",
+                str(output),
+                "--excluded",
+                str(excluded_path),
+                "--extra",
+                str(extra_path),
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    names = [entry["full_name"] for entry in payload["integrations"]]
+    assert names == ["a/kept", "Deejayfool/hass-shutter-card", "p/card"]
+
+    bad_extra = tmp_path / "bad_extra.json"
+    bad_extra.write_text(
+        json.dumps({"repositories": [{"full_name": "owner/repo", "category": "theme"}]}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError):
+        load_extra_repos(bad_extra)

@@ -135,6 +135,25 @@ def _install_homeassistant_stubs() -> None:
     selector.SelectSelectorConfig = SelectSelectorConfig
     selector.SelectSelectorMode = SelectSelectorMode
 
+    class TextSelectorType:  # noqa: D101
+        TEXT = "text"
+        PASSWORD = "password"
+
+    class TextSelectorConfig:  # noqa: D101
+        def __init__(self, type=TextSelectorType.TEXT, **kwargs):
+            self.type = type
+
+    class TextSelector:  # noqa: D101
+        def __init__(self, config=None):
+            self.config = config
+
+        def __call__(self, value):
+            return value
+
+    selector.TextSelector = TextSelector
+    selector.TextSelectorConfig = TextSelectorConfig
+    selector.TextSelectorType = TextSelectorType
+
     try:
         import voluptuous  # noqa: F401
     except ImportError:

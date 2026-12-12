@@ -293,6 +293,13 @@ selected Home Assistant target:
 | `unknown` | The scan completed normally with zero known blockers, but local coverage was limited (for example minified card bundles or unconfirmed matches), so a clean upgrade cannot be confirmed. |
 | `unavailable` | A scan is currently running (`checking`), the index download failed, or the local scan or index is `stale` or `failed`. |
 
+#### Custom repositories and minified cards
+
+Breakage Radar reads repository metadata from Home Assistant **Marketplace** (`.storage/marketplace.repositories` and `marketplace` `update.*` entities) as well as legacy **HACS** (`.storage/hacs.repositories` and `hacs` `update.*` entities) to disambiguate card names and match installed versions.
+
+- **Public crawl requests:** If you maintain or use a public GitHub custom card or integration not in the default HACS / Marketplace catalog, open a **Custom repository request** issue (or submit a PR adding it to `data/extra_repos.json`) so the daily crawl includes it in `index.json`.
+- **Opt-in GitHub source archive scan:** In Breakage Radar's integration options, you can enable **Fetch GitHub source archives for minified cards** (off by default). When a Marketplace or HACS card only ships minified bundles locally without sourcemaps, Radar fetches its GitHub source tarball at the installed version or commit, scans the unminified source in memory, and caches the result between scans. An optional **GitHub personal access token** can be configured in the same options dialog for private custom repositories or higher GitHub rate limits (validated on save and redacted from diagnostics).
+
 When there are current target blockers or cards Radar could not fully check,
 the **Upgrade preview** details also show a short checklist. Review blockers in
 deadline order. On the target release, open dashboards that use the listed cards,

@@ -1,0 +1,36 @@
+name: Custom repository request
+description: Request adding a public GitHub custom card or integration repo to the public Breakage Radar crawl
+title: "[Custom repo]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to request a public GitHub custom repository (card or integration) not listed in the default HACS / Marketplace catalog so Breakage Radar includes it in `index.json`.
+
+  - type: input
+    id: repository
+    attributes:
+      label: GitHub repository (`owner/repo`)
+      description: Must be a public GitHub repository with source code (not minified-only bundles).
+      placeholder: owner/my-lovelace-card
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - plugin (Lovelace card / frontend)
+        - integration (custom_components)
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes (optional)
+      description: Link to the repo or `hacs.json` details if helpful.
+    validations:
+      required: false

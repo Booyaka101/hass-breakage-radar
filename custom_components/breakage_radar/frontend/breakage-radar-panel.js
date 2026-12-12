@@ -382,6 +382,18 @@ class BreakageRadarPanel extends HTMLElement {
           ? '<p class="muted">All installed components were checked locally with no coverage gaps.</p>'
           : "";
 
+    const cardComponents = payload?.report?.scan_coverage?.cards?.components || {};
+    const remoteVerified = Object.entries(cardComponents)
+      .filter(([, meta]) => meta?.verification_source === "github_archive" && (meta?.status === "clean" || meta?.status === "affected"))
+      .map(([name, meta]) => {
+        const ref = meta?.remote_ref ? `@${meta.remote_ref}` : "";
+        const label = meta?.remote_repo ? `${name} (${meta.remote_repo}${ref})` : name;
+        return `<span class="chip">${escapeHtml(label)}</span>`;
+      });
+    const remoteHtml = remoteVerified.length
+      ? `<div class="remote-provenance"><span class="muted">Verified via GitHub source archive at installed version:</span><div class="chip-row">${remoteVerified.join("")}</div></div>`
+      : "";
+
     return `
       <section class="card coverage-card">
         <div class="section-header">
@@ -390,6 +402,7 @@ class BreakageRadarPanel extends HTMLElement {
           ${unchecked.length ? `<span class="muted">${escapeHtml(`${unchecked.length} coverage gap${unchecked.length === 1 ? "" : "s"}`)}</span>` : ""}
         </div>
         ${statsHtml}
+        ${remoteHtml}
         ${gapsBodyHtml}
       </section>`;
   }
@@ -754,6 +767,13 @@ class BreakageRadarPanel extends HTMLElement {
         }
         .coverage-table-wrap {
           margin-top: 14px;
+        }
+        .remote-provenance {
+          margin-top: 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          font-size: 13px;
         }
         .coverage-card .badge-row {
           margin-top: 0;

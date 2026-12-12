@@ -76,7 +76,8 @@ jobs:
       - name: Fetch the HACS catalogue
         run: |
           test -f data/excluded.json
-          python tools/catalog.py --excluded data/excluded.json
+          test -f data/extra_repos.json
+          python tools/catalog.py --excluded data/excluded.json --extra data/extra_repos.json
 
       - name: Scan a slice of the catalogue
         # The token is only used to ask whether a deprecation is already
