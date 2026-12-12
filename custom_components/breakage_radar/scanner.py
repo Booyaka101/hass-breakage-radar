@@ -10,12 +10,15 @@ a scan that checked nothing has proven nothing.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import gzip
 import hashlib
 import io
 import json
 import os
 import posixpath
+import re
 import zlib
 from collections.abc import Callable, Iterator
 from functools import partial
@@ -400,11 +403,30 @@ def _companion_map_path(absolute_path: str) -> str | None:
 
 
 def _card_signature_files(files: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    """Include companion ``.map`` files in the cache signature when present."""
+    """Include companion and sibling ``.map`` files in the cache signature."""
     entries = list(files)
+    seen = {absolute for absolute, _ in files}
+    dirs_checked: set[str] = set()
     for absolute, relative in files:
         if map_path := _companion_map_path(absolute):
-            entries.append((map_path, f"{relative}.map"))
+            if map_path not in seen:
+                seen.add(map_path)
+                entries.append((map_path, f"{relative}.map"))
+        parent = os.path.dirname(absolute)
+        if parent and parent not in dirs_checked:
+            dirs_checked.add(parent)
+            try:
+                for name in sorted(os.listdir(parent)):
+                    if not name.endswith(".map"):
+                        continue
+                    candidate = os.path.join(parent, name)
+                    if candidate not in seen and os.path.isfile(candidate):
+                        seen.add(candidate)
+                        rel_dir = posixpath.dirname(relative)
+                        rel_map = f"{rel_dir}/{name}" if rel_dir else name
+                        entries.append((candidate, rel_map))
+            except OSError:
+                continue
     return entries
 
 
@@ -452,25 +474,18 @@ def _normalize_sourcemap_path(source_name: str) -> str | None:
     if any(part in UNSCANNED_DIRECTORIES or part == "webpack" for part in parts):
         return None
     rel = "/".join(parts)
-    if rel.endswith(".d.ts"):
+    if rel.endswith(".d.ts") or not rel.endswith(JS_SUFFIXES):
         return None
     return rel
 
 
-def _read_sourcemap_sources(
-    map_path: str, max_bytes: int = MAX_DECOMPRESSED_BYTES
-) -> tuple[list[tuple[str, str]], bool]:
-    """Read ``sourcesContent`` entries from a ``.js.map`` within ``max_bytes``.
+_SOURCEMAP_URL_RE = re.compile(r"(?://|/\*)[#@]\s*sourceMappingURL=([^\s*]+)")
 
-    Returns ``(extracted_sources, fully_covered)``.
-    """
-    try:
-        with open(map_path, "rb") as handle:
-            if os.fstat(handle.fileno()).st_size > max_bytes:
-                return [], False
-            raw = handle.read(max_bytes + 1)
-    except OSError:
-        return [], False
+
+def _extract_sourcemap_data(
+    raw: bytes, max_bytes: int = MAX_DECOMPRESSED_BYTES
+) -> tuple[list[tuple[str, str]], bool]:
+    """Extract ``sourcesContent`` entries from raw sourcemap JSON bytes."""
     if len(raw) > max_bytes:
         return [], False
     try:
@@ -505,6 +520,62 @@ def _read_sourcemap_sources(
         extracted.append((rel, content))
 
     return extracted, bool(extracted) and fully_covered
+
+
+def _read_sourcemap_sources(
+    map_path: str, max_bytes: int = MAX_DECOMPRESSED_BYTES
+) -> tuple[list[tuple[str, str]], bool]:
+    """Read ``sourcesContent`` entries from a ``.js.map`` within ``max_bytes``.
+
+    Returns ``(extracted_sources, fully_covered)``.
+    """
+    try:
+        with open(map_path, "rb") as handle:
+            if os.fstat(handle.fileno()).st_size > max_bytes:
+                return [], False
+            raw = handle.read(max_bytes + 1)
+    except OSError:
+        return [], False
+    return _extract_sourcemap_data(raw, max_bytes)
+
+
+def _sourcemap_from_comment(
+    text: str,
+    abs_path: str,
+    card_root: str,
+    max_bytes: int = MAX_DECOMPRESSED_BYTES,
+) -> tuple[list[tuple[str, str]], bool]:
+    """Resolve inline data-URI or safe relative ``sourceMappingURL`` comments."""
+    matches = _SOURCEMAP_URL_RE.findall(text)
+    if not matches:
+        return [], False
+    target = matches[-1].strip()
+    if target.startswith("data:") and ";base64," in target:
+        payload = target.split(";base64,", 1)[1]
+        # Base64 expands 4 chars per 3 bytes; reject oversized payloads before decoding.
+        if len(payload) > ((max_bytes // 3) + 1) * 4 + 4:
+            return [], False
+        try:
+            raw = base64.b64decode(payload, validate=True)
+        except (ValueError, binascii.Error):
+            return [], False
+        return _extract_sourcemap_data(raw, max_bytes)
+    if "://" in target or target.startswith("/") or not abs_path or not card_root:
+        return [], False
+    rel_target = target.split("?", 1)[0].split("#", 1)[0]
+    if not rel_target or rel_target.startswith("/"):
+        return [], False
+    candidate = os.path.normpath(os.path.join(os.path.dirname(abs_path), rel_target))
+    try:
+        root_real = os.path.realpath(card_root)
+        cand_real = os.path.realpath(candidate)
+        if not cand_real.startswith(root_real + os.sep):
+            return [], False
+        if not os.path.isfile(cand_real):
+            return [], False
+    except OSError:
+        return [], False
+    return _read_sourcemap_sources(cand_real, max_bytes)
 
 
 def _scan_card(
@@ -553,12 +624,21 @@ def _scan_card(
             findings.extend(match_js_source(scan_path, text, rules, stats))
             continue
 
-        map_path = _companion_map_path(abs_by_rel.get(relative, ""))
-        extracted, map_complete = (
-            _read_sourcemap_sources(map_path, MAX_DECOMPRESSED_BYTES)
-            if map_path
-            else ([], False)
-        )
+        abs_path = abs_by_rel.get(relative, "")
+        map_path = _companion_map_path(abs_path)
+        if map_path:
+            extracted, map_complete = _read_sourcemap_sources(
+                map_path, MAX_DECOMPRESSED_BYTES
+            )
+        else:
+            card_root = (
+                abs_path[: -len(relative)].rstrip("/\\")
+                if abs_path.replace("\\", "/").endswith(relative) and len(abs_path) > len(relative)
+                else os.path.dirname(abs_path)
+            )
+            extracted, map_complete = _sourcemap_from_comment(
+                text, abs_path, card_root, MAX_DECOMPRESSED_BYTES
+            )
         bundle_verified = False
         if extracted:
             bundle_verified = map_complete

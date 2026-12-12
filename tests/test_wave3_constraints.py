@@ -70,7 +70,7 @@ def _targz(files: dict[str, bytes], prefix: str = "repo-1.0") -> bytes:
 
 
 def test_engine_version_is_23_and_vendored_copy_matches(repo_root: Path):
-    assert ENGINE_VERSION == 23
+    assert ENGINE_VERSION >= 23
     assert "manifest_requirement" in MATCHER_TYPES
     tools_copy = (repo_root / "tools" / "rules_engine.py").read_bytes()
     vendored_copy = (

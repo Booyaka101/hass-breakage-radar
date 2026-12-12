@@ -810,3 +810,127 @@ def test_call_hass_argument_matches_partial_and_executor_job():
         (5, "async_extract_entity_ids(hass, ...)"),
         (7, "async_extract_entity_ids(hass, ...)"),
     ]
+
+
+def test_plugin_tarball_src_plus_bundle_sourcemap_and_minified_safe(tmp_path, monkeypatch):
+    """Issue #111: tarballs with full src/ + committed bundle, .js.map, or minified_safe."""
+    from tools import scan as scan_module
+    from tools.scan import scan_repo
+
+    js_rule = Rule(
+        id="device-registry-config-entries-field",
+        kind="js",
+        symbol="config_entries",
+        message="deprecated",
+        breaks_in="2027.8",
+        source="t",
+        match={"type": "js", "token": "config_entries"},
+    )
+    mwc_rule = Rule(
+        id="js-mwc-button",
+        kind="js",
+        symbol="mwc-button",
+        message="mwc-button removed",
+        breaks_in="2027.6",
+        source="t",
+        match={"type": "js", "pattern": "custom_element", "token": "mwc-button", "minified_safe": True},
+    )
+
+    # 1) lovelace-auto-entities shape: src/*.ts + webpack.config.js + root minified bundle
+    for sub in ("auto", "cfg", "mapped", "hit"):
+        (tmp_path / sub).mkdir()
+    auto_entities_tar = _make_tarball(
+        tmp_path / "auto",
+        {
+            "src/main.ts": "export const card = 1;\n",
+            "src/editor.tsx": "export const Editor = () => <div />;\n",
+            "webpack.config.js": "module.exports = {};\n",
+            "auto-entities.js": "var e=1;" + ("a=2;" * 1500) + "\n",
+        },
+    )
+    monkeypatch.setattr(scan_module, "http_get", lambda url, **kw: auto_entities_tar)
+    rec, _ = scan_repo(
+        {"full_name": "thomasloven/lovelace-auto-entities", "category": "plugin", "last_version": "v1.16.1"},
+        [js_rule],
+    )
+    assert rec["files_scanned"] == 3
+    assert rec["skipped_minified"] == 1
+    assert rec.get("source_verified") is True
+    assert rec["findings"] == []
+
+    # 2) Config-only JS + minified dist bundle must NOT be source_verified.
+    config_only_tar = _make_tarball(
+        tmp_path / "cfg",
+        {
+            "rollup.config.js": "export default {};\n",
+            "dist/card.js": "var e=1;" + ("a=2;" * 1500) + "\n",
+        },
+    )
+    monkeypatch.setattr(scan_module, "http_get", lambda url, **kw: config_only_tar)
+    rec_cfg, _ = scan_repo(
+        {"full_name": "owner/config-only-card", "category": "plugin", "last_version": "1.0.0"},
+        [js_rule],
+    )
+    assert rec_cfg["files_scanned"] == 1
+    assert rec_cfg["skipped_minified"] == 1
+    assert not rec_cfg.get("source_verified")
+
+    # 3) Minified bundle with companion .js.map extracts and scans TS source.
+    mapped_tar = _make_tarball(
+        tmp_path / "mapped",
+        {
+            "dist/card.js": "var e=1;" + ("a=2;" * 1500) + "\n",
+            "dist/card.js.map": json.dumps(
+                {
+                    "version": 3,
+                    "sources": ["webpack:///./src/card.ts", "src/styles.css"],
+                    "sourcesContent": [
+                        'const devs = await hass.callWS({type: "config/device_registry/list"});\nconst e = devs.config_entries;\n',
+                        "body{" + ("color:red;" * 600) + "}",
+                    ],
+                }
+            ),
+        },
+    )
+    monkeypatch.setattr(scan_module, "http_get", lambda url, **kw: mapped_tar)
+    rec_map, _ = scan_repo(
+        {"full_name": "owner/mapped-card", "category": "plugin", "last_version": "1.0.0"},
+        [js_rule],
+    )
+    assert rec_map["skipped_minified"] == 0
+    assert rec_map["files_scanned"] == 1
+    assert [f["rule_id"] for f in rec_map["findings"]] == ["device-registry-config-entries-field"]
+
+    # 4) Bundle-only minified repo still runs minified_safe rules without marking clean.
+    bundle_hit_tar = _make_tarball(
+        tmp_path / "hit",
+        {"dist/card.min.js": 'const x=html`<mwc-button>Go</mwc-button>`;'},
+    )
+    monkeypatch.setattr(scan_module, "http_get", lambda url, **kw: bundle_hit_tar)
+    rec_hit, _ = scan_repo(
+        {"full_name": "owner/bundle-hit", "category": "plugin", "last_version": "1.0.0"},
+        [js_rule, mwc_rule],
+    )
+    assert rec_hit["files_scanned"] == 0
+    assert rec_hit["skipped_minified"] == 1
+    assert [f["rule_id"] for f in rec_hit["findings"]] == ["js-mwc-button"]
+
+
+def test_scanner_handles_unminified_js_and_js_gz_with_data_uri(tmp_path):
+    """Issue #110 regression in test_scanner: .js + .js.gz with base64 data URI."""
+    import gzip
+
+    from custom_components.breakage_radar.scanner import scan_cards
+
+    community = tmp_path / "www" / "community"
+    card = community / "hass-shutter-card"
+    card.mkdir(parents=True)
+    js_text = f'const icon = "data:@file/png;base64,{"C" * 8200}";\nexport const x = 1;\n'
+    (card / "hass-shutter-card.js").write_text(js_text, encoding="utf-8")
+    (card / "hass-shutter-card.js.gz").write_bytes(gzip.compress(js_text.encode("utf-8")))
+
+    rules = [{"id": "js-test", "breaks_in": "2027.8", "match": {"type": "js", "token": "config_entries"}}]
+    result = scan_cards(str(community), rules, current_version="2026.9")["cards"]["hass-shutter-card"]
+    assert result["status"] == "clean"
+    assert result["files_scanned"] == 2
+    assert result["skipped_minified"] == 0

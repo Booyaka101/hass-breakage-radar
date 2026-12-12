@@ -94,7 +94,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 23
+ENGINE_VERSION = 24
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -1873,7 +1873,7 @@ def _match_call_hass_argument(
 
 #: Extensions the ``js`` matcher applies to. ``.d.ts`` files are excluded by
 #: the callers: a type declaration describes the API, it does not call it.
-JS_SUFFIXES = (".js", ".mjs", ".ts")
+JS_SUFFIXES = (".js", ".mjs", ".cjs", ".ts", ".jsx", ".tsx")
 
 #: Directory names holding somebody else's code. A finding in here is not the
 #: repository's to fix. Every walker -- tarball, checkout, installed tree --
@@ -2029,13 +2029,29 @@ def _js_token_re(token: str) -> re.Pattern[str]:
     return pattern
 
 
+_DATA_BASE64_URI_RE = re.compile(
+    r"data:[^\"'`\r\n()<>\\{}\[\],:]*?;base64,[A-Za-z0-9+/=%_-]+"
+)
+_DATA_SVG_URI_RE = re.compile(
+    r"([\"'`])data:image/svg\+xml(?:\\.|(?!\1)[^\\\r\n])*\1"
+)
+
+
 def looks_minified_js(path: str, text: str) -> bool:
     """A ``.min.js`` name or a bundler-length line. Skipped and counted by the
     callers, because matching a 200 KB single-line bundle proves nothing about
     which source line is responsible."""
     if _basename(path).endswith(".min.js"):
         return True
-    return any(len(line) > JS_MAX_LINE_LENGTH for line in text.split("\n"))
+    for line in text.split("\n"):
+        if len(line) <= JS_MAX_LINE_LENGTH:
+            continue
+        cleaned = _DATA_SVG_URI_RE.sub(
+            r"\1\1", _DATA_BASE64_URI_RE.sub("", line)
+        ).strip()
+        if len(cleaned) > JS_MAX_LINE_LENGTH:
+            return True
+    return False
 
 
 def strip_js_comments(source: str) -> str:

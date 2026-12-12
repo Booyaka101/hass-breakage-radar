@@ -33,9 +33,12 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import hashlib
 import io
 import json
+import posixpath
 import re
 import sys
 import tarfile
@@ -72,8 +75,10 @@ from tools.rules_engine import (  # noqa: E402
     Finding,
     Rule,
     ScanStats,
+    dedupe_js_findings,
     load_rules,
     looks_minified_js,
+    match_js_source,
     matchable_rules,
     scan_sources,
 )
@@ -95,10 +100,14 @@ MAX_TARBALL_BYTES = 80 * 1024 * 1024
 VENDOR_MARKERS = tuple(f"/{name}/" for name in sorted(VENDOR_DIRECTORIES))
 
 #: Archive selection changes invalidate crawler results independently of matchers.
-SCAN_VERSION = 4
+SCAN_VERSION = 5
+MAX_DECOMPRESSED_BYTES = 4 * 1024 * 1024
 TEST_DIRECTORIES = frozenset(
     {"test", "tests", "testing", "fixtures", "__tests__", "__fixtures__"}
 )
+_SOURCE_DIRECTORIES = frozenset({"src", "source", "lib", "app", "components", "elements"})
+_BUILD_DIRECTORIES = frozenset({"dist", "build", "out", "release", "www"})
+_SOURCEMAP_URL_RE = re.compile(r"(?://|/\*)[#@]\s*sourceMappingURL=([^\s*]+)")
 
 
 def _is_test_path(relative: str) -> bool:
@@ -257,21 +266,162 @@ def iter_component_python(
             yield path, handle.read()
 
 
+def _normalize_sourcemap_path(source_name: str) -> str | None:
+    """Clean bundler prefixes and reject vendor, declaration, or non-JS entries."""
+    cleaned = source_name.strip().replace("\\", "/")
+    if not cleaned or cleaned.startswith("\x00"):
+        return None
+    for prefix in ("webpack:///./", "webpack:///", "vite:///", "rollup:///", "file:///"):
+        if cleaned.startswith(prefix):
+            cleaned = cleaned[len(prefix) :]
+            break
+    if "://" in cleaned:
+        cleaned = cleaned.split("://", 1)[1]
+    parts = [
+        part
+        for part in posixpath.normpath(cleaned).split("/")
+        if part not in ("", ".", "..")
+    ]
+    if not parts:
+        return None
+    if any(part in VENDOR_DIRECTORIES or part == "webpack" for part in parts):
+        return None
+    rel = "/".join(parts)
+    if rel.endswith(".d.ts") or not rel.endswith(JS_SUFFIXES):
+        return None
+    return rel
+
+
+def _extract_sourcemap_data(
+    raw: bytes, max_bytes: int = MAX_DECOMPRESSED_BYTES
+) -> tuple[list[tuple[str, str]], bool]:
+    """Extract ``sourcesContent`` entries from raw sourcemap JSON bytes."""
+    if len(raw) > max_bytes:
+        return [], False
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return [], False
+    if not isinstance(data, dict):
+        return [], False
+    sources = data.get("sources")
+    contents = data.get("sourcesContent")
+    if not isinstance(sources, list) or not isinstance(contents, list):
+        return [], False
+
+    extracted: list[tuple[str, str]] = []
+    total_bytes = 0
+    fully_covered = True
+    for index, source_name in enumerate(sources):
+        if not isinstance(source_name, str):
+            continue
+        rel = _normalize_sourcemap_path(source_name)
+        if rel is None:
+            continue
+        content = contents[index] if index < len(contents) else None
+        if not isinstance(content, str):
+            fully_covered = False
+            continue
+        encoded_len = len(content.encode("utf-8"))
+        if total_bytes + encoded_len > max_bytes:
+            fully_covered = False
+            break
+        total_bytes += encoded_len
+        extracted.append((rel, content))
+
+    return extracted, bool(extracted) and fully_covered
+
+
+def _sourcemap_sources_for_tarball(
+    path: str, text: str, map_blobs: dict[str, bytes]
+) -> tuple[list[tuple[str, str]], bool]:
+    """Recover ``sourcesContent`` from companion, relative, or inline sourcemaps."""
+    companion = f"{path}.map"
+    if companion in map_blobs:
+        return _extract_sourcemap_data(map_blobs[companion])
+    matches = _SOURCEMAP_URL_RE.findall(text)
+    if not matches:
+        return [], False
+    target = matches[-1].strip()
+    if target.startswith("data:") and ";base64," in target:
+        payload = target.split(";base64,", 1)[1]
+        if len(payload) > ((MAX_DECOMPRESSED_BYTES // 3) + 1) * 4 + 4:
+            return [], False
+        try:
+            raw = base64.b64decode(payload, validate=True)
+        except (ValueError, binascii.Error):
+            return [], False
+        return _extract_sourcemap_data(raw)
+    if "://" in target or target.startswith("/"):
+        return [], False
+    rel_target = target.split("?", 1)[0].split("#", 1)[0]
+    if not rel_target:
+        return [], False
+    base_dir = posixpath.dirname(path)
+    joined = posixpath.normpath(f"{base_dir}/{rel_target}" if base_dir else rel_target)
+    if joined == ".." or joined.startswith("../"):
+        return [], False
+    if joined in map_blobs:
+        return _extract_sourcemap_data(map_blobs[joined])
+    return [], False
+
+
+def _is_js_config_file(path: str) -> bool:
+    """True for build/tooling config files rather than card source code."""
+    base = path.rsplit("/", 1)[-1].lower()
+    return (
+        ".config." in base
+        or base.startswith(("gulpfile.", "gruntfile.", ".eslintrc.", ".prettierrc.", "tsconfig."))
+    )
+
+
+def _is_build_bundle_path(path: str) -> bool:
+    """True for root bundles or outputs inside standard build directories."""
+    if "/" not in path:
+        return True
+    return path.split("/", 1)[0].lower() in _BUILD_DIRECTORIES
+
+
+def _has_verified_plugin_source(
+    unminified_paths: list[str], unverified_minified_paths: list[str]
+) -> bool:
+    """True when scanned unminified source covers a repo's committed bundle(s)."""
+    if not unverified_minified_paths:
+        return bool(unminified_paths)
+    if len(unverified_minified_paths) > 4 or not all(
+        _is_build_bundle_path(path) for path in unverified_minified_paths
+    ):
+        return False
+    source_paths = [p for p in unminified_paths if not _is_js_config_file(p)]
+    if not source_paths:
+        return False
+    return any(
+        p.endswith((".ts", ".tsx", ".jsx"))
+        or bool(_SOURCE_DIRECTORIES.intersection(p.split("/")[:-1]))
+        for p in source_paths
+    )
+
+
 def iter_javascript(
-    body: bytes, skipped: dict[str, int], *, whole_repo: bool
+    body: bytes,
+    skipped: dict[str, int],
+    *,
+    whole_repo: bool,
+    telemetry: dict[str, Any] | None = None,
 ) -> Iterator[tuple[str, str]]:
     """Yield ``(path, text)`` for every scannable ``.js``/``.ts``/``.mjs``.
 
     Plugin repositories keep their card anywhere (``src/``, ``dist/``, the
     root), so ``whole_repo`` walks everything; integration repositories only
     ship frontend files inside ``custom_components/``. Vendored paths and
-    minified bundles are skipped and counted in ``skipped``, because a repo
-    that publishes only a dist bundle must show up as *not scanned* rather
-    than as clean.
+    unverified minified bundles are skipped and counted in ``skipped``,
+    while companion/inline sourcemaps are unpacked when available.
     """
+    js_entries: list[tuple[str, str]] = []
+    map_blobs: dict[str, bytes] = {}
     with tarfile.open(fileobj=io.BytesIO(body), mode="r:gz") as archive:
         for member in archive:
-            if not member.isfile() or member.size > 4 * 1024 * 1024:
+            if not member.isfile() or member.size > MAX_DECOMPRESSED_BYTES:
                 continue
             _, _, relative = member.name.partition("/")
             if _is_test_path(relative):
@@ -282,6 +432,13 @@ def iter_javascript(
                 path = _component_path(relative)
                 if path is None:
                     continue
+            if path.endswith(".map"):
+                if any(marker in "/" + path for marker in VENDOR_MARKERS):
+                    continue
+                handle = archive.extractfile(member)
+                if handle is not None:
+                    map_blobs[path] = handle.read()
+                continue
             if not path.endswith(JS_SUFFIXES) or path.endswith(".d.ts"):
                 continue
             if any(marker in "/" + path for marker in VENDOR_MARKERS):
@@ -291,10 +448,38 @@ def iter_javascript(
             if handle is None:
                 continue
             text = handle.read().decode("utf-8", "replace")
-            if looks_minified_js(path, text):
-                skipped["skipped_minified"] += 1
-                continue
+            js_entries.append((path, text))
+
+    unminified_paths: list[str] = []
+    unverified_minified_paths: list[str] = []
+    minified_fallback: list[tuple[str, str]] = []
+
+    for path, text in js_entries:
+        if not looks_minified_js(path, text):
+            unminified_paths.append(path)
             yield path, text
+            continue
+
+        extracted, map_complete = _sourcemap_sources_for_tarball(path, text, map_blobs)
+        bundle_verified = False
+        if extracted:
+            bundle_verified = map_complete
+            for src_rel, src_text in extracted:
+                if looks_minified_js(src_rel, src_text):
+                    bundle_verified = False
+                    minified_fallback.append((src_rel, src_text))
+                else:
+                    unminified_paths.append(src_rel)
+                    yield src_rel, src_text
+        if not bundle_verified:
+            skipped["skipped_minified"] += 1
+            unverified_minified_paths.append(path)
+            minified_fallback.append((path, text))
+
+    if telemetry is not None:
+        telemetry["unminified_paths"] = unminified_paths
+        telemetry["unverified_minified_paths"] = unverified_minified_paths
+        telemetry["minified_fallback"] = minified_fallback
 
 
 def _iter_component_manifest_records(
@@ -455,13 +640,27 @@ def scan_repo(
         manifest_sources = [(path, text) for _domain, _version, path, text in manifest_records]
         domains = sorted({domain for domain, _ in manifests})
         release_domain = manifests[0][0] if len(manifests) == 1 else ""
+        js_telemetry: dict[str, Any] = {}
         findings = scan_sources(
             () if plugin else iter_component_python(body, python_coverage, release_domain=release_domain),
-            iter_javascript(body, skipped, whole_repo=plugin),
+            iter_javascript(body, skipped, whole_repo=plugin, telemetry=js_telemetry),
             rules,
             stats,
             manifest_sources=manifest_sources,
         )
+        minified_rules = [
+            rule for rule in rules if rule.matchable and rule.match and rule.match.get("type") == "js" and rule.minified_safe
+        ]
+        if minified_rules and js_telemetry.get("minified_fallback"):
+            extra_js = [
+                finding
+                for m_path, m_text in js_telemetry["minified_fallback"]
+                for finding in match_js_source(m_path, m_text, minified_rules, None, minified_only=True)
+            ]
+            if extra_js:
+                non_js = [f for f in findings if not f.file.endswith(JS_SUFFIXES)]
+                js_only = [f for f in findings if f.file.endswith(JS_SUFFIXES)]
+                findings = non_js + dedupe_js_findings(js_only + extra_js)
     except tarfile.TarError as err:
         record["status"] = "error"
         record["error"] = f"bad tarball: {err}"[:200]
@@ -480,6 +679,11 @@ def scan_repo(
     record["syntax_errors"] = len(stats.syntax_errors)
     record["skipped_minified"] = skipped["skipped_minified"]
     record["skipped_vendor"] = skipped["skipped_vendor"]
+    if plugin and skipped["skipped_minified"] > 0 and _has_verified_plugin_source(
+        js_telemetry.get("unminified_paths", ()),
+        js_telemetry.get("unverified_minified_paths", ()),
+    ):
+        record["source_verified"] = True
     record["findings"] = [f.to_dict() for f in findings]
     if (
         len(manifests) == 1

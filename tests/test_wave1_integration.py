@@ -681,3 +681,156 @@ def test_persistent_scan_cache_survives_restart_and_invalidates(
     asyncio.run(run_third())
     assert coord3._local_scan["cached_domains"] == 0
     assert coord3._card_scan["cached_cards"] == 0
+
+
+def test_scan_card_inline_and_relative_sourcemap_and_css_entries(tmp_path):
+    """Issue #111: inline base64 and safe relative sourceMappingURL recover TS sources."""
+    import base64
+
+    community = tmp_path / "www" / "community"
+    inline_card = community / "inline-mapped"
+    inline_card.mkdir(parents=True)
+    inline_payload = json.dumps(
+        {
+            "version": 3,
+            "sources": ["webpack:///./src/card.ts", "src/styles.css"],
+            "sourcesContent": [
+                'const devs = await hass.callWS({type: "config/device_registry/list"});\nconst e = devs.config_entries;\n',
+                "body{" + ("color:red;" * 600) + "}",
+            ],
+        }
+    ).encode("utf-8")
+    b64 = base64.b64encode(inline_payload).decode("ascii")
+    (inline_card / "bundle.js").write_text(
+        "var x=1;" + ("y=2;" * 1500) + f"\n//# sourceMappingURL=data:application/json;charset=utf-8;base64,{b64}\n",
+        encoding="utf-8",
+    )
+
+    rel_card = community / "rel-mapped"
+    (rel_card / "maps").mkdir(parents=True)
+    (rel_card / "bundle.js").write_text(
+        "var x=1;" + ("y=2;" * 1500) + "\n//# sourceMappingURL=maps/bundle.js.map\n",
+        encoding="utf-8",
+    )
+    (rel_card / "maps" / "bundle.js.map").write_text(
+        json.dumps(
+            {
+                "version": 3,
+                "sources": ["src/clean.ts"],
+                "sourcesContent": ["export const ok = true;\n"],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    escaped_card = community / "escaped-map"
+    escaped_card.mkdir(parents=True)
+    (tmp_path / "outside.map").write_text(
+        json.dumps({"version": 3, "sources": ["src/clean.ts"], "sourcesContent": ["export const ok = true;\n"]}),
+        encoding="utf-8",
+    )
+    (escaped_card / "bundle.js").write_text(
+        "var x=1;" + ("y=2;" * 1500) + "\n//# sourceMappingURL=../../../outside.map\n",
+        encoding="utf-8",
+    )
+
+    scan = scan_cards(str(community), [_js_rule()], current_version="2026.9")
+    assert scan["cards"]["inline-mapped"]["status"] == "affected"
+    assert scan["cards"]["inline-mapped"]["skipped_minified"] == 0
+    assert scan["cards"]["inline-mapped"]["findings"][0]["file"] == "www/community/inline-mapped/src/card.ts"
+
+    assert scan["cards"]["rel-mapped"]["status"] == "clean"
+    assert scan["cards"]["rel-mapped"]["skipped_minified"] == 0
+
+    assert scan["cards"]["escaped-map"]["status"] == "unknown"
+    assert scan["cards"]["escaped-map"]["skipped_minified"] == 1
+
+
+def test_hacs_repositories_disambiguates_ambiguous_cards(tmp_path, sample_index):
+    """Issue #111: .storage/hacs.repositories resolves ambiguous card names safely."""
+    from custom_components.breakage_radar.discovery import read_hacs_repositories
+
+    storage = tmp_path / ".storage"
+    storage.mkdir()
+    hacs_file = storage / "hacs.repositories"
+    hacs_file.write_text(
+        json.dumps(
+            {
+                "version": "9",
+                "data": {
+                    "1": {
+                        "full_name": "mlamberts78/weather-chart-card",
+                        "category": "plugin",
+                        "installed": True,
+                        "version_installed": "V2.4.11",
+                    },
+                    "2": {
+                        "full_name": "RayzorST/Universal-Device-Card",
+                        "category": "plugin",
+                        "installed": True,
+                        "version_installed": "1.0.0",
+                    },
+                    "3": {
+                        "full_name": "owner/not-installed-card",
+                        "category": "plugin",
+                        "installed": False,
+                    },
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    repos = read_hacs_repositories(str(hacs_file))
+    assert repos == {
+        "weather-chart-card": {"full_name": "mlamberts78/weather-chart-card", "version": "V2.4.11"},
+        "universal-device-card": {"full_name": "RayzorST/Universal-Device-Card", "version": "1.0.0"},
+    }
+
+    sample_index["rules"] = [_js_rule()]
+    sample_index["clean_cards"] = ["weather-chart-card", "universal-device-card"]
+    sample_index["ambiguous_card_names"] = ["weather-chart-card", "universal-device-card"]
+    sample_index["ambiguous_clean_cards"] = {
+        "weather-chart-card": ["mlamberts78/weather-chart-card", "tomtom13/weather-chart-card"],
+        "universal-device-card": ["rayzorst/universal-device-card"],
+    }
+    sample_index["integrations"] = [
+        {
+            "full_name": "n71154plus/universal-device-card",
+            "category": "plugin",
+            "domain": "",
+            "repo_url": "https://github.com/n71154plus/universal-device-card",
+            "findings": [
+                {
+                    "rule_id": "device-registry-config-entries-field",
+                    "breaks_in": "2027.8",
+                    "file": "src/UniversalDeviceCard.js",
+                    "line": 10,
+                    "confidence": "medium",
+                }
+            ],
+        }
+    ]
+
+    local_card_scan = {
+        "rules_matchable": 1,
+        "completed_utc": "2026-12-10T00:00:00+00:00",
+        "index_generated_utc": sample_index["generated_utc"],
+        "cards": {
+            "weather-chart-card": {"status": "unknown", "files_scanned": 0, "skipped_minified": 2, "source_files": 2},
+            "universal-device-card": {"status": "unknown", "files_scanned": 0, "skipped_minified": 2, "source_files": 2},
+        },
+    }
+    report = build_report(
+        sample_index,
+        {},
+        cards=["weather-chart-card", "universal-device-card"],
+        local_card_scan=local_card_scan,
+        current_version="2026.9",
+        card_repositories=repos,
+    )
+    assert report["affected_cards"] == []
+    assert report["details"] == []
+    cov = report["scan_coverage"]["cards"]["components"]
+    assert cov["weather-chart-card"]["index_match"] == "name_only"
+    assert cov["universal-device-card"]["index_match"] == "name_only"

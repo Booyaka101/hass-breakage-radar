@@ -95,6 +95,15 @@ def validate_index(payload: dict[str, Any]) -> list[str]:
             items = payload[optional_list]
             if not isinstance(items, list) or not all(isinstance(v, str) for v in items):
                 problems.append(f"{optional_list} must be a list of strings")
+    if "ambiguous_clean_cards" in payload:
+        ambiguous_clean = payload["ambiguous_clean_cards"]
+        if not isinstance(ambiguous_clean, dict) or not all(
+            isinstance(k, str)
+            and isinstance(v, list)
+            and all(isinstance(item, str) for item in v)
+            for k, v in ambiguous_clean.items()
+        ):
+            problems.append("ambiguous_clean_cards must map card names to lists of strings")
 
     rule_ids = {r.get("id") for r in payload.get("rules", []) if isinstance(r, dict)}
     for rule in payload.get("rules", []):
@@ -120,6 +129,17 @@ def validate_index(payload: dict[str, Any]) -> list[str]:
                     f"{finding.get('rule_id')!r}"
                 )
     return problems
+
+
+def _is_unverified_plugin(record: dict[str, Any]) -> bool:
+    """True when a clean plugin scan lacks verified unminified coverage."""
+    return (
+        record.get("files_scanned") == 0
+        or (
+            not record.get("source_verified")
+            and (record.get("skipped_minified") or 0) > 0
+        )
+    )
 
 
 def _as_of(generated_utc: str) -> date:
@@ -184,6 +204,7 @@ def build_payload(
     integrations: list[dict[str, Any]] = []
     clean_domains: list[str] = []
     clean_cards: list[str] = []
+    clean_card_repos_by_name: dict[str, set[str]] = collections.defaultdict(set)
     unverified_minified_cards: list[str] = []
     zero_file_card_scans: set[str] = set()
     card_repos: dict[str, set[str]] = collections.defaultdict(set)
@@ -262,16 +283,13 @@ def build_payload(
                 # Cards have no domain; the installed-card lookup joins on the
                 # repository basename, which is the directory HACS installs to.
                 basename = full_name.rsplit("/", 1)[-1].lower()
-                is_unverified = (
-                    (record.get("skipped_minified") or 0) > 0
-                    or record.get("files_scanned") == 0
-                )
-                if is_unverified:
+                if _is_unverified_plugin(record):
                     unverified_minified_cards.append(basename)
                     if record.get("files_scanned") == 0:
                         zero_file_card_scans.add(basename)
                 else:
                     clean_cards.append(basename)
+                    clean_card_repos_by_name[basename].add(full_name.lower())
             continue
 
         counts["affected"] += 1
@@ -337,6 +355,11 @@ def build_payload(
         domain: scan for domain, scan in release_scans.items() if len(domain_repos[domain]) == 1
     }
     ambiguous_cards = sorted(name for name, names in card_repos.items() if len(names) > 1)
+    ambiguous_clean_cards = {
+        name: sorted(clean_card_repos_by_name[name])
+        for name in ambiguous_cards
+        if clean_card_repos_by_name.get(name)
+    }
     core_sha = rules_doc.get("core_tarball_sha256", "")
     catalog_source = catalog_doc.get("source", "")
     payload: dict[str, Any] = {
@@ -412,6 +435,7 @@ def build_payload(
         **({"unverified_minified_cards": sorted(set(unverified_minified_cards))} if unverified_minified_cards else {}),
         **({"zero_file_card_scans": sorted(zero_file_card_scans)} if zero_file_card_scans else {}),
         **({"ambiguous_card_names": ambiguous_cards} if ambiguous_cards else {}),
+        **({"ambiguous_clean_cards": ambiguous_clean_cards} if ambiguous_clean_cards else {}),
         "unreachable_domains": sorted(set(unreachable)),
     }
     return payload
@@ -478,10 +502,7 @@ def build_badges(
             if full_name in repos or record.get("status") != "scanned" or record.get("findings"):
                 continue
             category = record.get("category") or "integration"
-            is_unverified = category == "plugin" and (
-                (record.get("skipped_minified") or 0) > 0
-                or record.get("files_scanned") == 0
-            )
+            is_unverified = category == "plugin" and _is_unverified_plugin(record)
             if is_unverified:
                 repos[full_name] = {
                     "schemaVersion": 1,

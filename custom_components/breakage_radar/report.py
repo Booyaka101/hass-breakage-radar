@@ -124,6 +124,20 @@ def _index_by_card(index: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return mapping
 
 
+def _index_by_card_full_name(index: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Plugin entries keyed by lower-cased ``owner/repo`` full name."""
+    mapping: dict[str, dict[str, Any]] = {}
+    for entry in index.get("integrations", []):
+        if not isinstance(entry, dict):
+            continue
+        if (entry.get("category") or "integration") != "plugin":
+            continue
+        full_name = str(entry.get("full_name") or "").lower()
+        if full_name and full_name not in mapping:
+            mapping[full_name] = entry
+    return mapping
+
+
 def _index_names(index: dict, key: str) -> set[str]:
     names = index.get(key)
     return {name for name in names if isinstance(name, str)} if isinstance(names, list) else set()
@@ -187,6 +201,7 @@ def build_report(
     unavailable_scans: Collection[str] = (),
     available_updates: Mapping[str, str] | None = None,
     core_update_version: str = "",
+    card_repositories: Mapping[str, Mapping[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Match installed custom integrations against the published index.
 
@@ -229,12 +244,24 @@ def build_report(
     }
     affected_by_domain = _index_by_domain(index)
     affected_by_card = _index_by_card(index)
+    affected_by_card_repo = _index_by_card_full_name(index)
     clean_domains = set(index.get("clean_domains") or [])
     release_scans = index.get("release_scans")
     if not isinstance(release_scans, dict):
         release_scans = {}
     index_clean_cards = _index_names(index, "clean_cards")
     ambiguous_cards = _index_names(index, "ambiguous_card_names")
+    raw_ambiguous_clean = index.get("ambiguous_clean_cards")
+    ambiguous_clean_cards = (
+        {
+            k.lower(): {str(r).lower() for r in v if isinstance(r, str)}
+            for k, v in raw_ambiguous_clean.items()
+            if isinstance(k, str) and isinstance(v, list)
+        }
+        if isinstance(raw_ambiguous_clean, dict)
+        else {}
+    )
+    resolved_card_matches: set[str] = set()
     zero_file_cards = (_index_names(index, "zero_file_card_scans") & index_clean_cards) - affected_by_card.keys()
     seen_cards: set[str] = set()
     for entry in index.get("integrations", []):
@@ -549,7 +576,21 @@ def build_report(
                 unknown_reasons[domain] = reason
 
     for card in installed_cards:
-        entry = affected_by_card.get(card.lower())
+        card_key = card.lower()
+        repo_info = (card_repositories or {}).get(card_key) or (card_repositories or {}).get(card)
+        repo_full_name = str((repo_info or {}).get("full_name") or "").lower()
+        if repo_full_name:
+            if repo_full_name in affected_by_card_repo:
+                entry = affected_by_card_repo[repo_full_name]
+                resolved_card_matches.add(card_key)
+            elif card_key in ambiguous_cards:
+                entry = None
+                if repo_full_name in ambiguous_clean_cards.get(card_key, ()):
+                    resolved_card_matches.add(card_key)
+            else:
+                entry = affected_by_card.get(card_key)
+        else:
+            entry = affected_by_card.get(card_key)
         index_findings = [
             f for f in (entry or {}).get("findings", []) if isinstance(f, dict)
         ]
@@ -575,7 +616,11 @@ def build_report(
         else:
             unknown_cards.append(card)
             reason = card_scan_reason or (local or {}).get("reason")
-            if not reason and (entry is not None or card.lower() in index_clean_cards):
+            if not reason and (
+                entry is not None
+                or card_key in index_clean_cards
+                or card_key in resolved_card_matches
+            ):
                 reason = "The public index has no findings; installed source was not verified"
             if reason:
                 card_reasons[card] = reason
@@ -688,7 +733,8 @@ def build_report(
             ),
             "cards": _scan_coverage(
                 local_card_scan, "cards", installed_cards,
-                affected_by_card.keys() | index_clean_cards, ambiguous_cards,
+                affected_by_card.keys() | index_clean_cards | resolved_card_matches,
+                ambiguous_cards - resolved_card_matches,
                 zero_file_cards,
                 outdated=outdated_cards,
             ),
