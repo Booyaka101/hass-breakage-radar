@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import subprocess
 from datetime import UTC, datetime
@@ -552,6 +553,9 @@ def test_manifest_translations_and_frontend_js_validity(repo_root):
     assert "breakage_radar/get_report" in js_src
     assert "callService" in js_src
     assert "available_update_version" in js_src
+    assert "coverage_counts" in js_src
+    assert "unchecked_details" in js_src
+    assert "escapeHtml" in js_src
 
     node_check = subprocess.run(
         ["node", "--check", str(js_path)],
@@ -560,3 +564,106 @@ def test_manifest_translations_and_frontend_js_validity(repo_root):
         check=False,
     )
     assert node_check.returncode == 0, node_check.stderr
+
+
+def test_panel_renders_full_coverage_breakdown_and_escapes_html(repo_root):
+    js_path = repo_root / "custom_components" / "breakage_radar" / "frontend" / "breakage-radar-panel.js"
+    unchecked_rows = [
+        {
+            "kind": "cards",
+            "name": f"card-gap-{i}",
+            "state": "not_checked" if i < 4 else ("partial_local" if i < 8 else "public_index_only"),
+            "reason": "0/2 files checked. Only minified bundles were available to scan",
+            "index_match": "none" if i < 4 else ("ambiguous" if i == 4 else "name_only"),
+            "has_local_source": True,
+        }
+        for i in range(16)
+    ]
+    unchecked_rows.append(
+        {
+            "kind": "integrations",
+            "name": "xss_<img src=x onerror=alert(1)>",
+            "state": "partial_local",
+            "reason": "205/206 files checked. <script>bad()</script>",
+            "index_match": "none",
+        }
+    )
+    payload = {
+        "configured": True,
+        "has_report": True,
+        "is_scanning": False,
+        "last_update_success": True,
+        "report": {
+            "installed_count": 52,
+            "affected_count": 0,
+            "broken_now_count": 0,
+            "imminent_count": 0,
+            "cards_installed_count": 20,
+            "total_findings": 0,
+            "details": [],
+        },
+        "upgrade_preview": {
+            "target_release": "2027.1",
+            "status": "no_blockers_limited",
+            "coverage_state": "limited",
+            "coverage_counts": {
+                "locally_checked": 35,
+                "partial_local": 4,
+                "public_index_only": 9,
+                "not_checked": 4,
+            },
+            "unchecked_details": unchecked_rows,
+        },
+    }
+    driver = """
+const fs = require("fs");
+let registeredCtor = null;
+global.HTMLElement = class {
+  attachShadow() {
+    this.shadowRoot = {
+      innerHTML: "",
+      getElementById() { return null; },
+      querySelectorAll() { return []; },
+    };
+    return this.shadowRoot;
+  }
+};
+global.customElements = {
+  get() { return undefined; },
+  define(_name, ctor) { registeredCtor = ctor; },
+};
+eval(fs.readFileSync(process.env.PANEL_JS, "utf8"));
+const el = new registeredCtor();
+el._payload = JSON.parse(process.env.PANEL_PAYLOAD);
+el._render();
+process.stdout.write(el.shadowRoot.innerHTML);
+"""
+    proc = subprocess.run(
+        ["node", "-e", driver],
+        env={
+            **os.environ,
+            "PANEL_JS": str(js_path),
+            "PANEL_PAYLOAD": json.dumps(payload),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    html = proc.stdout
+    assert "Coverage breakdown" in html
+    assert "Checked locally" in html
+    assert "Public index only (not checked locally)" in html
+    assert ">35<" in html
+    assert ">9<" in html
+    assert "17 coverage gaps" in html
+    for i in range(16):
+        assert f"card-gap-{i}" in html
+    assert "Public index: name match" in html
+    assert "Public index: ambiguous match" in html
+    assert "Local files found" in html
+    assert "Integration" in html
+    assert "xss_&lt;img src=x onerror=alert(1)&gt;" in html
+    assert "&lt;script&gt;bad()&lt;/script&gt;" in html
+    assert "<script>bad()</script>" not in html
+    assert "<img src=x" not in html

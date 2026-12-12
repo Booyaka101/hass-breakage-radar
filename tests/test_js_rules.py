@@ -354,3 +354,94 @@ def test_a_partly_skipped_card_says_what_was_skipped(repo_root, tmp_path):
     assert result["status"] == "unknown"
     assert result["reason"] == "scan truncated: 1 minified of 2 card file(s) skipped"
     assert result["files_scanned"] == 1 and result["skipped_minified"] == 1
+
+
+def test_minified_detection_ignores_embedded_data_uris(repo_root, fixtures_dir):
+    """Issue #110: formatted JS with embedded data:...;base64,... or SVG data URIs
+    must not be flagged as minified, while real minified bundles still are."""
+    rules = _js_rules(repo_root)
+    b64_payload = "A" * 8000
+    shutter_like = (
+        "class ShutterCard extends HTMLElement {\n"
+        "  render() {\n"
+        f'    return `background-image: url(data:@file/png;base64,{b64_payload});`;\n'
+        "  }\n"
+        "}\n"
+    )
+    assert not looks_minified_js("hass-shutter-card.js", shutter_like)
+
+    shutter_with_finding = (
+        shutter_like
+        + 'const d = await hass.callWS({type: "config/device_registry/list"});\n'
+        + "const e = d.config_entries;\n"
+    )
+    assert not looks_minified_js("hass-shutter-card.js", shutter_with_finding)
+    hits = match_js_source("hass-shutter-card.js", shutter_with_finding, rules)
+    assert [f.rule_id for f in hits] == ["device-registry-config-entries-field"]
+
+    inline_map_comment = (
+        "export const clean = true;\n"
+        f"//# sourceMappingURL=data:application/json;charset=utf-8;base64,{b64_payload}\n"
+    )
+    assert not looks_minified_js("dist/card.js", inline_map_comment)
+
+    svg_line = f'const icon = "data:image/svg+xml,<svg>{b64_payload}</svg>";\n'
+    assert not looks_minified_js("src/icons.js", svg_line)
+
+    minified_with_data_uri = (
+        f'const icon="data:image/png;base64,{b64_payload}";'
+        + "a=1;" * 1500
+    )
+    assert looks_minified_js("dist/card.js", minified_with_data_uri)
+
+    long_line = _read_fixture(fixtures_dir, "minified_card", "dist-bundle.js")
+    assert looks_minified_js("dist-bundle.js", long_line)
+    assert looks_minified_js("dist/bundle.min.js", "const a = 1;\n")
+
+
+def test_js_and_js_gz_unminified_with_data_uri_scan_clean_and_dedupe(repo_root, tmp_path):
+    """Issue #110: .js + .js.gz pairs with data:...;base64,... scan cleanly and dedupe."""
+    import gzip
+
+    from custom_components.breakage_radar.scanner import scan_cards
+
+    manual = json.loads(
+        (repo_root / "data" / "manual_rules.json").read_text(encoding="utf-8")
+    )
+    rules = [
+        {**r, "matchable": True}
+        for r in manual["rules"]
+        if (r.get("match") or {}).get("type") == "js"
+    ]
+    community = tmp_path / "www" / "community"
+    card_dir = community / "hass-shutter-card"
+    card_dir.mkdir(parents=True)
+
+    clean_src = (
+        "const style = `\n"
+        f"  background-image: url(data:@file/png;base64,{'B' * 8200});\n"
+        "`;\n"
+    )
+    (card_dir / "hass-shutter-card.js").write_text(clean_src, encoding="utf-8")
+    (card_dir / "hass-shutter-card.js.gz").write_bytes(gzip.compress(clean_src.encode("utf-8")))
+
+    clean_res = scan_cards(str(community), rules, current_version="2026.9")["cards"]["hass-shutter-card"]
+    assert clean_res["status"] == "clean"
+    assert clean_res["files_scanned"] == 2
+    assert clean_res["skipped_minified"] == 0
+    assert clean_res["skipped_compressed"] == 0
+
+    affected_src = (
+        clean_src
+        + 'const devs = await hass.callWS({type: "config/device_registry/list"});\n'
+        + "const mine = devs.config_entries;\n"
+    )
+    (card_dir / "hass-shutter-card.js").write_text(affected_src, encoding="utf-8")
+    (card_dir / "hass-shutter-card.js.gz").write_bytes(gzip.compress(affected_src.encode("utf-8")))
+
+    affected_res = scan_cards(str(community), rules, current_version="2026.9")["cards"]["hass-shutter-card"]
+    assert affected_res["status"] == "affected"
+    assert affected_res["files_scanned"] == 2
+    assert affected_res["skipped_minified"] == 0
+    assert len(affected_res["findings"]) == 1
+    assert affected_res["findings"][0]["rule_id"] == "device-registry-config-entries-field"

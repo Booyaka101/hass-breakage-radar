@@ -27,7 +27,7 @@ from .const import (
     REPORT_WINDOW_DAYS,
     UPDATE_INTERVAL,
 )
-from .discovery import discover_cards, discover_installed
+from .discovery import discover_cards, discover_installed, read_hacs_repositories
 from .impact import collect_household_impact
 from .log_correlator import RuntimeLogCorrelator
 from .preview import build_preview, next_stable, unchecked_components
@@ -149,6 +149,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._card_scan: dict[str, Any] | None = None
         self._installed: dict[str, str] = {}
         self._cards: list[str] = []
+        self._card_repositories: dict[str, dict[str, str]] = {}
         self._scan_lock = asyncio.Lock()
         self._scan_generation = 0
         self._force_next_scan = False
@@ -464,10 +465,15 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.hass.config.path("www"),
             self.hass.config.path(".storage/lovelace_resources"),
         )
+        card_repositories = await self.hass.async_add_executor_job(
+            read_hacs_repositories,
+            self.hass.config.path(".storage/hacs.repositories"),
+        )
         self.last_error = None
         self._index = index
         self._installed = installed
         self._cards = cards
+        self._card_repositories = card_repositories
         self.log_correlator.set_known_domains(installed.keys())
         self._core_update_version, self._available_updates = self._collect_update_entities()
         self._scan_generation += 1
@@ -504,6 +510,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             unavailable_scans={kind for kind, error in self.scan_errors.items() if error},
             available_updates=self._available_updates,
             core_update_version=self._core_update_version,
+            card_repositories=self._card_repositories,
         )
         preview = report["upgrade_preview"] = build_preview(
             report.pop("target_findings"),

@@ -143,6 +143,56 @@ def read_lovelace_resources(resources_path: str) -> list[dict[str, str]]:
     return parsed_items
 
 
+def read_hacs_repositories(hacs_path: str) -> dict[str, dict[str, str]]:
+    """Parse ``.storage/hacs.repositories`` for installed Lovelace plugins.
+
+    Maps lower-cased repository basename to ``{"full_name", "version"}`` so
+    ambiguous card names in the public index can resolve to the exact repo the
+    user installed. Colliding installed basenames are omitted. Never raises.
+    """
+    try:
+        with open(hacs_path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return {}
+
+    if not isinstance(payload, dict):
+        return {}
+    data = payload.get("data")
+    if isinstance(data, dict):
+        entries = list(data.values())
+    elif isinstance(data, list):
+        entries = data
+    else:
+        return {}
+
+    by_name: dict[str, dict[str, str] | None] = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        if not entry.get("installed"):
+            continue
+        if str(entry.get("category") or "").lower() != "plugin":
+            continue
+        full_name = str(entry.get("full_name") or "").strip()
+        if "/" not in full_name:
+            continue
+        basename = full_name.rsplit("/", 1)[-1].lower()
+        if not basename:
+            continue
+        version = str(
+            entry.get("version_installed") or entry.get("installed_version") or ""
+        ).strip()
+        existing = by_name.get(basename)
+        if basename in by_name:
+            if existing is None or existing["full_name"].lower() != full_name.lower():
+                by_name[basename] = None
+            continue
+        by_name[basename] = {"full_name": full_name, "version": version}
+
+    return {k: v for k, v in by_name.items() if v is not None}
+
+
 def _dir_has_card_source(directory: str) -> bool:
     """True when ``directory`` contains at least one JS/TS card file."""
     for root, dirnames, filenames in os.walk(directory, followlinks=False):

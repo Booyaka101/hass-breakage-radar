@@ -266,7 +266,7 @@ relying on the result. Findings without a removal date stay in Repairs but
 are not counted as target blockers or treated as already broken.
 
 Select **Upgrade preview**, then open its **⋮ menu → Details** to see coverage:
-checked locally, partially checked, public index only, or not checked. A
+checked locally, partially checked, public index only (not checked locally), or not checked. A
 minified or compressed card bundle may have a public index match by repository
 name. This does not verify the installed version or bundle, and repeating the
 scan on the same files will not change that limitation. If the public index
@@ -275,9 +275,23 @@ files discovered under `www/community`, not the resources loaded by a dashboard.
 In **Target blockers → ⋮ → Details**,
 you can see the installed version when known, the removal deadline, and links
 to the best available evidence. A checked tag or closed report is not proof
-that a fix shipped. Each list shows up to four entries. For the full lists, use
-**Download diagnostics** on the integration page. A partial recheck keeps
-warnings it could not verify and clears independently verified fixes.
+that a fix shipped. Each list shows up to four entries to stay within Home Assistant's
+16 KB recorder attribute limit. For the full lists, enable the optional **Breakage Radar**
+sidebar panel in integration options (which displays the full coverage breakdown and
+all coverage gaps) or use **Download diagnostics** on the integration page. A partial
+recheck keeps warnings it could not verify and clears independently verified fixes.
+
+#### `binary_sensor.breakage_radar_upgrade_blockers` states
+
+The **Upgrade blockers** problem binary sensor summarizes upgrade readiness for your
+selected Home Assistant target:
+
+| State | Meaning |
+|---|---|
+| `on` | At least one target blocker was found (`blocker_count > 0`), even when local coverage is incomplete. |
+| `off` | Zero target blockers were found after a complete local scan (`full_local_scan` is true). |
+| `unknown` | The scan completed normally with zero known blockers, but local coverage was limited (for example minified card bundles or unconfirmed matches), so a clean upgrade cannot be confirmed. |
+| `unavailable` | A scan is currently running (`checking`), the index download failed, or the local scan or index is `stale` or `failed`. |
 
 When there are current target blockers or cards Radar could not fully check,
 the **Upgrade preview** details also show a short checklist. Review blockers in
