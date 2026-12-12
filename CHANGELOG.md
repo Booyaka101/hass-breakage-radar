@@ -4,6 +4,12 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.28.0 - 2026-12-12
+
+- **Home Assistant Marketplace support (`custom_components/breakage_radar/discovery.py`, `coordinator.py`)**: Add `read_installed_repositories()` reading `.storage/marketplace.repositories` first with fallback to `.storage/hacs.repositories` and `installed_commit` support alongside `version_installed`, and handle `"marketplace"` alongside `"hacs"` `update.*` entities in `_collect_update_entities()`. (#114, #115)
+- **Public crawl custom repository requests (`data/extra_repos.json`, `tools/common.py`, `tools/catalog.py`, `.github/workflows/crawl.yml`, `.github/ISSUE_TEMPLATE/custom_repository.yml`)**: Add `--extra` repository merging in `tools/catalog.py` (respecting `data/excluded.json`) and a Custom repository request issue form so public custom cards and integrations can be included in `index.json`. (#114, #115)
+- **Opt-in GitHub source archive scanning for minified cards (`custom_components/breakage_radar/remote_cards.py`, `config_flow.py`, `scanner.py`, `coordinator.py`, `report.py`, `diagnostics.py`, `frontend/breakage-radar-panel.js`, `rules_engine.py`, `tools/rules_engine.py`, `tools/scan.py`)**: Extract shared tarball JS/sourcemap scanning helpers into `rules_engine.py`, add opt-in `remote_card_source` (default off) and optional validated `github_token` (redacted from diagnostics) options to fetch and scan minified-only Marketplace/HACS card source tarballs at their installed version or commit with persistent `Store` caching and `429`/`403` rate-limit backoff, and surface verified GitHub source archive provenance in diagnostics and `<breakage-radar-panel>`. (#114, #115)
+
 ## 1.27.1 - 2026-12-12
 
 - **Upgrade blockers binary sensor (`custom_components/breakage_radar/binary_sensor.py`, `README.md`)**: Report `unknown` (`available=True`, `is_on=None`) instead of `unavailable` when a scan succeeds with zero target blockers under limited coverage, keeping `unavailable` for active scans, download failures, and stale or failed checks, and document all four states in `README.md`. (#109, #113)
