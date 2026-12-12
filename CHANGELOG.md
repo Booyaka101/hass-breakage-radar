@@ -4,6 +4,13 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.27.1 - 2026-12-12
+
+- **Upgrade blockers binary sensor (`custom_components/breakage_radar/binary_sensor.py`, `README.md`)**: Report `unknown` (`available=True`, `is_on=None`) instead of `unavailable` when a scan succeeds with zero target blockers under limited coverage, keeping `unavailable` for active scans, download failures, and stale or failed checks, and document all four states in `README.md`. (#109, #113)
+- **Minification detection & sourcemap sharing (`custom_components/breakage_radar/rules_engine.py`, `tools/rules_engine.py`, `custom_components/breakage_radar/scanner.py`, `tools/scan.py`)**: Bump `ENGINE_VERSION` to `24` (synced byte-for-byte), strip inline `data:...;base64,...` and quoted `data:image/svg+xml,...` payloads in `looks_minified_js()` so unminified cards with embedded assets such as `hass-shutter-card` scan cleanly, and share sourcemap path/payload extraction across local and crawler scans. (#110, #113)
+- **Full panel coverage view & sensor clarity (`custom_components/breakage_radar/sensor.py`, `custom_components/breakage_radar/frontend/breakage-radar-panel.js`)**: Clarify `coverage_summary` so `public_index_only` explicitly reads `public index only (not checked locally)` while preserving the 4-attribute recorder cap on `UpgradePreviewSensor`, and render the complete `coverage_counts` breakdown and uncapped `unchecked_details` table in the Breakage Radar sidebar panel. (#112, #113)
+- **Reduced minified card coverage gaps (`tools/scan.py`, `tools/build_index.py`, `custom_components/breakage_radar/discovery.py`, `report.py`, `coordinator.py`)**: Bump `SCAN_VERSION` to `5`, add `.map` / `sourceMappingURL` sourcemap extraction and `minified_safe` JS fallback parity to `tools/scan.py`, promote plugin repos whose unminified source tree covers committed build bundles (`source_verified`) to `clean_cards`, and read `.storage/hacs.repositories` locally to disambiguate colliding card names against `ambiguous_clean_cards`. (#111, #113)
+
 ## 1.27.0 - 2026-12-11
 
 - Core dependency constraint pre-flight (`tools/rules_engine.py`, `tools/extract_rules.py`, `tools/check_local.py`, `tools/scan.py`, `custom_components/breakage_radar/scanner.py`): bump `ENGINE_VERSION` to `23` (synced byte-for-byte), add stdlib PEP 440 hard-pin conflict checking (`manifest_requirement`) and `extract_package_constraints()` for `homeassistant/package_constraints.txt`, and wire `manifest.json` scanning across CLI, crawler, and local HA scans. (#108)
