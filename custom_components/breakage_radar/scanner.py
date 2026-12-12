@@ -10,15 +10,12 @@ a scan that checked nothing has proven nothing.
 
 from __future__ import annotations
 
-import base64
-import binascii
 import gzip
 import hashlib
 import io
 import json
 import os
 import posixpath
-import re
 import zlib
 from collections.abc import Callable, Iterator
 from functools import partial
@@ -32,16 +29,20 @@ from .discovery import (
 from .rules_engine import (
     ENGINE_VERSION,
     JS_SUFFIXES,
+    MAX_SOURCEMAP_BYTES,
     ScanStats,
+    decode_inline_sourcemap,
     dedupe_js_findings,
+    extract_sourcemap_data,
     load_rules,
     looks_minified_js,
     match_js_source,
     scan_sources,
+    sourcemap_comment_target,
 )
 
 #: Strict upper bound for in-memory .js.gz decompression and .js.map reads.
-MAX_DECOMPRESSED_BYTES = 4 * 1024 * 1024
+MAX_DECOMPRESSED_BYTES = MAX_SOURCEMAP_BYTES
 
 #: Matches the crawler's VENDOR_MARKERS so both sides judge the same files.
 UNSCANNED_DIRECTORIES = IGNORED_DIRECTORIES | frozenset(
@@ -453,75 +454,6 @@ def _decode_card_bytes(
         return None, "unreadable"
 
 
-def _normalize_sourcemap_path(source_name: str) -> str | None:
-    """Clean bundler prefixes and reject vendor or declaration entries."""
-    cleaned = source_name.strip().replace("\\", "/")
-    if not cleaned or cleaned.startswith("\x00"):
-        return None
-    for prefix in ("webpack:///./", "webpack:///", "vite:///", "rollup:///", "file:///"):
-        if cleaned.startswith(prefix):
-            cleaned = cleaned[len(prefix) :]
-            break
-    if "://" in cleaned:
-        cleaned = cleaned.split("://", 1)[1]
-    parts = [
-        part
-        for part in posixpath.normpath(cleaned).split("/")
-        if part not in ("", ".", "..")
-    ]
-    if not parts:
-        return None
-    if any(part in UNSCANNED_DIRECTORIES or part == "webpack" for part in parts):
-        return None
-    rel = "/".join(parts)
-    if rel.endswith(".d.ts") or not rel.endswith(JS_SUFFIXES):
-        return None
-    return rel
-
-
-_SOURCEMAP_URL_RE = re.compile(r"(?://|/\*)[#@]\s*sourceMappingURL=([^\s*]+)")
-
-
-def _extract_sourcemap_data(
-    raw: bytes, max_bytes: int = MAX_DECOMPRESSED_BYTES
-) -> tuple[list[tuple[str, str]], bool]:
-    """Extract ``sourcesContent`` entries from raw sourcemap JSON bytes."""
-    if len(raw) > max_bytes:
-        return [], False
-    try:
-        data = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        return [], False
-    if not isinstance(data, dict):
-        return [], False
-    sources = data.get("sources")
-    contents = data.get("sourcesContent")
-    if not isinstance(sources, list) or not isinstance(contents, list):
-        return [], False
-
-    extracted: list[tuple[str, str]] = []
-    total_bytes = 0
-    fully_covered = True
-    for index, source_name in enumerate(sources):
-        if not isinstance(source_name, str):
-            continue
-        rel = _normalize_sourcemap_path(source_name)
-        if rel is None:
-            continue
-        content = contents[index] if index < len(contents) else None
-        if not isinstance(content, str):
-            fully_covered = False
-            continue
-        encoded_len = len(content.encode("utf-8"))
-        if total_bytes + encoded_len > max_bytes:
-            fully_covered = False
-            break
-        total_bytes += encoded_len
-        extracted.append((rel, content))
-
-    return extracted, bool(extracted) and fully_covered
-
-
 def _read_sourcemap_sources(
     map_path: str, max_bytes: int = MAX_DECOMPRESSED_BYTES
 ) -> tuple[list[tuple[str, str]], bool]:
@@ -536,7 +468,9 @@ def _read_sourcemap_sources(
             raw = handle.read(max_bytes + 1)
     except OSError:
         return [], False
-    return _extract_sourcemap_data(raw, max_bytes)
+    return extract_sourcemap_data(
+        raw, max_bytes=max_bytes, excluded_dirs=UNSCANNED_DIRECTORIES
+    )
 
 
 def _sourcemap_from_comment(
@@ -546,20 +480,13 @@ def _sourcemap_from_comment(
     max_bytes: int = MAX_DECOMPRESSED_BYTES,
 ) -> tuple[list[tuple[str, str]], bool]:
     """Resolve inline data-URI or safe relative ``sourceMappingURL`` comments."""
-    matches = _SOURCEMAP_URL_RE.findall(text)
-    if not matches:
+    target = sourcemap_comment_target(text)
+    if not target:
         return [], False
-    target = matches[-1].strip()
     if target.startswith("data:") and ";base64," in target:
-        payload = target.split(";base64,", 1)[1]
-        # Base64 expands 4 chars per 3 bytes; reject oversized payloads before decoding.
-        if len(payload) > ((max_bytes // 3) + 1) * 4 + 4:
-            return [], False
-        try:
-            raw = base64.b64decode(payload, validate=True)
-        except (ValueError, binascii.Error):
-            return [], False
-        return _extract_sourcemap_data(raw, max_bytes)
+        return decode_inline_sourcemap(
+            target, max_bytes=max_bytes, excluded_dirs=UNSCANNED_DIRECTORIES
+        )
     if "://" in target or target.startswith("/") or not abs_path or not card_root:
         return [], False
     rel_target = target.split("?", 1)[0].split("#", 1)[0]

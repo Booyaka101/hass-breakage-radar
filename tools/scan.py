@@ -33,8 +33,6 @@ Usage::
 from __future__ import annotations
 
 import argparse
-import base64
-import binascii
 import hashlib
 import io
 import json
@@ -71,16 +69,20 @@ from tools.release import floor_from_payload  # noqa: E402
 from tools.rules_engine import (  # noqa: E402
     ENGINE_VERSION,
     JS_SUFFIXES,
+    MAX_SOURCEMAP_BYTES,
     VENDOR_DIRECTORIES,
     Finding,
     Rule,
     ScanStats,
+    decode_inline_sourcemap,
     dedupe_js_findings,
+    extract_sourcemap_data,
     load_rules,
     looks_minified_js,
     match_js_source,
     matchable_rules,
     scan_sources,
+    sourcemap_comment_target,
 )
 from tools.upstream import (  # noqa: E402
     FACT_MAX_AGE_DAYS,
@@ -101,13 +103,12 @@ VENDOR_MARKERS = tuple(f"/{name}/" for name in sorted(VENDOR_DIRECTORIES))
 
 #: Archive selection changes invalidate crawler results independently of matchers.
 SCAN_VERSION = 5
-MAX_DECOMPRESSED_BYTES = 4 * 1024 * 1024
+MAX_DECOMPRESSED_BYTES = MAX_SOURCEMAP_BYTES
 TEST_DIRECTORIES = frozenset(
     {"test", "tests", "testing", "fixtures", "__tests__", "__fixtures__"}
 )
 _SOURCE_DIRECTORIES = frozenset({"src", "source", "lib", "app", "components", "elements"})
 _BUILD_DIRECTORIES = frozenset({"dist", "build", "out", "release", "www"})
-_SOURCEMAP_URL_RE = re.compile(r"(?://|/\*)[#@]\s*sourceMappingURL=([^\s*]+)")
 
 
 def _is_test_path(relative: str) -> bool:
@@ -266,92 +267,18 @@ def iter_component_python(
             yield path, handle.read()
 
 
-def _normalize_sourcemap_path(source_name: str) -> str | None:
-    """Clean bundler prefixes and reject vendor, declaration, or non-JS entries."""
-    cleaned = source_name.strip().replace("\\", "/")
-    if not cleaned or cleaned.startswith("\x00"):
-        return None
-    for prefix in ("webpack:///./", "webpack:///", "vite:///", "rollup:///", "file:///"):
-        if cleaned.startswith(prefix):
-            cleaned = cleaned[len(prefix) :]
-            break
-    if "://" in cleaned:
-        cleaned = cleaned.split("://", 1)[1]
-    parts = [
-        part
-        for part in posixpath.normpath(cleaned).split("/")
-        if part not in ("", ".", "..")
-    ]
-    if not parts:
-        return None
-    if any(part in VENDOR_DIRECTORIES or part == "webpack" for part in parts):
-        return None
-    rel = "/".join(parts)
-    if rel.endswith(".d.ts") or not rel.endswith(JS_SUFFIXES):
-        return None
-    return rel
-
-
-def _extract_sourcemap_data(
-    raw: bytes, max_bytes: int = MAX_DECOMPRESSED_BYTES
-) -> tuple[list[tuple[str, str]], bool]:
-    """Extract ``sourcesContent`` entries from raw sourcemap JSON bytes."""
-    if len(raw) > max_bytes:
-        return [], False
-    try:
-        data = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        return [], False
-    if not isinstance(data, dict):
-        return [], False
-    sources = data.get("sources")
-    contents = data.get("sourcesContent")
-    if not isinstance(sources, list) or not isinstance(contents, list):
-        return [], False
-
-    extracted: list[tuple[str, str]] = []
-    total_bytes = 0
-    fully_covered = True
-    for index, source_name in enumerate(sources):
-        if not isinstance(source_name, str):
-            continue
-        rel = _normalize_sourcemap_path(source_name)
-        if rel is None:
-            continue
-        content = contents[index] if index < len(contents) else None
-        if not isinstance(content, str):
-            fully_covered = False
-            continue
-        encoded_len = len(content.encode("utf-8"))
-        if total_bytes + encoded_len > max_bytes:
-            fully_covered = False
-            break
-        total_bytes += encoded_len
-        extracted.append((rel, content))
-
-    return extracted, bool(extracted) and fully_covered
-
-
 def _sourcemap_sources_for_tarball(
     path: str, text: str, map_blobs: dict[str, bytes]
 ) -> tuple[list[tuple[str, str]], bool]:
     """Recover ``sourcesContent`` from companion, relative, or inline sourcemaps."""
     companion = f"{path}.map"
     if companion in map_blobs:
-        return _extract_sourcemap_data(map_blobs[companion])
-    matches = _SOURCEMAP_URL_RE.findall(text)
-    if not matches:
+        return extract_sourcemap_data(map_blobs[companion], max_bytes=MAX_DECOMPRESSED_BYTES)
+    target = sourcemap_comment_target(text)
+    if not target:
         return [], False
-    target = matches[-1].strip()
     if target.startswith("data:") and ";base64," in target:
-        payload = target.split(";base64,", 1)[1]
-        if len(payload) > ((MAX_DECOMPRESSED_BYTES // 3) + 1) * 4 + 4:
-            return [], False
-        try:
-            raw = base64.b64decode(payload, validate=True)
-        except (ValueError, binascii.Error):
-            return [], False
-        return _extract_sourcemap_data(raw)
+        return decode_inline_sourcemap(target, max_bytes=MAX_DECOMPRESSED_BYTES)
     if "://" in target or target.startswith("/"):
         return [], False
     rel_target = target.split("?", 1)[0].split("#", 1)[0]
@@ -362,7 +289,7 @@ def _sourcemap_sources_for_tarball(
     if joined == ".." or joined.startswith("../"):
         return [], False
     if joined in map_blobs:
-        return _extract_sourcemap_data(map_blobs[joined])
+        return extract_sourcemap_data(map_blobs[joined], max_bytes=MAX_DECOMPRESSED_BYTES)
     return [], False
 
 
