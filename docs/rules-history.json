@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated_utc": "2026-12-11T03:42:07Z",
+ "generated_utc": "2026-12-12T03:37:07Z",
  "core_version": "2027.1",
  "pending_floor": "2027.1",
  "pending_floor_source": "pypi",
@@ -137,13 +137,13 @@
    "symbol": "ChatLog.async_update_llm_data",
    "message": "ChatLog.async_update_llm_data",
    "breaks_in": "2026.1",
-   "source": "homeassistant/components/conversation/chat_log.py:854",
+   "source": "homeassistant/components/conversation/chat_log.py:855",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": false,
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L854"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L855"
   },
   {
    "id": "core-prose-creates-a-config-entry-when-another-entry-with-the-same-unique-id-exists",
