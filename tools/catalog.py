@@ -33,6 +33,7 @@ from tools.common import (  # noqa: E402
     Exclusion,
     http_get_json,
     load_excluded,
+    load_extra_repos,
     setup_logging,
     utc_now_iso,
     write_json,
@@ -160,6 +161,37 @@ def apply_exclusions(
     return kept, dropped
 
 
+def merge_extra_repositories(
+    entries: list[dict[str, Any]], extra_records: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], int]:
+    """Append custom repositories from ``data/extra_repos.json`` not already in the feed."""
+    seen = {entry["full_name"].lower() for entry in entries}
+    added = 0
+    merged = list(entries)
+    for record in extra_records:
+        full_name = record["full_name"].strip()
+        if full_name.lower() in seen:
+            continue
+        seen.add(full_name.lower())
+        category = record["category"]
+        merged.append(
+            {
+                "full_name": full_name,
+                "category": category,
+                "domain": (record.get("domain") or "")
+                if category == "integration"
+                else None,
+                "last_version": str(record.get("last_version") or ""),
+                "stargazers_count": 0,
+                "open_issues": 0,
+                "last_updated": "",
+                "repo_id": str(record.get("repo_id") or ""),
+            }
+        )
+        added += 1
+    return merged, added
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--output", type=Path, default=DATA_DIR / "catalog.json")
@@ -168,6 +200,12 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=DATA_DIR / "excluded.json",
         help="owner-requested withdrawals to leave out of the catalogue",
+    )
+    parser.add_argument(
+        "--extra",
+        type=Path,
+        default=DATA_DIR / "extra_repos.json",
+        help="custom repositories requested for inclusion in the public crawl",
     )
     parser.add_argument(
         "--force-fallback",
@@ -179,6 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     setup_logging(args.verbose)
 
     exclusion = Exclusion(load_excluded(args.excluded))
+    extra_records = load_extra_repos(args.extra)
 
     entries: list[dict[str, Any]] = []
     sources: dict[str, str] = {}
@@ -193,6 +232,9 @@ def main(argv: list[str] | None = None) -> int:
         entries.extend(found)
         sources[category] = source
 
+    entries, extra_added = merge_extra_repositories(entries, extra_records)
+    if extra_added:
+        LOGGER.info("added %d custom repository(s) from %s", extra_added, args.extra)
     entries.sort(key=lambda e: e["full_name"].lower())
     entries, dropped = apply_exclusions(entries, exclusion)
     by_category = {

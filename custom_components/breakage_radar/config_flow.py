@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import aiohttp
 import voluptuous as vol
 from homeassistant import const as ha_const
 from homeassistant.config_entries import (
@@ -13,19 +14,25 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 
 from .const import (
     ALERT_WINDOW_CHOICES,
     ALERT_WINDOW_DAYS,
     CONF_ALERT_WINDOW_DAYS,
+    CONF_GITHUB_TOKEN,
     CONF_IGNORED_DOMAINS,
     CONF_PREVIEW_TARGET,
+    CONF_REMOTE_CARD_SOURCE,
     CONF_REPORT_WINDOW_DAYS,
     CONF_SCAN_COMPARISON,
     CONF_SIDEBAR_PANEL,
@@ -42,6 +49,30 @@ from .const import (
 )
 from .preview import next_stable, valid_target
 from .rules_engine import normalise_version, parse_version
+
+
+async def _validate_github_token(hass: HomeAssistant, token: str) -> str | None:
+    """Verify a user-provided GitHub PAT via HA's shared web session."""
+    session = async_get_clientsession(hass)
+    if session is None:
+        return "cannot_connect"
+    try:
+        async with session.get(
+            "https://api.github.com/rate_limit",
+            timeout=aiohttp.ClientTimeout(total=10),
+            headers={
+                "Accept": "application/vnd.github+json",
+                "Authorization": f"Bearer {token}",
+                "User-Agent": "BreakageRadar",
+            },
+        ) as response:
+            if response.status in (401, 403):
+                return "invalid_auth"
+            if response.status != 200:
+                return "cannot_connect"
+    except (TimeoutError, aiohttp.ClientError):
+        return "cannot_connect"
+    return None
 
 
 class BreakageRadarConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -136,9 +167,14 @@ class BreakageRadarOptionsFlow(OptionsFlow):
         active_snoozes = self._active_snoozes()
         if user_input is not None:
             target = user_input.get(CONF_PREVIEW_TARGET, "").strip()
+            token = str(user_input.get(CONF_GITHUB_TOKEN) or "").strip()
+            existing_token = str(self.config_entry.options.get(CONF_GITHUB_TOKEN) or "")
             if target and not valid_target(target):
                 errors[CONF_PREVIEW_TARGET] = "invalid_preview_target"
-            else:
+            elif token and token != existing_token:
+                if token_err := await _validate_github_token(self.hass, token):
+                    errors[CONF_GITHUB_TOKEN] = token_err
+            if not errors:
                 report_window = int(user_input.get(CONF_REPORT_WINDOW_DAYS, REPORT_WINDOW_DAYS))
                 snooze_days = int(user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT))
                 until = (datetime.now(UTC).date() + timedelta(days=snooze_days)).isoformat()
@@ -156,6 +192,8 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                         **({CONF_PREVIEW_TARGET: target} if target else {}),
                         **({CONF_SCAN_COMPARISON: True} if user_input.get(CONF_SCAN_COMPARISON) else {}),
                         **({CONF_SIDEBAR_PANEL: True} if user_input.get(CONF_SIDEBAR_PANEL) else {}),
+                        **({CONF_REMOTE_CARD_SOURCE: True} if user_input.get(CONF_REMOTE_CARD_SOURCE) else {}),
+                        **({CONF_GITHUB_TOKEN: token} if token else {}),
                     }
                 )
 
@@ -251,6 +289,14 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_SIDEBAR_PANEL, default=values.get(CONF_SIDEBAR_PANEL, False),
                 ): bool,
+                vol.Optional(
+                    CONF_REMOTE_CARD_SOURCE, default=values.get(CONF_REMOTE_CARD_SOURCE, False),
+                ): bool,
+                vol.Optional(
+                    CONF_GITHUB_TOKEN, default=values.get(CONF_GITHUB_TOKEN, ""),
+                ): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

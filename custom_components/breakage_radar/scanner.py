@@ -16,6 +16,7 @@ import io
 import json
 import os
 import posixpath
+import tarfile
 import zlib
 from collections.abc import Callable, Iterator
 from functools import partial
@@ -31,9 +32,12 @@ from .rules_engine import (
     JS_SUFFIXES,
     MAX_SOURCEMAP_BYTES,
     ScanStats,
+    apply_minified_js_fallback,
     decode_inline_sourcemap,
     dedupe_js_findings,
     extract_sourcemap_data,
+    has_verified_plugin_source,
+    iter_tarball_javascript,
     load_rules,
     looks_minified_js,
     match_js_source,
@@ -758,4 +762,105 @@ def scan_cards(
         "rules_fingerprint": fingerprint,
         "engine_version": ENGINE_VERSION,
         **({"hacstags": hacstags} if hacstags else {}),
+    }
+
+
+def scan_remote_card_tarball(
+    card_name: str,
+    body: bytes,
+    rules_payload: list[dict[str, Any]],
+    *,
+    current_version: str,
+    full_name: str,
+    ref: str,
+    max_members: int = 20_000,
+) -> dict[str, Any]:
+    """Scan a downloaded GitHub repository tarball for a minified-only card.
+
+    Runs the same JS/sourcemap/minified_safe pipeline as the crawler without
+    extracting anything to disk. Never marks a bundle-only repo as clean.
+    """
+    _ = current_version
+    rules = [
+        rule
+        for rule in load_rules(rules_payload)
+        if rule.matchable and rule.match.get("type") == "js"
+    ]
+    stats = ScanStats()
+    skipped = {"skipped_minified": 0, "skipped_vendor": 0}
+    js_telemetry: dict[str, Any] = {}
+    ref_label = ref.removeprefix("refs/tags/")
+
+    try:
+        findings = scan_sources(
+            (),
+            iter_tarball_javascript(
+                body,
+                skipped,
+                whole_repo=True,
+                telemetry=js_telemetry,
+                max_members=max_members,
+                max_member_bytes=MAX_DECOMPRESSED_BYTES,
+            ),
+            rules,
+            stats,
+        )
+        if js_telemetry.get("minified_fallback"):
+            findings = apply_minified_js_fallback(
+                findings, rules, js_telemetry["minified_fallback"]
+            )
+    except (tarfile.TarError, EOFError, OSError, zlib.error):
+        return {
+            "status": "unknown",
+            "reason": f"Could not read GitHub source archive for {full_name}@{ref_label}",
+            "findings": [],
+            "files_scanned": 0,
+            "unparsed_files": 0,
+            "unreadable_directories": 0,
+            "skipped_files": 0,
+            "file_count_skips": 0,
+            "file_size_skips": 0,
+            "source_files": 0,
+            "skipped_minified": 0,
+            "skipped_compressed": 0,
+            "cached": False,
+            "verification_source": "github_archive",
+            "remote_repo": full_name,
+            "remote_ref": ref_label,
+        }
+
+    source_verified = has_verified_plugin_source(
+        js_telemetry.get("unminified_paths", ()),
+        js_telemetry.get("unverified_minified_paths", ()),
+    )
+    findings_dicts = [f.to_dict() for f in findings]
+    reason = ""
+    if findings_dicts:
+        status = "affected"
+    elif not rules:
+        status = "unknown"
+        reason = "the index shipped no card rules"
+    elif source_verified and stats.files_scanned > 0:
+        status = "clean"
+    else:
+        status = "unknown"
+        reason = f"GitHub source archive for {full_name}@{ref_label} had only minified bundles"
+
+    return {
+        "status": status,
+        "reason": reason,
+        "findings": findings_dicts,
+        "files_scanned": stats.files_scanned,
+        "unparsed_files": len(stats.syntax_errors),
+        "unreadable_directories": 0,
+        "skipped_files": 0,
+        "file_count_skips": 0,
+        "file_size_skips": 0,
+        "source_files": stats.files_scanned + skipped["skipped_minified"],
+        "skipped_minified": 0 if (status == "clean" or source_verified) else skipped["skipped_minified"],
+        "skipped_compressed": 0,
+        "cached": False,
+        "verification_source": "github_archive",
+        "remote_repo": full_name,
+        "remote_ref": ref_label,
     }

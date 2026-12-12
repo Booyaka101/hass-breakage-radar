@@ -6,7 +6,8 @@ import asyncio
 import json
 import logging
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any
 
 import aiohttp
@@ -27,12 +28,18 @@ from .const import (
     REPORT_WINDOW_DAYS,
     UPDATE_INTERVAL,
 )
-from .discovery import discover_cards, discover_installed, read_hacs_repositories
+from .discovery import discover_cards, discover_installed, read_installed_repositories
 from .impact import collect_household_impact
 from .log_correlator import RuntimeLogCorrelator
 from .preview import build_preview, next_stable, unchecked_components
+from .remote_cards import async_fetch_card_archive, candidate_card_refs
 from .report import build_report, validate_index
-from .scanner import rules_fingerprint, scan_cards, scan_installed
+from .scanner import (
+    rules_fingerprint,
+    scan_cards,
+    scan_installed,
+    scan_remote_card_tarball,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -120,6 +127,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         preview_target: str = "",
         comparison_enabled: bool = False,
         log_correlator: RuntimeLogCorrelator | None = None,
+        remote_card_source: bool = False,
+        github_token: str = "",
     ) -> None:
         super().__init__(
             hass,
@@ -134,6 +143,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.snoozed_domains = dict(snoozed_domains or {})
         self.preview_target = preview_target
         self.comparison_enabled = comparison_enabled
+        self.remote_card_source = remote_card_source
+        self.github_token = github_token
         self.log_correlator = (
             log_correlator if log_correlator is not None else RuntimeLogCorrelator()
         )
@@ -173,6 +184,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._scan_cache_persisted: dict[str, Any] | None = None
         self._core_update_version = ""
         self._available_updates: dict[str, str] = {}
+        self._update_card_repositories: dict[str, dict[str, str]] = {}
+        self._remote_rate_limited_until: datetime | None = None
 
     def _resolve_entry_id(self) -> str:
         config_entry = getattr(self, "config_entry", None)
@@ -242,6 +255,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 core_update = latest
 
         available_updates: dict[str, str] = {}
+        update_card_repos: dict[str, dict[str, str]] = {}
         registry = er.async_get(self.hass)
         config_entries = getattr(self.hass, "config_entries", None)
         if (
@@ -250,9 +264,11 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             or config_entries is None
             or not hasattr(config_entries, "async_get_entry")
         ):
+            self._update_card_repositories = update_card_repos
             return core_update, available_updates
 
         repo_to_target: dict[str, str] = {}
+        plugin_repos: set[str] = set()
         for entry in (self._index or {}).get("integrations", []):
             if not isinstance(entry, dict):
                 continue
@@ -261,8 +277,12 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 continue
             if (entry.get("category") or "integration") == "plugin":
                 repo_to_target[full_name] = full_name.rsplit("/", 1)[-1]
+                plugin_repos.add(full_name)
             elif domain := entry.get("domain"):
                 repo_to_target[full_name] = str(domain)
+
+        installed_card_names = {c.lower() for c in self._cards}
+        installed_domains = {d.lower() for d in self._installed}
 
         for entity_entry in list(registry.entities.values()):
             if getattr(entity_entry, "domain", None) != "update":
@@ -271,13 +291,11 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if not entity_id or entity_id == "update.home_assistant_core_update":
                 continue
             state = states.get(entity_id)
-            if state is None or getattr(state, "state", None) != "on":
+            if state is None:
                 continue
             attrs = getattr(state, "attributes", None) or {}
             latest = attrs.get("latest_version")
             installed_ver = attrs.get("installed_version")
-            if not isinstance(latest, str) or not latest or latest == installed_ver:
-                continue
             config_entry_id = getattr(entity_entry, "config_entry_id", None)
             if not config_entry_id:
                 continue
@@ -285,18 +303,56 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if config_entry is None or not getattr(config_entry, "domain", None):
                 continue
             target_domain = str(config_entry.domain)
-            if target_domain != "hacs":
-                available_updates.setdefault(target_domain, latest)
+            has_update = (
+                getattr(state, "state", None) == "on"
+                and isinstance(latest, str)
+                and bool(latest)
+                and latest != installed_ver
+            )
+            if target_domain not in ("hacs", "marketplace"):
+                if has_update:
+                    available_updates.setdefault(target_domain, latest)
                 continue
             release_url = str(attrs.get("release_url") or "")
             if release_url.startswith("https://github.com/"):
                 parts = release_url.removeprefix("https://github.com/").split("/")
                 if len(parts) >= 2:
-                    repo = f"{parts[0]}/{parts[1]}".lower()
-                    if mapped := repo_to_target.get(repo):
+                    repo = f"{parts[0]}/{parts[1]}"
+                    repo_lower = repo.lower()
+                    basename = parts[1].lower()
+                    if has_update and (mapped := repo_to_target.get(repo_lower)):
                         available_updates.setdefault(mapped, latest)
+                    if (
+                        repo_lower in plugin_repos
+                        or (basename in installed_card_names and basename not in installed_domains)
+                    ):
+                        ver_str = str(installed_ver or "").strip()
+                        update_card_repos.setdefault(
+                            basename,
+                            {
+                                "full_name": repo,
+                                "version": ver_str,
+                                "installed_commit": "",
+                            },
+                        )
 
+        self._update_card_repositories = update_card_repos
         return core_update, available_updates
+
+    def _merged_card_repositories(self) -> dict[str, dict[str, str]]:
+        """Combine storage-derived and update-entity card repository metadata."""
+        merged = {k: dict(v) for k, v in self._update_card_repositories.items()}
+        for key, value in self._card_repositories.items():
+            existing = merged.get(key)
+            combined = dict(value)
+            if (
+                existing
+                and not combined.get("version")
+                and existing.get("full_name", "").lower() == combined.get("full_name", "").lower()
+            ):
+                combined["version"] = existing.get("version", "")
+            merged[key] = combined
+        return merged
 
     async def async_load_baseline(self, entry_id: str) -> None:
         store = baseline_store(self.hass, entry_id)
@@ -466,7 +522,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.hass.config.path(".storage/lovelace_resources"),
         )
         card_repositories = await self.hass.async_add_executor_job(
-            read_hacs_repositories,
+            read_installed_repositories,
+            self.hass.config.path(".storage/marketplace.repositories"),
             self.hass.config.path(".storage/hacs.repositories"),
         )
         self.last_error = None
@@ -510,7 +567,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             unavailable_scans={kind for kind, error in self.scan_errors.items() if error},
             available_updates=self._available_updates,
             core_update_version=self._core_update_version,
-            card_repositories=self._card_repositories,
+            card_repositories=self._merged_card_repositories(),
         )
         preview = report["upgrade_preview"] = build_preview(
             report.pop("target_findings"),
@@ -622,6 +679,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self.hass.config.path("www"),
                     self.hass.config.path(".storage/lovelace_resources"),
                 )
+                if card_scan is not None and self.remote_card_source:
+                    await self._async_scan_remote_cards(card_scan, index, current_version)
                 if card_scan is not None:
                     self._card_scan = {
                         **card_scan,
@@ -665,9 +724,11 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     if not self._scan_failed and self.last_error is None:
                         self._last_scan = datetime.now(UTC)
                 if not self._incomplete_discovery and scan is not None and card_scan is not None:
-                    live_keys = set(scan.get("domains", ())) | {
-                        f"card:{name}" for name in card_scan.get("cards", ())
-                    }
+                    live_keys = (
+                        set(scan.get("domains", ()))
+                        | {f"card:{name}" for name in card_scan.get("cards", ())}
+                        | {f"remote_card:{name}" for name in card_scan.get("cards", ())}
+                    )
                     for stale_key in list(self._scan_cache.keys() - live_keys):
                         self._scan_cache.pop(stale_key, None)
                 await self.async_save_scan_cache()
@@ -739,3 +800,140 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "Card scan failed; falling back to index-only matching"
             )
             return None
+
+    async def _async_scan_remote_cards(
+        self, card_scan: dict[str, Any], index: dict[str, Any], current_version: str
+    ) -> None:
+        """Optionally fetch & scan GitHub source archives for minified-only cards."""
+        cards = card_scan.get("cards")
+        if not isinstance(cards, dict):
+            return
+        rules_payload = index.get("rules", [])
+        fingerprint = rules_fingerprint(rules_payload, current_version)
+        repo_map = self._merged_card_repositories()
+        session = async_get_clientsession(self.hass)
+        semaphore = asyncio.Semaphore(3)
+        now = datetime.now(UTC)
+
+        candidates: list[tuple[str, str, list[str], tuple[Any, ...]]] = []
+        for name, local_res in cards.items():
+            if not isinstance(local_res, dict):
+                continue
+            if (
+                local_res.get("status") != "unknown"
+                or (local_res.get("files_scanned") or 0) > 0
+                or (local_res.get("skipped_minified") or 0) <= 0
+            ):
+                continue
+            repo_info = repo_map.get(name.lower()) or repo_map.get(name)
+            if not repo_info:
+                continue
+            full_name = str(repo_info.get("full_name") or "").strip()
+            version = str(repo_info.get("version") or "").strip()
+            commit = str(repo_info.get("installed_commit") or "").strip()
+            refs = candidate_card_refs(version, commit)
+            if not full_name or not refs:
+                continue
+            sig = (full_name.lower(), version or commit, fingerprint)
+            cache_key = f"remote_card:{name}"
+            cached = self._scan_cache.get(cache_key)
+            if isinstance(cached, tuple) and len(cached) == 2 and cached[0] == sig:
+                res = dict(cached[1])
+                res["cached"] = True
+                if res.get("status") in ("clean", "affected"):
+                    cards[name] = res
+                    card_scan["cached_cards"] = (card_scan.get("cached_cards") or 0) + 1
+                elif res.get("reason"):
+                    self._note_remote_skip(
+                        local_res, res.get("remote_repo"), res.get("remote_ref"), res["reason"]
+                    )
+                continue
+            candidates.append((name, full_name, refs, sig))
+
+        if not candidates:
+            self._recompute_card_totals(card_scan)
+            return
+
+        if self._remote_rate_limited_until is not None and now < self._remote_rate_limited_until:
+            for name, full_name, refs, _sig in candidates:
+                self._note_remote_skip(
+                    cards[name], full_name, refs[0], "GitHub rate limit cooldown active"
+                )
+            return
+
+        rate_limited = False
+
+        async def _fetch_one(
+            name: str, full_name: str, refs: list[str], sig: tuple[Any, ...]
+        ) -> None:
+            nonlocal rate_limited
+            if rate_limited:
+                return
+            async with semaphore:
+                if rate_limited:
+                    return
+                fetched = await async_fetch_card_archive(
+                    session,
+                    full_name,
+                    refs,
+                    github_token=self.github_token,
+                )
+            status = fetched["status"]
+            if status == "rate_limited":
+                rate_limited = True
+                self._remote_rate_limited_until = datetime.now(UTC) + timedelta(
+                    seconds=int(fetched.get("retry_after") or 900)
+                )
+                self._note_remote_skip(cards[name], full_name, fetched["ref"], fetched["reason"])
+                return
+            if status != "ok":
+                self._note_remote_skip(cards[name], full_name, fetched["ref"], fetched["reason"])
+                return
+
+            result = await self.hass.async_add_executor_job(
+                partial(
+                    scan_remote_card_tarball,
+                    name,
+                    fetched["body"],
+                    rules_payload,
+                    current_version=current_version,
+                    full_name=full_name,
+                    ref=fetched["ref"],
+                )
+            )
+            self._scan_cache[f"remote_card:{name}"] = (sig, dict(result))
+            if result.get("status") in ("clean", "affected"):
+                cards[name] = result
+            else:
+                self._note_remote_skip(
+                    cards[name],
+                    result.get("remote_repo"),
+                    result.get("remote_ref"),
+                    result.get("reason") or "",
+                )
+
+        await asyncio.gather(*(_fetch_one(*item) for item in candidates))
+        self._recompute_card_totals(card_scan)
+
+    @staticmethod
+    def _note_remote_skip(
+        local_res: dict[str, Any], repo: str | None, ref: str | None, reason: str
+    ) -> None:
+        if repo:
+            local_res["remote_repo"] = repo
+        if ref:
+            local_res["remote_ref"] = ref.removeprefix("refs/tags/")
+        if reason:
+            local_res["reason"] = f"{local_res.get('reason', '')} ({reason})".strip()
+
+    @staticmethod
+    def _recompute_card_totals(card_scan: dict[str, Any]) -> None:
+        cards = card_scan.get("cards") or {}
+        for key in (
+            "files_scanned",
+            "unparsed_files",
+            "skipped_files",
+            "skipped_minified",
+            "skipped_compressed",
+        ):
+            card_scan[key] = sum(int(res.get(key) or 0) for res in cards.values())

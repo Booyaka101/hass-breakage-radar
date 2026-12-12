@@ -601,6 +601,18 @@ def test_panel_renders_full_coverage_breakdown_and_escapes_html(repo_root):
             "cards_installed_count": 20,
             "total_findings": 0,
             "details": [],
+            "scan_coverage": {
+                "cards": {
+                    "components": {
+                        "custom-remote-card": {
+                            "status": "clean",
+                            "verification_source": "github_archive",
+                            "remote_repo": "owner/custom-remote-card",
+                            "remote_ref": "1.2.3",
+                        }
+                    }
+                }
+            },
         },
         "upgrade_preview": {
             "target_release": "2027.1",
@@ -667,3 +679,5 @@ process.stdout.write(el.shadowRoot.innerHTML);
     assert "&lt;script&gt;bad()&lt;/script&gt;" in html
     assert "<script>bad()</script>" not in html
     assert "<img src=x" not in html
+    assert "Verified via GitHub source archive at installed version" in html
+    assert "custom-remote-card (owner/custom-remote-card@1.2.3)" in html

@@ -143,54 +143,71 @@ def read_lovelace_resources(resources_path: str) -> list[dict[str, str]]:
     return parsed_items
 
 
-def read_hacs_repositories(hacs_path: str) -> dict[str, dict[str, str]]:
-    """Parse ``.storage/hacs.repositories`` for installed Lovelace plugins.
+def read_installed_repositories(*storage_paths: str) -> dict[str, dict[str, str]]:
+    """Parse Marketplace / HACS repository storage for installed Lovelace plugins.
 
-    Maps lower-cased repository basename to ``{"full_name", "version"}`` so
-    ambiguous card names in the public index can resolve to the exact repo the
-    user installed. Colliding installed basenames are omitted. Never raises.
+    Accepts one or more storage paths (for example ``.storage/marketplace.repositories``
+    and ``.storage/hacs.repositories``) in priority order. Maps lower-cased
+    repository basename to ``{"full_name", "version", "installed_commit"}`` so
+    ambiguous card names and remote source archives resolve to the exact repo
+    and installed ref. Colliding installed basenames are omitted. Never raises.
     """
-    try:
-        with open(hacs_path, encoding="utf-8") as handle:
-            payload = json.load(handle)
-    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
-        return {}
-
-    if not isinstance(payload, dict):
-        return {}
-    data = payload.get("data")
-    if isinstance(data, dict):
-        entries = list(data.values())
-    elif isinstance(data, list):
-        entries = data
-    else:
-        return {}
-
     by_name: dict[str, dict[str, str] | None] = {}
-    for entry in entries:
-        if not isinstance(entry, dict):
+    for storage_path in storage_paths:
+        if not storage_path:
             continue
-        if not entry.get("installed"):
+        try:
+            with open(storage_path, encoding="utf-8") as handle:
+                payload = json.load(handle)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
             continue
-        if str(entry.get("category") or "").lower() != "plugin":
+
+        if not isinstance(payload, dict):
             continue
-        full_name = str(entry.get("full_name") or "").strip()
-        if "/" not in full_name:
+        data = payload.get("data")
+        if isinstance(data, dict):
+            entries = list(data.values())
+        elif isinstance(data, list):
+            entries = data
+        else:
             continue
-        basename = full_name.rsplit("/", 1)[-1].lower()
-        if not basename:
-            continue
-        version = str(
-            entry.get("version_installed") or entry.get("installed_version") or ""
-        ).strip()
-        existing = by_name.get(basename)
-        if basename in by_name:
-            if existing is None or existing["full_name"].lower() != full_name.lower():
-                by_name[basename] = None
-            continue
-        by_name[basename] = {"full_name": full_name, "version": version}
+
+        for entry in entries:
+            if not isinstance(entry, dict) or not entry.get("installed"):
+                continue
+            if str(entry.get("category") or "").lower() != "plugin":
+                continue
+            full_name = str(entry.get("full_name") or "").strip()
+            if "/" not in full_name:
+                continue
+            basename = full_name.rsplit("/", 1)[-1].lower()
+            if not basename:
+                continue
+            version = str(
+                entry.get("version_installed") or entry.get("installed_version") or ""
+            ).strip()
+            installed_commit = str(entry.get("installed_commit") or "").strip()
+            existing = by_name.get(basename)
+            if basename in by_name:
+                if existing is None or existing["full_name"].lower() != full_name.lower():
+                    by_name[basename] = None
+                elif not existing.get("version") and version:
+                    existing["version"] = version
+                if existing is not None and not existing.get("installed_commit") and installed_commit:
+                    existing["installed_commit"] = installed_commit
+                continue
+            by_name[basename] = {
+                "full_name": full_name,
+                "version": version,
+                **({"installed_commit": installed_commit} if installed_commit else {}),
+            }
 
     return {k: v for k, v in by_name.items() if v is not None}
+
+
+def read_hacs_repositories(hacs_path: str) -> dict[str, dict[str, str]]:
+    """Backwards-compatible single-path wrapper for :func:`read_installed_repositories`."""
+    return read_installed_repositories(hacs_path)
 
 
 def _dir_has_card_source(directory: str) -> bool:

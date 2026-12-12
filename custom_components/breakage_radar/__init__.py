@@ -19,8 +19,10 @@ from homeassistant.helpers.typing import ConfigType
 from .const import (
     ALERT_WINDOW_DAYS,
     CONF_ALERT_WINDOW_DAYS,
+    CONF_GITHUB_TOKEN,
     CONF_IGNORED_DOMAINS,
     CONF_PREVIEW_TARGET,
+    CONF_REMOTE_CARD_SOURCE,
     CONF_REPORT_WINDOW_DAYS,
     CONF_SCAN_COMPARISON,
     CONF_SIDEBAR_PANEL,
@@ -61,6 +63,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         snoozed_domains=entry.options.get(CONF_SNOOZED_DOMAINS) or {},
         preview_target=entry.options.get(CONF_PREVIEW_TARGET, ""),
         comparison_enabled=entry.options.get(CONF_SCAN_COMPARISON, False),
+        remote_card_source=bool(entry.options.get(CONF_REMOTE_CARD_SOURCE, False)),
+        github_token=str(entry.options.get(CONF_GITHUB_TOKEN) or ""),
     )
     unsub_logs = coordinator.log_correlator.async_subscribe(hass)
     if unsub_logs is not None:
