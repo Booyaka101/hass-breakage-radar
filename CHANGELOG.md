@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.29.2 - 2026-12-13
+
+- **Narrow-screen sidebar menu button (`custom_components/breakage_radar/frontend/breakage-radar-panel.js`)**: Render `<ha-menu-button>` inside the panel header when `narrow` is `true` and keep its `.hass` and `.narrow` properties synchronized across updates so mobile portrait users can open the Home Assistant sidebar cleanly. (#121, #122)
+
 ## 1.29.1 - 2026-12-13
 
 - **Responsive layout, accessibility, and touch ergonomics (`custom_components/breakage_radar/frontend/breakage-radar-panel.js`, `tools/build_index.py`, `docs/index.html`)**: Switch both `<breakage-radar-panel>` and `docs/index.html` to container-query stacked table cards on narrow screens (eliminating horizontal mobile page overflow), replace ragged stat flex wrapping on the public board with an even CSS grid, balance tablet filter grids (`repeat(3, minmax(0, 1fr))`), keep short status badges single-line (`badge-nowrap`), declare `color-scheme: light dark` with WCAG AA badge contrast and light/dark fallbacks, add mobile safe-area inset padding, add 44 px coarse-pointer touch targets and `:focus-visible` outlines, and improve landmarks, sequential headings, filter/action `aria-label`s, live status banners, and active filter clearing. (#120)

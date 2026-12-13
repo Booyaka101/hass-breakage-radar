@@ -111,12 +111,21 @@ class BreakageRadarPanel extends HTMLElement {
   set hass(hass) {
     const firstAttach = !this._hass;
     this._hass = hass;
+    this._syncMenuButton();
     const affected = hass?.states?.["sensor.breakage_radar_affected"]?.last_updated || "";
     const preview = hass?.states?.["sensor.breakage_radar_upgrade_preview"]?.last_updated || "";
     const stamp = `${affected}|${preview}`;
     if (firstAttach || (stamp !== "|" && stamp !== this._lastEntityStamp)) {
       this._lastEntityStamp = stamp;
       void this._fetchReport();
+    }
+  }
+
+  _syncMenuButton() {
+    const menu = this.shadowRoot?.querySelector?.("ha-menu-button");
+    if (menu) {
+      menu.hass = this._hass;
+      menu.narrow = this._narrow;
     }
   }
 
@@ -584,6 +593,16 @@ class BreakageRadarPanel extends HTMLElement {
           align-items: center;
           gap: 12px;
         }
+        .header-title {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          min-width: 0;
+        }
+        ha-menu-button {
+          flex-shrink: 0;
+          color: var(--primary-text-color, canvastext);
+        }
         .header h1 {
           margin: 0;
           font-size: clamp(20px, 3vw, 24px);
@@ -923,7 +942,10 @@ class BreakageRadarPanel extends HTMLElement {
       </style>
       <div class="container">
         <header class="header">
-          <h1>Breakage Radar</h1>
+          <div class="header-title">
+            ${this._narrow ? "<ha-menu-button></ha-menu-button>" : ""}
+            <h1>Breakage Radar</h1>
+          </div>
           <div class="header-actions">
             <button type="button" class="btn" id="refresh-btn" ${this._loading ? "disabled" : ""}>Refresh</button>
             <button type="button" class="btn btn-primary" id="rescan-btn" ${isScanning || this._busyAction ? "disabled" : ""}>
@@ -1036,6 +1058,8 @@ class BreakageRadarPanel extends HTMLElement {
         </main>
       </div>
     `;
+
+    this._syncMenuButton();
 
     this.shadowRoot.getElementById("refresh-btn")?.addEventListener("click", () => {
       void this._fetchReport();
