@@ -785,7 +785,7 @@ def scan_cards(
     rules_payload: list[dict[str, Any]],
     *,
     current_version: str,
-    max_files: int = 100,
+    max_files: int = 600,
     max_bytes: int = 5_000_000,
     cache: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] | None = None,
     www_dir: str | None = None,

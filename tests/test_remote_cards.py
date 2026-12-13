@@ -776,3 +776,177 @@ def test_fetch_release_asset_hashes_extracts_sha256_digests(monkeypatch):
         "alexpfau/calendar-card-pro", "refs/tags/v7.0.0", token="tok"
     )
     assert hashes == {"calendar-card-pro.js": "0123456789abcdef"}
+
+
+def test_scan_cards_default_file_limit_covers_over_100_files(tmp_path):
+    """#123: cards like lovelace-plotly-graph-card ship >100 JS files locally."""
+    from custom_components.breakage_radar.scanner import scan_cards
+
+    community = tmp_path / "www" / "community"
+    card = community / "lovelace-plotly-graph-card"
+    card.mkdir(parents=True)
+    for idx in range(150):
+        (card / f"chunk_{idx:03d}.js").write_text(f"export const c{idx} = {idx};\n", encoding="utf-8")
+
+    scan = scan_cards(
+        str(community),
+        [
+            {
+                "id": "js-r",
+                "kind": "breaking_change",
+                "symbol": "x",
+                "message": "m",
+                "breaks_in": "2027.8",
+                "source": "https://example.com",
+                "matchable": True,
+                "match": {"type": "js", "token": "notfound"},
+            }
+        ],
+        current_version="2026.12",
+    )
+    res = scan["cards"]["lovelace-plotly-graph-card"]
+    assert res["status"] == "clean"
+    assert res["files_scanned"] == 150
+    assert res["file_count_skips"] == 0
+
+
+def test_remote_clean_archive_supersedes_file_count_skips_but_not_blocking_skips(
+    monkeypatch, tmp_path, sample_index
+):
+    """#123: clean GitHub source supersedes file_count_skips, while blocking skips stay unknown with reason."""
+    # 1. Direct _apply_remote_card_result behavior for blocking vs file_count skips
+    clean_remote = {
+        "status": "clean",
+        "reason": "",
+        "findings": [],
+        "files_scanned": 2,
+        "unparsed_files": 0,
+        "unreadable_directories": 0,
+        "skipped_files": 0,
+        "file_count_skips": 0,
+        "file_size_skips": 0,
+        "source_files": 2,
+        "skipped_minified": 0,
+        "skipped_compressed": 0,
+        "cached": False,
+        "verification_source": "github_archive",
+        "remote_repo": "dbuezas/lovelace-plotly-graph-card",
+        "remote_ref": "3.0.0",
+    }
+
+    cards_cap = {
+        "lovelace-plotly-graph-card": {
+            "status": "unknown",
+            "reason": "scan truncated: 5 over the scan limits of 605 card file(s) skipped",
+            "file_count_skips": 5,
+            "file_size_skips": 0,
+            "unparsed_files": 0,
+            "skipped_compressed": 0,
+            "skipped_minified": 1,
+        }
+    }
+    assert BreakageRadarCoordinator._apply_remote_card_result(
+        cards_cap, "lovelace-plotly-graph-card", dict(clean_remote)
+    ) is True
+    assert cards_cap["lovelace-plotly-graph-card"]["status"] == "clean"
+    assert cards_cap["lovelace-plotly-graph-card"]["verification_source"] == "github_archive"
+
+    for skip_field in ("file_size_skips", "unparsed_files", "skipped_compressed", "unreadable_directories"):
+        cards_blocked = {
+            "blocked-card": {
+                "status": "unknown",
+                "reason": "scan truncated",
+                "file_count_skips": 0,
+                "file_size_skips": 0,
+                "unparsed_files": 0,
+                "skipped_compressed": 0,
+                "unreadable_directories": 0,
+                skip_field: 1,
+                "skipped_minified": 1,
+            }
+        }
+        assert BreakageRadarCoordinator._apply_remote_card_result(
+            cards_blocked, "blocked-card", dict(clean_remote)
+        ) is False
+        blocked_res = cards_blocked["blocked-card"]
+        assert blocked_res["status"] == "unknown"
+        assert blocked_res["remote_repo"] == "dbuezas/lovelace-plotly-graph-card"
+        assert blocked_res["remote_ref"] == "3.0.0"
+        assert blocked_res["verification_source"] == "github_archive"
+        assert "GitHub source clean, but local scan truncated" in blocked_res["reason"]
+
+    # 2. End-to-end coordinator candidate selection when card hits file_count_skips with 0 minified files
+    config_dir = tmp_path / "config"
+    card_dir = config_dir / "www" / "community" / "lovelace-plotly-graph-card"
+    card_dir.mkdir(parents=True)
+    for idx in range(5):
+        (card_dir / f"part_{idx}.js").write_text(f"export const x{idx} = {idx};\n", encoding="utf-8")
+
+    storage_dir = config_dir / ".storage"
+    storage_dir.mkdir()
+    (storage_dir / "hacs.repositories").write_text(
+        json.dumps(
+            {
+                "version": "6",
+                "data": {
+                    "1": {
+                        "category": "plugin",
+                        "full_name": "dbuezas/lovelace-plotly-graph-card",
+                        "installed": True,
+                        "version_installed": "3.0.0",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    sample_index["rules"].append(
+        {
+            "id": "js-device-entries",
+            "kind": "breaking_change",
+            "symbol": "config_entries",
+            "breaks_in": "2027.8",
+            "message": "uses removed field",
+            "source": "https://example.com",
+            "matchable": True,
+            "match": {"type": "js", "token": "config_entries"},
+        }
+    )
+
+    from custom_components.breakage_radar import scanner as scanner_mod
+
+    orig_scan_cards = scanner_mod.scan_cards
+    monkeypatch.setattr(
+        "custom_components.breakage_radar.coordinator.scan_cards",
+        lambda *args, **kwargs: orig_scan_cards(*args, **{**kwargs, "max_files": 2}),
+    )
+
+    tarball = _make_tar_gz({"src/plotly.ts": b"export const ok = true;\n"})
+    fake_session = _FakeSession(lambda _url, _kw: _FakeResponse(200, tarball))
+    monkeypatch.setattr(
+        "custom_components.breakage_radar.coordinator.async_get_clientsession",
+        lambda _hass: fake_session,
+    )
+
+    tasks: list = []
+    hass = SimpleNamespace(
+        config=SimpleNamespace(path=lambda *parts: str(config_dir.joinpath(*parts))),
+        states=SimpleNamespace(get=lambda _eid: None),
+        config_entries=SimpleNamespace(async_entries=lambda _d: []),
+        data={},
+        is_stopping=False,
+        async_add_executor_job=lambda func, *args: asyncio.sleep(0, result=func(*args)),
+        async_create_background_task=lambda coro, name=None: (tasks.append(coro), coro)[1],
+    )
+    coord = BreakageRadarCoordinator(hass, remote_card_source=True)
+    coord._fetch_index = lambda: asyncio.sleep(0, result=sample_index)
+
+    async def run():
+        await coord._async_update_data()
+        await tasks.pop()
+
+    asyncio.run(run())
+    assert len(fake_session.calls) == 1
+    assert coord.data["clean_cards"] == ["lovelace-plotly-graph-card"]
+    assert coord.data["upgrade_preview"]["full_local_scan"] is True

@@ -834,3 +834,92 @@ def test_hacs_repositories_disambiguates_ambiguous_cards(tmp_path, sample_index)
     cov = report["scan_coverage"]["cards"]["components"]
     assert cov["weather-chart-card"]["index_match"] == "name_only"
     assert cov["universal-device-card"]["index_match"] == "name_only"
+
+
+def test_discover_cards_skips_readable_asset_only_community_dirs_and_fails_closed(
+    tmp_path, monkeypatch
+):
+    """#123: www/community/cardata image-only dirs are skipped; referenced/unreadable dirs stay."""
+    www = tmp_path / "www"
+    community = www / "community"
+
+    # Asset-only directory (images, docs, vendor node_modules) without JS card sources.
+    cardata = community / "cardata"
+    cardata.mkdir(parents=True)
+    (cardata / "car.png").write_bytes(b"png")
+    (cardata / "README.md").write_text("assets", encoding="utf-8")
+    (cardata / "node_modules").mkdir()
+    (cardata / "node_modules" / "dep.js").write_text("export const dep = 1;\n", encoding="utf-8")
+
+    # Empty unreferenced directory under www/community.
+    (community / "empty-leftover").mkdir()
+
+    # Empty directory that IS referenced by lovelace_resources must stay flagged.
+    (community / "referenced-empty").mkdir()
+
+    # Real JS card.
+    real_card = community / "real-card"
+    real_card.mkdir()
+    (real_card / "real-card.js").write_text("export const ok = 1;\n", encoding="utf-8")
+
+    # Directory that hits an unreadable subdirectory error during os.walk.
+    unreadable_card = community / "unreadable-card"
+    unreadable_card.mkdir()
+
+    storage = tmp_path / ".storage"
+    storage.mkdir()
+    resources_path = storage / "lovelace_resources"
+    resources_path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "data": {
+                    "items": [
+                        {"type": "module", "url": "/hacsfiles/referenced-empty/card.js"},
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    real_walk = os.walk
+
+    def fake_walk(directory, onerror=None, followlinks=False):
+        if os.path.normpath(directory) == os.path.normpath(str(unreadable_card)):
+            if onerror is not None:
+                onerror(PermissionError("denied"))
+            return iter(())
+        return real_walk(directory, onerror=onerror, followlinks=followlinks)
+
+    monkeypatch.setattr("custom_components.breakage_radar.discovery.os.walk", fake_walk)
+
+    inventory = discover_card_inventory(
+        str(community),
+        www_dir=str(www),
+        lovelace_resources_path=str(resources_path),
+    )
+    assert inventory["cards"] == ["real-card", "referenced-empty", "unreadable-card"]
+    assert "cardata" not in inventory["cards"]
+    assert "empty-leftover" not in inventory["cards"]
+
+    monkeypatch.setattr("custom_components.breakage_radar.scanner._walk", lambda path, wanted: (
+        ([], 1)
+        if os.path.normpath(path) == os.path.normpath(str(unreadable_card))
+        else ([], 0)
+        if os.path.normpath(path) == os.path.normpath(str(community / "referenced-empty"))
+        else ([(str(real_card / "real-card.js"), "real-card.js")], 0)
+    ))
+    scan = scan_cards(
+        str(community),
+        [_js_rule()],
+        current_version="2026.9",
+        www_dir=str(www),
+        lovelace_resources_path=str(resources_path),
+    )
+    assert sorted(scan["cards"]) == ["real-card", "referenced-empty", "unreadable-card"]
+    assert scan["cards"]["real-card"]["status"] == "clean"
+    assert scan["cards"]["referenced-empty"]["status"] == "unknown"
+    assert scan["cards"]["referenced-empty"]["reason"] == "no card source files found"
+    assert scan["cards"]["unreadable-card"]["status"] == "unknown"
+    assert scan["cards"]["unreadable-card"]["reason"] == "directory could not be fully read"

@@ -336,7 +336,13 @@ def test_websocket_get_report_requires_admin_and_bypasses_sensor_caps():
         "imminent_cards": {},
         "links": {},
         "card_links": {},
-        "upgrade_preview": {"status": "action_needed", "target_release": "2027.5"},
+        "upgrade_preview": {
+            "status": "action_needed",
+            "target_release": "2027.5",
+            "last_scan": "2026-12-13T10:15:00+00:00",
+            "last_complete_check": None,
+            "full_local_scan": False,
+        },
         "impact": {
             "comp_0": {"entity_count": 4, "device_count": 2, "config_entries": 1, "disabled": False}
         },
@@ -376,6 +382,9 @@ def test_websocket_get_report_requires_admin_and_bypasses_sensor_caps():
     assert msg_id == 2
     assert len(payload["report"]["details"]) == 55
     assert payload["upgrade_preview"]["status"] == "action_needed"
+    assert payload["last_scan"] == "2026-12-13T10:15:00+00:00"
+    assert payload["last_complete_check"] is None
+    assert payload["full_local_scan"] is False
     assert payload["impact"]["comp_0"]["entity_count"] == 4
     assert payload["runtime_activity"]["comp_0"]["count"] == 1
     assert payload["available_updates"] == {"comp_0": "2.0.0"}
@@ -744,3 +753,126 @@ process.stdout.write(JSON.stringify({
     assert proc.returncode == 0, proc.stderr
     result = json.loads(proc.stdout)
     assert result == {"hasMenu": True, "hassSynced": True, "narrowSynced": True}
+
+
+def test_panel_renders_last_scan_and_honest_full_coverage_states(repo_root):
+    js_path = repo_root / "custom_components" / "breakage_radar" / "frontend" / "breakage-radar-panel.js"
+    driver = """
+const fs = require("fs");
+let registeredCtor = null;
+global.HTMLElement = class {
+  attachShadow() {
+    this.shadowRoot = {
+      innerHTML: "",
+      getElementById() { return null; },
+      querySelectorAll() { return []; },
+    };
+    return this.shadowRoot;
+  }
+};
+global.customElements = {
+  get() { return undefined; },
+  define(_name, ctor) { registeredCtor = ctor; },
+};
+eval(fs.readFileSync(process.env.PANEL_JS, "utf8"));
+
+function render(payload) {
+  const el = new registeredCtor();
+  el._payload = payload;
+  el._render();
+  return el.shadowRoot.innerHTML;
+}
+
+const limitedHtml = render({
+  configured: true,
+  has_report: true,
+  is_scanning: false,
+  last_update_success: true,
+  report: { details: [] },
+  upgrade_preview: {
+    target_release: "2027.1",
+    status: "no_blockers_limited",
+    coverage_state: "limited",
+    last_scan: "2026-12-13T10:30:00+00:00",
+    last_complete_check: null,
+    full_local_scan: false,
+  },
+});
+
+const completeHtml = render({
+  configured: true,
+  has_report: true,
+  is_scanning: false,
+  last_update_success: true,
+  report: { details: [] },
+  upgrade_preview: {
+    target_release: "2027.1",
+    status: "no_known_blockers",
+    coverage_state: "complete",
+    last_scan: "2026-12-13T10:30:00+00:00",
+    last_complete_check: "2026-12-13T10:30:00+00:00",
+    full_local_scan: true,
+  },
+});
+
+const initialHtml = render({
+  configured: true,
+  has_report: true,
+  is_scanning: true,
+  last_update_success: true,
+  report: { details: [] },
+  upgrade_preview: {
+    target_release: "2027.1",
+    status: "scanning",
+    coverage_state: "checking",
+    last_scan: null,
+    last_complete_check: null,
+    full_local_scan: false,
+  },
+});
+
+process.stdout.write(JSON.stringify({ limitedHtml, completeHtml, initialHtml }));
+"""
+    proc = subprocess.run(
+        ["node", "-e", driver],
+        env={**os.environ, "PANEL_JS": str(js_path)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+
+    limited = out["limitedHtml"]
+    assert "Last full scan: Never" not in limited
+    assert "Last scan:" in limited
+    assert '<time datetime="2026-12-13T10:30:00+00:00">' in limited
+    assert "Full coverage: <strong>Not reached (limited)</strong>" in limited
+
+    complete = out["completeHtml"]
+    assert complete.count('<time datetime="2026-12-13T10:30:00+00:00">') == 2
+    assert "Not reached" not in complete
+
+    initial = out["initialHtml"]
+    assert "Last scan: <strong>Not yet</strong>" in initial
+    assert "Full coverage: <strong>Not yet</strong>" in initial
+
+
+def test_ws_payload_falls_back_to_coordinator_timestamps():
+    from custom_components.breakage_radar.panel import build_ws_report_payload
+
+    scan_dt = datetime(2026, 12, 13, 9, 45, tzinfo=UTC)
+    coord = SimpleNamespace(
+        data={"details": [], "upgrade_preview": {"status": "no_known_blockers", "full_local_scan": True}},
+        log_correlator=None,
+        is_scanning=False,
+        last_update_success=True,
+        last_error=None,
+        index_url="https://example.invalid/index.json",
+        _last_scan=scan_dt,
+        _last_complete_check=scan_dt,
+    )
+    payload = build_ws_report_payload(SimpleNamespace(data={}), None, coord)
+    assert payload["last_scan"] == scan_dt.isoformat()
+    assert payload["last_complete_check"] == scan_dt.isoformat()
+    assert payload["full_local_scan"] is True
