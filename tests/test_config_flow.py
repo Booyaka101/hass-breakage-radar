@@ -118,8 +118,10 @@ def test_comparison_requires_opt_in_and_can_be_turned_off(monkeypatch):
 
 def test_every_offered_choice_has_a_translated_label(repo_root):
     from custom_components.breakage_radar.const import (
+        CONF_MAX_FILE_SIZE_MB,
         CONF_REPORT_WINDOW_DAYS,
         CONF_SNOOZE_DAYS,
+        MAX_FILE_SIZE_MB_CHOICES,
         REPORT_WINDOW_CHOICES,
         SNOOZE_DAYS_CHOICES,
     )
@@ -129,14 +131,39 @@ def test_every_offered_choice_has_a_translated_label(repo_root):
             encoding="utf-8"
         )
     )
+    en = json.loads(
+        (repo_root / "custom_components" / "breakage_radar" / "translations" / "en.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert strings == en
     for key, choices in (
         (CONF_ALERT_WINDOW_DAYS, ALERT_WINDOW_CHOICES),
         (CONF_REPORT_WINDOW_DAYS, REPORT_WINDOW_CHOICES),
         (CONF_SNOOZE_DAYS, SNOOZE_DAYS_CHOICES),
+        (CONF_MAX_FILE_SIZE_MB, MAX_FILE_SIZE_MB_CHOICES),
     ):
         labels = strings["selector"][key]["options"]
         assert set(labels) == {str(days) for days in choices}
         assert all(label.strip() for label in labels.values())
+
+
+def test_options_flow_stores_non_default_max_file_size_mb():
+    from custom_components.breakage_radar.const import (
+        CONF_MAX_FILE_SIZE_MB,
+        DEFAULT_MAX_FILE_SIZE_MB,
+    )
+
+    flow = BreakageRadarOptionsFlow()
+    default_res = asyncio.run(
+        flow.async_step_init({CONF_ALERT_WINDOW_DAYS: "30", CONF_MAX_FILE_SIZE_MB: str(DEFAULT_MAX_FILE_SIZE_MB)})
+    )
+    assert CONF_MAX_FILE_SIZE_MB not in default_res["data"]
+
+    custom_res = asyncio.run(
+        flow.async_step_init({CONF_ALERT_WINDOW_DAYS: "30", CONF_MAX_FILE_SIZE_MB: "10"})
+    )
+    assert custom_res["data"][CONF_MAX_FILE_SIZE_MB] == 10
 
 
 def test_options_flow_handles_report_window_and_snoozes(monkeypatch):

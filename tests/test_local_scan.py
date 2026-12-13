@@ -201,13 +201,19 @@ def test_cache_skips_unchanged_domains_and_notices_edits(
         == first["domains"]["fixture_tracker"]["findings"]
     )
 
-    # An edit moves the file's mtime forward: the cache entry must not survive.
+    # Timestamp-only touch without changing content reuses the cache via content hash (#116).
     tracker = components / "fixture_tracker" / "device_tracker.py"
     stat = os.stat(tracker)
     os.utime(tracker, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
     third = _scan(components, index_without_fixture_tracker, cache=cache)
-    assert third["cached_domains"] == 0
-    assert third["domains"]["fixture_tracker"]["cached"] is False
+    assert third["cached_domains"] == 1
+    assert third["domains"]["fixture_tracker"]["cached"] is True
+
+    # Editing content invalidates the cache and refreshes findings.
+    tracker.write_text("VALUE = 1\n", encoding="utf-8")
+    fourth = _scan(components, index_without_fixture_tracker, cache=cache)
+    assert fourth["cached_domains"] == 0
+    assert fourth["domains"]["fixture_tracker"]["cached"] is False
 
 
 def test_cache_is_invalidated_by_a_rules_change(

@@ -9,8 +9,8 @@ import aiohttp
 
 from .const import FETCH_TIMEOUT
 
-#: Ceiling for a single downloaded GitHub repository tarball (25 MB).
-MAX_REMOTE_TARBALL_BYTES = 25 * 1024 * 1024
+#: Ceiling for a single downloaded GitHub repository tarball (64 MiB).
+MAX_REMOTE_TARBALL_BYTES = 64 * 1024 * 1024
 
 _REPO_SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _COMMIT_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")

@@ -1010,9 +1010,9 @@ def test_limits_match_scanner_parity():
     )
 
     assert MAX_FILES == 600
-    assert MAX_BYTES == 1_000_000
+    assert MAX_BYTES == 5_000_000
     assert CARD_MAX_FILES == 100
-    assert CARD_MAX_BYTES == 2_000_000
+    assert CARD_MAX_BYTES == 5_000_000
     assert {"test", "tests", "testing", "fixtures", "__tests__", "__fixtures__"} <= TEST_DIRECTORIES
 
 

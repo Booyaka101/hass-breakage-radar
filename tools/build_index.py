@@ -104,6 +104,20 @@ def validate_index(payload: dict[str, Any]) -> list[str]:
             for k, v in ambiguous_clean.items()
         ):
             problems.append("ambiguous_clean_cards must map card names to lists of strings")
+    if "card_hashes" in payload:
+        card_hashes = payload["card_hashes"]
+        if not isinstance(card_hashes, dict) or not all(
+            isinstance(repo, str)
+            and isinstance(info, dict)
+            and isinstance(info.get("version"), str)
+            and isinstance(info.get("files"), dict)
+            and all(
+                isinstance(fname, str) and isinstance(digest, str)
+                for fname, digest in info["files"].items()
+            )
+            for repo, info in card_hashes.items()
+        ):
+            problems.append("card_hashes must map repos to version/files digest dicts")
 
     rule_ids = {r.get("id") for r in payload.get("rules", []) if isinstance(r, dict)}
     for rule in payload.get("rules", []):
@@ -208,6 +222,7 @@ def build_payload(
     unverified_minified_cards: list[str] = []
     zero_file_card_scans: set[str] = set()
     card_repos: dict[str, set[str]] = collections.defaultdict(set)
+    card_hashes: dict[str, dict[str, Any]] = {}
     unreachable: list[str] = []
     rule_hits: collections.Counter[str] = collections.Counter()
     rule_repos: collections.Counter[str] = collections.Counter()
@@ -256,6 +271,24 @@ def build_payload(
             if domain:
                 unreachable.append(domain)
             continue
+
+        if category == "plugin" and (findings or not _is_unverified_plugin(record)):
+            raw_hashes = record.get("file_hashes")
+            if isinstance(raw_hashes, dict):
+                clean_files = {
+                    str(fname).lower(): str(digest).lower()
+                    for fname, digest in sorted(raw_hashes.items())
+                    if isinstance(fname, str) and isinstance(digest, str) and digest
+                }
+                if clean_files:
+                    card_hashes[full_name.lower()] = {
+                        "version": str(
+                            (record.get("ref") or "").removeprefix("refs/tags/")
+                            or record.get("version")
+                            or ""
+                        ),
+                        "files": clean_files,
+                    }
 
         release_scan = record.get("release_scan") or {}
         prefix = "refs/tags/"
@@ -436,6 +469,7 @@ def build_payload(
         **({"zero_file_card_scans": sorted(zero_file_card_scans)} if zero_file_card_scans else {}),
         **({"ambiguous_card_names": ambiguous_cards} if ambiguous_cards else {}),
         **({"ambiguous_clean_cards": ambiguous_clean_cards} if ambiguous_clean_cards else {}),
+        **({"card_hashes": card_hashes} if card_hashes else {}),
         "unreachable_domains": sorted(set(unreachable)),
     }
     return payload

@@ -134,7 +134,9 @@ def test_cli_writes_a_sorted_catalogue(monkeypatch, tmp_path):
         catalog_module, "http_get_json", lambda url, **kwargs: PRIMARY_SAMPLE
     )
     output = tmp_path / "catalog.json"
-    assert main(["--output", str(output)]) == 0
+    empty_extra = tmp_path / "extra.json"
+    empty_extra.write_text('{"repositories": []}', encoding="utf-8")
+    assert main(["--output", str(output), "--extra", str(empty_extra)]) == 0
     payload = json.loads(output.read_text(encoding="utf-8"))
     assert payload["schema"] == 2
     assert payload["counts"]["total"] == 4, "both categories get the sample"
@@ -142,6 +144,15 @@ def test_cli_writes_a_sorted_catalogue(monkeypatch, tmp_path):
     assert payload["counts"]["plugin"] == 2
     names = [e["full_name"] for e in payload["integrations"]]
     assert names == sorted(names, key=str.lower)
+
+
+def test_shipped_extra_repos_contains_requested_repositories():
+    from tools.common import load_extra_repos
+
+    records = load_extra_repos()
+    by_name = {record["full_name"].lower(): record for record in records}
+    assert "jdeath/hubspace-homeassistant" in by_name
+    assert by_name["jdeath/hubspace-homeassistant"]["category"] == "integration"
 
 
 def test_shipped_catalogue_has_more_than_100_entries(repo_root):

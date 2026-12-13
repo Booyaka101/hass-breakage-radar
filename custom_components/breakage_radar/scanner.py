@@ -42,7 +42,9 @@ from .rules_engine import (
     looks_minified_js,
     match_js_source,
     scan_sources,
+    short_sha256,
     sourcemap_comment_target,
+    tree_digest,
 )
 
 #: Strict upper bound for in-memory .js.gz decompression and .js.map reads.
@@ -148,17 +150,82 @@ def _signature(
     )
 
 
+def _content_digest(
+    files: list[tuple[str, str]],
+    *,
+    scope: str = "",
+    max_files: int,
+    max_bytes: int,
+) -> str | None:
+    """Compute a deterministic tree digest over files within scan limits."""
+    entries: list[tuple[str, str]] = [("__scope__", scope)] if scope else []
+    cap = max(max_bytes, 1_000_000)
+    for position, (absolute, relative) in enumerate(files):
+        if position >= max_files:
+            break
+        try:
+            with open(absolute, "rb") as handle:
+                size = os.fstat(handle.fileno()).st_size
+                if size > cap:
+                    entries.append((relative, f"oversized:{size}"))
+                    continue
+                digest = hashlib.sha256()
+                read_bytes = 0
+                while chunk := handle.read(65536):
+                    read_bytes += len(chunk)
+                    if read_bytes > cap:
+                        entries.append((relative, f"oversized:{read_bytes}"))
+                        break
+                    digest.update(chunk)
+                else:
+                    entries.append((relative, digest.hexdigest()[:16]))
+        except OSError:
+            return None
+    return tree_digest(entries)
+
+
 def _cached(
     cache: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] | None,
     key: str,
     signature: tuple[Any, ...],
     compute: Callable[[], dict[str, Any]],
+    *,
+    content_sig_files: list[tuple[str, str]] | None = None,
+    content_scope: str = "",
+    max_files: int = 0,
+    max_bytes: int = 0,
 ) -> tuple[dict[str, Any], bool]:
-    """Reuse the stored result while its signature holds, else compute one."""
-    if cache is not None and key in cache and cache[key][0] == signature:
-        result = dict(cache[key][1])
-        result["cached"] = True
-        return result, True
+    """Reuse the stored result while its metadata or content hash holds."""
+    if cache is not None and key in cache:
+        cached_sig, cached_res = cache[key]
+        if cached_sig == signature:
+            result = dict(cached_res)
+            result.pop("_content_hash", None)
+            result["cached"] = True
+            return result, True
+        expected_hash = cached_res.get("_content_hash")
+        if (
+            isinstance(expected_hash, str)
+            and expected_hash
+            and content_sig_files is not None
+            and isinstance(cached_sig, tuple)
+            and len(cached_sig) >= 5
+            and cached_sig[1:] == signature[1:]
+        ):
+            actual_hash = _content_digest(
+                content_sig_files,
+                scope=content_scope,
+                max_files=max_files,
+                max_bytes=max_bytes,
+            )
+            if actual_hash == expected_hash:
+                stored = dict(cached_res)
+                cache[key] = (signature, stored)
+                result = dict(stored)
+                result.pop("_content_hash", None)
+                result["cached"] = True
+                return result, True
+
     result = compute()
     if cache is not None:
         # Read failures can recover without a metadata change. Retry rather
@@ -166,8 +233,25 @@ def _cached(
         if result.get("unparsed_files") or result.get("unreadable_directories"):
             cache.pop(key, None)
         else:
-            cache[key] = (signature, dict(result))
+            stored = dict(result)
+            if content_sig_files is not None:
+                content_hash = _content_digest(
+                    content_sig_files,
+                    scope=content_scope,
+                    max_files=max_files,
+                    max_bytes=max_bytes,
+                )
+                if content_hash:
+                    stored["_content_hash"] = content_hash
+            cache[key] = (signature, stored)
     return result, False
+
+
+def _record_size_skip(counts: dict[str, Any], relative: str, size: int) -> None:
+    counts["file_size_skips"] += 1
+    if size > int(counts.get("largest_skipped_bytes") or 0):
+        counts["largest_skipped_file"] = relative.replace("\\", "/")
+        counts["largest_skipped_bytes"] = size
 
 
 def _read_files(
@@ -175,7 +259,7 @@ def _read_files(
     *,
     max_files: int,
     max_bytes: int,
-    counts: dict[str, int],
+    counts: dict[str, Any],
 ) -> Iterator[tuple[str, bytes]]:
     """Yield ``(relative, raw bytes)`` for every file inside the caps.
 
@@ -189,15 +273,16 @@ def _read_files(
             return
         try:
             with open(absolute, "rb") as handle:
-                if os.fstat(handle.fileno()).st_size > max_bytes:
-                    counts["file_size_skips"] += 1
+                size = os.fstat(handle.fileno()).st_size
+                if size > max_bytes:
+                    _record_size_skip(counts, relative, size)
                     continue
                 raw = handle.read(max_bytes + 1)
         except OSError:
             counts["unreadable"] += 1
             continue
         if len(raw) > max_bytes:
-            counts["file_size_skips"] += 1
+            _record_size_skip(counts, relative, len(raw))
             continue
         # Outside the try: an OSError raised downstream is not a read failure.
         yield relative, raw
@@ -219,7 +304,7 @@ def _scan_domain(
     keys the result by the manifest domain, which can differ in a fork.
     """
     stats = ScanStats()
-    counts = {"file_count_skips": 0, "file_size_skips": 0, "unreadable": 0}
+    counts: dict[str, Any] = {"file_count_skips": 0, "file_size_skips": 0, "unreadable": 0}
 
     sources = (
         (f"custom_components/{directory_name}/{relative}", source)
@@ -276,6 +361,14 @@ def _scan_domain(
         "file_size_skips": counts["file_size_skips"],
         "source_files": len(files),
         "cached": False,
+        **(
+            {
+                "largest_skipped_file": counts["largest_skipped_file"],
+                "largest_skipped_bytes": counts["largest_skipped_bytes"],
+            }
+            if counts["file_size_skips"] and counts.get("largest_skipped_file")
+            else {}
+        ),
     }
 
 
@@ -285,7 +378,7 @@ def scan_installed(
     *,
     current_version: str,
     max_files: int = 600,
-    max_bytes: int = 1_000_000,
+    max_bytes: int = 5_000_000,
     cache: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """Scan every installed integration's source against the index rules.
@@ -355,6 +448,10 @@ def scan_installed(
                 max_bytes=max_bytes,
                 manifest_sources=manifest_sources,
             ),
+            content_sig_files=sig_files,
+            content_scope=entry.name,
+            max_files=max_files,
+            max_bytes=max_bytes,
         )
         cached_domains += was_cached
 
@@ -435,6 +532,25 @@ def _card_signature_files(files: list[tuple[str, str]]) -> list[tuple[str, str]]
     return entries
 
 
+def _decode_card_payload(
+    raw: bytes, *, compressed: bool, max_decompressed: int = MAX_DECOMPRESSED_BYTES
+) -> tuple[bytes | None, str | None, str]:
+    """Decompress optional gzip and decode UTF-8 strictly, returning ``(bytes, text, error_kind)``."""
+    payload = raw
+    if compressed:
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(raw)) as gz:
+                payload = gz.read(max_decompressed + 1)
+        except (gzip.BadGzipFile, EOFError, OSError, zlib.error):
+            return None, None, "unreadable"
+        if len(payload) > max_decompressed:
+            return None, None, "compressed_cap"
+    try:
+        return payload, payload.decode("utf-8"), ""
+    except UnicodeDecodeError:
+        return None, None, "unreadable"
+
+
 def _decode_card_bytes(
     raw: bytes, *, compressed: bool, max_decompressed: int = MAX_DECOMPRESSED_BYTES
 ) -> tuple[str | None, str]:
@@ -443,19 +559,10 @@ def _decode_card_bytes(
     Returns ``(text, error_kind)`` where ``error_kind`` is ``""``,
     ``"compressed_cap"``, or ``"unreadable"``.
     """
-    payload = raw
-    if compressed:
-        try:
-            with gzip.GzipFile(fileobj=io.BytesIO(raw)) as gz:
-                payload = gz.read(max_decompressed + 1)
-        except (gzip.BadGzipFile, EOFError, OSError, zlib.error):
-            return None, "unreadable"
-        if len(payload) > max_decompressed:
-            return None, "compressed_cap"
-    try:
-        return payload.decode("utf-8"), ""
-    except UnicodeDecodeError:
-        return None, "unreadable"
+    _payload, text, error_kind = _decode_card_payload(
+        raw, compressed=compressed, max_decompressed=max_decompressed
+    )
+    return text, error_kind
 
 
 def _read_sourcemap_sources(
@@ -528,12 +635,13 @@ def _scan_card(
     """
     stats = ScanStats()
     findings: list[Any] = []
-    counts = {"file_count_skips": 0, "file_size_skips": 0, "unreadable": 0}
+    counts: dict[str, Any] = {"file_count_skips": 0, "file_size_skips": 0, "unreadable": 0}
     skipped_minified = 0
     skipped_compressed = 0
     prefix = root_prefix or f"www/community/{card_name}"
     abs_by_rel = {relative: absolute for absolute, relative in files}
     minified_safe_rules = [rule for rule in rules if _is_minified_safe(rule)]
+    card_hashes: dict[str, tuple[int, str]] = {}
 
     for relative, raw in _read_files(
         files, max_files=max_files, max_bytes=max_bytes, counts=counts
@@ -541,7 +649,7 @@ def _scan_card(
         is_gz = relative.endswith(".gz")
         inner_rel = relative.removesuffix(".gz")
         scan_path = f"{prefix}/{inner_rel}"
-        text, decode_err = _decode_card_bytes(
+        payload_bytes, text, decode_err = _decode_card_payload(
             raw, compressed=is_gz, max_decompressed=MAX_DECOMPRESSED_BYTES
         )
         if decode_err == "compressed_cap":
@@ -550,6 +658,12 @@ def _scan_card(
         if decode_err == "unreadable" or text is None:
             counts["unreadable"] += 1
             continue
+        if payload_bytes is not None and inner_rel.endswith((".js", ".mjs", ".cjs")):
+            base = inner_rel.rsplit("/", 1)[-1].lower()
+            depth = inner_rel.count("/")
+            prev = card_hashes.get(base)
+            if prev is None or depth < prev[0]:
+                card_hashes[base] = (depth, short_sha256(payload_bytes))
 
         if not looks_minified_js(scan_path, text):
             findings.extend(match_js_source(scan_path, text, rules, stats))
@@ -646,6 +760,23 @@ def _scan_card(
         "skipped_minified": skipped_minified,
         "skipped_compressed": skipped_compressed,
         "cached": False,
+        **(
+            {
+                "largest_skipped_file": counts["largest_skipped_file"],
+                "largest_skipped_bytes": counts["largest_skipped_bytes"],
+            }
+            if counts["file_size_skips"] and counts.get("largest_skipped_file")
+            else {}
+        ),
+        **(
+            {
+                "file_hashes": {
+                    fname: digest for fname, (_, digest) in sorted(card_hashes.items())[:64]
+                }
+            }
+            if card_hashes
+            else {}
+        ),
     }
 
 
@@ -655,7 +786,7 @@ def scan_cards(
     *,
     current_version: str,
     max_files: int = 100,
-    max_bytes: int = 2_000_000,
+    max_bytes: int = 5_000_000,
     cache: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] | None = None,
     www_dir: str | None = None,
     lovelace_resources_path: str | None = None,
@@ -745,6 +876,10 @@ def scan_cards(
                 max_bytes=max_bytes,
                 root_prefix=root_prefix,
             ),
+            content_sig_files=sig_files,
+            content_scope=root_prefix,
+            max_files=max_files,
+            max_bytes=max_bytes,
         )
         cached_cards += was_cached
 

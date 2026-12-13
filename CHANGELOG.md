@@ -4,6 +4,13 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.29.0 - 2026-12-13
+
+- **Custom repository catalog update (`data/extra_repos.json`)**: Add `jdeath/Hubspace-Homeassistant` (integration domain `hubspace`) to `data/extra_repos.json` for daily public crawl coverage. (#118, #119)
+- **Larger and configurable per-file scan limit (`custom_components/breakage_radar/const.py`, `config_flow.py`, `scanner.py`, `coordinator.py`, `preview.py`, `tools/check_local.py`)**: Raise the default per-file cap from 1 MB (integrations) and 2 MB (cards) to 5 MB, expose an optional `max_file_size_mb` selector (`2`, `5`, `10`, `20` MB) in Breakage Radar options with translated labels, and include the largest skipped file name and size on truncated gap descriptions. (#117, #119)
+- **Remaining minified-card fallback & panel layout (`custom_components/breakage_radar/remote_cards.py`, `coordinator.py`, `frontend/breakage-radar-panel.js`)**: Raise `MAX_REMOTE_TARBALL_BYTES` from 25 MiB to 64 MiB for large card archives such as `calendar-card-pro`, enable GitHub source archive fallback for partial cards with skipped minified bundles (`lovelace-card-tools`, `lovelace-template-entity-row`) while preserving non-minified gap checks, and move the GitHub archive provenance chips into a collapsed `<details>` block below the coverage table. (#114, #119)
+- **Card hash matching, content-hash cache reuse, & `public_index_only` clarity (`tools/rules_engine.py`, `custom_components/breakage_radar/rules_engine.py`, `tools/scan.py`, `tools/build_index.py`, `custom_components/breakage_radar/scanner.py`, `report.py`, `preview.py`, `sensor.py`, `frontend/breakage-radar-panel.js`)**: Bump `ENGINE_VERSION` to `25` and `SCAN_VERSION` to `6`, collect bundle and GitHub release asset SHA-256 digests under optional `card_hashes` (`schema: 1`), elevate matching bundles to `hash_match` and downgrade mismatched files to `not_checked` (`hash_mismatch`), distinguish `unverified` public cards from absent matches, and reuse local scan caches when timestamps change without modifying file contents. (#112, #116, #119)
+
 ## 1.28.0 - 2026-12-12
 
 - **Home Assistant Marketplace support (`custom_components/breakage_radar/discovery.py`, `coordinator.py`)**: Add `read_installed_repositories()` reading `.storage/marketplace.repositories` first with fallback to `.storage/hacs.repositories` and `installed_commit` support alongside `version_installed`, and handle `"marketplace"` alongside `"hacs"` `update.*` entities in `_collect_update_entities()`. (#114, #115)

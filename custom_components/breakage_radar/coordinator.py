@@ -22,6 +22,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .comparison import compare, fresh_scan, snapshot, valid_baseline
 from .const import (
     ALERT_WINDOW_DAYS,
+    DEFAULT_MAX_FILE_SIZE_MB,
     DOMAIN,
     FETCH_TIMEOUT,
     INDEX_URL,
@@ -129,6 +130,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         log_correlator: RuntimeLogCorrelator | None = None,
         remote_card_source: bool = False,
         github_token: str = "",
+        max_file_size_mb: int = DEFAULT_MAX_FILE_SIZE_MB,
     ) -> None:
         super().__init__(
             hass,
@@ -145,6 +147,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.comparison_enabled = comparison_enabled
         self.remote_card_source = remote_card_source
         self.github_token = github_token
+        self.max_file_size_mb = max(1, min(int(max_file_size_mb or DEFAULT_MAX_FILE_SIZE_MB), 50))
         self.log_correlator = (
             log_correlator if log_correlator is not None else RuntimeLogCorrelator()
         )
@@ -759,6 +762,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 components_dir,
                 index.get("rules", []),
                 current_version=current_version,
+                max_bytes=self.max_file_size_mb * 1_000_000,
                 cache=self._scan_cache,
             )
             self.scan_errors["integrations"] = None
@@ -782,6 +786,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             kwargs: dict[str, Any] = {
                 "current_version": current_version,
+                "max_bytes": self.max_file_size_mb * 1_000_000,
                 "cache": self._scan_cache,
             }
             if www_dir is not None or lovelace_resources_path is not None:
@@ -819,11 +824,11 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for name, local_res in cards.items():
             if not isinstance(local_res, dict):
                 continue
-            if (
-                local_res.get("status") != "unknown"
-                or (local_res.get("files_scanned") or 0) > 0
-                or (local_res.get("skipped_minified") or 0) <= 0
-            ):
+            # Also cover partial cards (e.g. local helper + minified bundle) so
+            # source-verified GitHub archives close the remaining gap cleanly.
+            if (local_res.get("skipped_minified") or 0) <= 0:
+                continue
+            if local_res.get("status") not in ("unknown", "affected"):
                 continue
             repo_info = repo_map.get(name.lower()) or repo_map.get(name)
             if not repo_info:
@@ -840,13 +845,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if isinstance(cached, tuple) and len(cached) == 2 and cached[0] == sig:
                 res = dict(cached[1])
                 res["cached"] = True
-                if res.get("status") in ("clean", "affected"):
-                    cards[name] = res
+                if self._apply_remote_card_result(cards, name, res):
                     card_scan["cached_cards"] = (card_scan.get("cached_cards") or 0) + 1
-                elif res.get("reason"):
-                    self._note_remote_skip(
-                        local_res, res.get("remote_repo"), res.get("remote_ref"), res["reason"]
-                    )
                 continue
             candidates.append((name, full_name, refs, sig))
 
@@ -902,18 +902,42 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 )
             )
             self._scan_cache[f"remote_card:{name}"] = (sig, dict(result))
-            if result.get("status") in ("clean", "affected"):
-                cards[name] = result
-            else:
-                self._note_remote_skip(
-                    cards[name],
-                    result.get("remote_repo"),
-                    result.get("remote_ref"),
-                    result.get("reason") or "",
-                )
+            self._apply_remote_card_result(cards, name, result)
 
         await asyncio.gather(*(_fetch_one(*item) for item in candidates))
         self._recompute_card_totals(card_scan)
+
+    @classmethod
+    def _apply_remote_card_result(
+        cls, cards: dict[str, Any], name: str, result: dict[str, Any]
+    ) -> bool:
+        """Promote a verified remote card result when safe, else record skip context."""
+        local_res = cards[name]
+        has_non_minified_skips = bool(
+            local_res.get("file_size_skips")
+            or local_res.get("file_count_skips")
+            or local_res.get("unparsed_files")
+            or local_res.get("skipped_compressed")
+        )
+        can_replace = (
+            (
+                result.get("status") == "clean"
+                and local_res.get("status") == "unknown"
+                and not has_non_minified_skips
+            )
+            or result.get("status") == "affected"
+        )
+        if can_replace:
+            cards[name] = result
+            return True
+        if result.get("reason"):
+            cls._note_remote_skip(
+                local_res,
+                result.get("remote_repo"),
+                result.get("remote_ref"),
+                result["reason"],
+            )
+        return False
 
     @staticmethod
     def _note_remote_skip(

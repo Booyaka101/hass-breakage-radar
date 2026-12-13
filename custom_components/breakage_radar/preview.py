@@ -190,6 +190,14 @@ def unchecked_components(part: dict, index_generated: str) -> set[str]:
     }
 
 
+def _format_bytes(size: int) -> str:
+    if size >= 1_000_000:
+        return f"{size / 1_000_000:.1f} MB"
+    if size >= 1_000:
+        return f"{size / 1_000:.0f} KB"
+    return f"{size} B"
+
+
 def unchecked_details(
     coverage: dict, index_generated: str, discovery_issues: dict[str, set[str]],
     incomplete_discovery: set[str], *, index_stale: bool = False,
@@ -219,6 +227,12 @@ def unchecked_details(
             else:
                 if checked:
                     state = "partial_local"
+                size_skip_label = "individual files over the byte limit"
+                if item.get("file_size_skips") and item.get("largest_skipped_file"):
+                    largest_name = str(item["largest_skipped_file"])
+                    largest_bytes = int(item.get("largest_skipped_bytes") or 0)
+                    size_info = f", {_format_bytes(largest_bytes)}" if largest_bytes else ""
+                    size_skip_label = f"{size_skip_label} (largest: {largest_name}{size_info})"
                 gaps = [
                     label for field, label in (
                         ("unreadable_directories", "unreadable directories"),
@@ -226,7 +240,7 @@ def unchecked_details(
                         ("skipped_minified", "minified bundles skipped"),
                         ("skipped_compressed", "compressed bundles skipped"),
                         ("file_count_skips", "file-count limit reached"),
-                        ("file_size_skips", "individual files over the byte limit"),
+                        ("file_size_skips", size_skip_label),
                     ) if item.get(field)
                 ]
                 if item.get("skipped_files") and not any(
@@ -239,11 +253,13 @@ def unchecked_details(
                 reason = reason[0].upper() + reason[1:]
                 if item.get("source_files") and gaps:
                     reason = f"{checked}/{item['source_files']} files checked. {reason}"
-            if state == "not_checked" and index_match == "name_only" and not index_stale:
+            if state == "not_checked" and index_match in {"name_only", "hash_match"} and not index_stale:
                 state = "public_index_only"
+            if state == "not_checked" and index_match == "hash_mismatch" and not index_stale:
+                reason = f"{reason.rstrip('.')}. Public index hash mismatch (local files differ)"
             row: dict[str, Any] = {
                 "kind": kind, "name": name, "state": state, "reason": reason,
-                "index_match": "stale" if index_stale and index_match == "name_only" else index_match,
+                "index_match": "stale" if index_stale and index_match in {"name_only", "hash_match"} else index_match,
             }
             if kind == "cards" and current and item.get("source_files"):
                 row["has_local_source"] = True
