@@ -692,3 +692,9 @@ process.stdout.write(el.shadowRoot.innerHTML);
     assert "Verified via GitHub source archive at installed version" in html
     assert "custom-remote-card (owner/custom-remote-card@1.2.3)" in html
     assert html.index("</table>") < html.index('<details class="remote-provenance">')
+    assert "@container radar-root" in html
+    assert "@media (pointer: coarse)" in html
+    assert ":focus-visible" in html
+    assert 'data-label="Component"' in html
+    assert 'role="region"' in html
+    assert 'aria-label="Search integrations, cards, file paths, rules, or messages"' in html
