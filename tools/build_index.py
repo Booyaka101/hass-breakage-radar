@@ -574,11 +574,13 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Breakage Radar for Home Assistant</title>
 <meta name="description" content="Which HACS custom integrations stop working, and in which Home Assistant release.">
 <link rel="alternate" type="application/rss+xml" title="Breakage Radar: announced removals" href="feed.xml">
 <style>
 :root {{
+  color-scheme: light dark;
   --bg: #0f1216; --panel: #171c22; --line: #262d36; --ink: #e6edf3;
   --muted: #8b98a5; --accent: #38bdf8; --warn: #f59e0b; --bad: #ef4444;
   --ok: #22c55e;
@@ -588,25 +590,29 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
            --muted:#57606a; --accent:#0969da; }}
 }}
 * {{ box-sizing: border-box; }}
-body {{ margin:0; background:var(--bg); color:var(--ink);
+body {{ margin:0; background:var(--bg); color:var(--ink); overflow-wrap:break-word;
   font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }}
-header {{ padding:32px 20px 12px; max-width:1180px; margin:0 auto; }}
-h1 {{ margin:0 0 6px; font-size:28px; letter-spacing:-.02em; }}
+:where(a, code) {{ overflow-wrap: anywhere; }}
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {{
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}}
+header {{ padding:clamp(20px, 4vw, 32px) clamp(14px, 3vw, 20px) 12px; max-width:1180px; margin:0 auto; }}
+h1 {{ margin:0 0 6px; font-size:clamp(22px, 4vw, 28px); letter-spacing:-.02em; text-wrap:balance; }}
+h2 {{ text-wrap:balance; }}
 .sub {{ color:var(--muted); margin:0 0 18px; max-width:70ch; }}
-main {{ max-width:1180px; margin:0 auto; padding:0 20px 60px; }}
-.stats {{ display:flex; flex-wrap:wrap; gap:10px; margin:18px 0 26px; }}
+main {{ max-width:1180px; margin:0 auto; padding:0 clamp(14px, 3vw, 20px) max(50px, env(safe-area-inset-bottom, 0px)); }}
+.stats {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap:10px; margin:18px 0 26px; }}
 .stat {{ background:var(--panel); border:1px solid var(--line); border-radius:10px;
-  padding:10px 14px; min-width:120px; }}
+  padding:10px 14px; }}
 .stat b {{ display:block; font-size:22px; }}
 .stat span {{ color:var(--muted); font-size:12px; text-transform:uppercase;
   letter-spacing:.06em; }}
-.controls {{ display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px; }}
+.controls {{ display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:10px; margin-bottom:18px; }}
 input, select {{ background:var(--panel); color:var(--ink); border:1px solid var(--line);
-  border-radius:8px; padding:9px 12px; font:inherit; }}
-input {{ flex:1; min-width:220px; }}
+  border-radius:8px; padding:9px 12px; font:inherit; width:100%; min-block-size:38px; }}
 section.release {{ margin-bottom:34px; }}
 section.release > h2 {{ font-size:19px; margin:0 0 4px;
-  display:flex; align-items:center; gap:10px; }}
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px; }}
 .pill {{ font-size:12px; font-weight:600; padding:2px 9px; border-radius:999px;
   background:var(--warn); color:#000; }}
 .rulelist {{ margin:6px 0 14px; padding:0; list-style:none; color:var(--muted);
@@ -614,8 +620,9 @@ section.release > h2 {{ font-size:19px; margin:0 0 4px;
 .rulelist li {{ margin:3px 0; }}
 .rulelist code {{ color:var(--ink); }}
 .reports {{ display:block; color:var(--warn); }}
-table {{ width:100%; border-collapse:collapse; background:var(--panel);
-  border:1px solid var(--line); border-radius:10px; overflow:hidden; }}
+.table-wrap {{ container: table-wrap / inline-size; max-inline-size:100%; overflow-x:auto;
+  border:1px solid var(--line); border-radius:10px; background:var(--panel); }}
+table {{ width:100%; border-collapse:collapse; background:var(--panel); }}
 th, td {{ text-align:left; padding:9px 12px; border-bottom:1px solid var(--line);
   vertical-align:top; font-size:14px; }}
 th {{ cursor:pointer; user-select:none; font-size:12px; text-transform:uppercase;
@@ -629,32 +636,33 @@ a:hover {{ text-decoration:underline; }}
 .hit {{ display:block; color:var(--muted); }}
 .empty {{ color:var(--muted); padding:18px; background:var(--panel);
   border:1px solid var(--line); border-radius:10px; }}
-footer {{ max-width:1180px; margin:0 auto; padding:0 20px 50px; color:var(--muted);
+footer {{ max-width:1180px; margin:0 auto; padding:0 clamp(14px, 3vw, 20px) max(50px, env(safe-area-inset-bottom, 0px)); color:var(--muted);
   font-size:13px; }}
 .conf-high {{ color:var(--bad); }} .conf-medium {{ color:var(--warn); }}
 .conf-low {{ color:var(--muted); }}
 .cat {{ font-size:11px; font-weight:600; padding:1px 7px; border-radius:999px;
   border:1px solid var(--line); color:var(--muted); margin-left:6px;
   text-transform:uppercase; letter-spacing:.05em; }}
-.badge {{ font-size:11px; font-weight:600; padding:1px 7px; border-radius:999px;
+.badge {{ font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px;
   border:1px solid var(--line); color:var(--muted); margin-left:6px;
-  display:inline-block; vertical-align:middle; }}
+  display:inline-flex; align-items:center; vertical-align:middle; }}
 .badge-archived {{ color:var(--bad); border-color:var(--bad); }}
 .badge-issue {{ color:var(--warn); border-color:var(--warn); }}
 .badge-pr {{ color:var(--ok); border-color:var(--ok); }}
-.badge-draft {{ color:var(--accent); border-color:var(--accent); background:transparent; cursor:pointer; font-family:inherit; }}
+.badge-draft {{ color:var(--accent); border-color:var(--accent); background:transparent; cursor:pointer; font-family:inherit; min-block-size:24px; }}
 .replacement {{ display:block; color:var(--ok); margin-top:2px; }}
 .hint {{ color:var(--ok); }}
 .stack-panel {{ background:var(--panel); border:1px solid var(--line);
   border-radius:10px; padding:14px 16px; margin:0 0 18px; }}
-.stack-panel summary {{ cursor:pointer; font-weight:600; }}
+.stack-panel summary {{ cursor:pointer; font-weight:600; padding:4px 0; }}
 .stack-panel textarea {{ width:100%; background:var(--bg); color:var(--ink);
   border:1px solid var(--line); border-radius:8px; padding:8px 10px;
   font:inherit; margin:8px 0; resize:vertical; }}
 .stack-actions {{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }}
+.stack-actions select {{ width:auto; min-width:190px; }}
 .stack-actions button {{ background:var(--panel); color:var(--ink);
   border:1px solid var(--line); border-radius:8px; padding:7px 12px;
-  font:inherit; cursor:pointer; }}
+  font:inherit; cursor:pointer; min-block-size:36px; }}
 .stack-actions button:hover {{ border-color:var(--accent); }}
 .verdict {{ margin-top:10px; padding:10px 12px; border-radius:8px;
   border:1px solid var(--line); font-size:13.5px; }}
@@ -671,6 +679,36 @@ details.bucket > summary {{ cursor:pointer; font-size:22px; font-weight:600;
   list-style-position:outside; }}
 details.bucket[open] > summary {{ margin-bottom:16px; }}
 .note {{ color:var(--muted); font-size:13px; margin:0 0 14px; }}
+@media (max-width: 900px) {{
+  .controls {{ grid-template-columns:repeat(3, minmax(0, 1fr)); }}
+  .controls #q {{ grid-column:1 / -1; }}
+}}
+@media (max-width: 540px) {{
+  .controls {{ grid-template-columns:1fr; }}
+  .stack-actions select, .stack-actions button {{ width:100%; }}
+}}
+@container table-wrap (width < 720px) {{
+  .table-wrap {{ border:none; background:transparent; }}
+  table, thead, tbody, tr, td {{ display:block; width:100%; }}
+  thead {{ display:none; }}
+  table {{ background:transparent; }}
+  tr {{ background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:10px 12px; margin-bottom:10px; }}
+  tr:last-child {{ margin-bottom:0; }}
+  td {{ border-bottom:none; padding:5px 0; }}
+  td[data-label]::before {{ content:attr(data-label); display:block; font-size:11px;
+    font-weight:600; text-transform:uppercase; letter-spacing:.05em;
+    color:var(--muted); margin-bottom:2px; }}
+}}
+@media (pointer: coarse) {{
+  input, select, .stack-actions button, .stack-panel summary, details.bucket > summary {{
+    min-block-size:44px;
+  }}
+  .badge-draft {{
+    min-block-size:32px;
+    padding:4px 10px;
+  }}
+}}
 </style>
 </head>
 <body>
@@ -1577,14 +1615,14 @@ def render_html(payload: dict[str, Any]) -> str:
                 f' data-domain="{html.escape(integration["domain"].lower())}"'
                 f' data-repo="{html.escape(integration["full_name"].lower())}"'
                 f' data-card="{html.escape(card_name)}">'
-                f'<td><a href="{html.escape(integration["repo_url"])}">'
+                f'<td data-label="Repository"><a href="{html.escape(integration["repo_url"])}">'
                 f'{html.escape(integration["full_name"])}</a>{badge}{upstream_html}</td>'
-                f'<td class="mono">{html.escape(integration["domain"])}</td>'
-                f'<td class="mono">{html.escape(integration.get("version", ""))}</td>'
-                f'<td data-sort="{int(integration.get("stargazers_count") or 0)}">'
+                f'<td class="mono" data-label="Domain">{html.escape(integration["domain"])}</td>'
+                f'<td class="mono" data-label="Version">{html.escape(integration.get("version", ""))}</td>'
+                f'<td data-sort="{int(integration.get("stargazers_count") or 0)}" data-label="Stars">'
                 f'{integration.get("stargazers_count") or 0}</td>'
-                f'<td data-sort="{len(hits)}" class="conf-{html.escape(best)}">{len(hits)}</td>'
-                f"<td>{detail}</td></tr>"
+                f'<td data-sort="{len(hits)}" class="conf-{html.escape(best)}" data-label="Findings">{len(hits)}</td>'
+                f'<td data-label="Where">{detail}</td></tr>'
             )
 
         return (
@@ -1593,10 +1631,11 @@ def render_html(payload: dict[str, Any]) -> str:
             f'<span class="pill">{len(entries)} '
             f'{"repository" if len(entries) == 1 else "repositories"}</span></h2>'
             f'<ul class="rulelist">{rule_items}</ul>'
+            f'<div class="table-wrap" tabindex="0" role="region" aria-label="{html.escape(f"Affected repositories for {release}")}">'
             "<table><thead><tr>"
-            "<th>Repository</th><th>Domain</th><th>Version</th><th>Stars</th>"
-            "<th>Findings</th><th>Where</th>"
-            "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></section>"
+            '<th scope="col">Repository</th><th scope="col">Domain</th><th scope="col">Version</th><th scope="col">Stars</th>'
+            '<th scope="col">Findings</th><th scope="col">Where</th>'
+            "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div></section>"
         )
 
     # Three ordered buckets by the release's estimated date (#3): what is

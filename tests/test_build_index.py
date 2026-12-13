@@ -744,3 +744,32 @@ def test_source_verified_plugin_and_ambiguous_clean_cards():
     badges = build_badges(payload, findings)
     assert badges["repos"]["thomasloven/lovelace-auto-entities"]["status"] == "clean"
     assert badges["repos"]["owner/config-only"]["status"] == "unverified_minified"
+
+
+def test_render_html_includes_responsive_table_and_accessibility_hooks():
+    payload = build_payload(RULES_DOC, {
+        "schema": 1,
+        "repos": {
+            "owner/repo": {
+                "category": "integration",
+                "domain": "example",
+                "status": "scanned",
+                "files_scanned": 1,
+                "findings": [
+                    {
+                        "rule_id": "core-call-x",
+                        "breaks_in": "2027.5",
+                        "file": "custom_components/example/sensor.py",
+                        "line": 10,
+                        "confidence": "high",
+                    }
+                ],
+            }
+        },
+    }, CATALOG_DOC)
+    page = render_html(payload)
+    assert '<meta name="color-scheme" content="light dark">' in page
+    assert "@container table-wrap" in page
+    assert "@media (pointer: coarse)" in page
+    assert '<div class="table-wrap" tabindex="0" role="region"' in page
+    assert 'data-label="Repository"' in page
