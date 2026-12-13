@@ -693,10 +693,7 @@ def build_report(
             local_hashes = local.get("file_hashes") if isinstance(local.get("file_hashes"), dict) else {}
             if hash_info and local_hashes:
                 pub_files = hash_info["files"]
-                installed_ver = str((repo_info or {}).get("version") or "").strip().lstrip("v")
-                pub_ver = str(hash_info.get("version") or "").strip().lstrip("v")
-                version_ok = not installed_ver or not pub_ver or installed_ver == pub_ver
-                all_match = version_ok and all(
+                all_match = all(
                     pub_files.get(str(fname).lower()) == str(digest).lower()
                     for fname, digest in local_hashes.items()
                 )
