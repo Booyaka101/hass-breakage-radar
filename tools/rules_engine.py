@@ -65,6 +65,7 @@ from __future__ import annotations
 import ast
 import base64
 import binascii
+import hashlib
 import io
 import json
 import posixpath
@@ -99,7 +100,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 24
+ENGINE_VERSION = 25
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -2179,6 +2180,26 @@ def component_path(relative: str) -> str | None:
     return "/".join(parts[index:])
 
 
+def short_sha256(data: bytes) -> str:
+    """Return a compact 16-hex-char SHA-256 prefix for content comparison."""
+    return hashlib.sha256(data).hexdigest()[:16]
+
+
+def tree_digest(entries: Iterable[tuple[str, bytes | str]]) -> str:
+    """Compute a deterministic digest across ``(relative_path, bytes_or_hex)`` pairs."""
+    digest = hashlib.sha256()
+    normalized = []
+    for path, value in entries:
+        item_hash = value if isinstance(value, str) else short_sha256(value)
+        normalized.append((path.replace("\\", "/"), item_hash))
+    for path, item_hash in sorted(normalized):
+        digest.update(path.encode("utf-8", "replace"))
+        digest.update(b"\0")
+        digest.update(item_hash.encode("ascii", "replace"))
+        digest.update(b"\n")
+    return digest.hexdigest()[:16]
+
+
 def _is_js_config_file(path: str) -> bool:
     """True for build/tooling config files rather than card source code."""
     base = path.rsplit("/", 1)[-1].lower()
@@ -2256,6 +2277,7 @@ def iter_tarball_javascript(
     """Yield ``(path, text)`` for scannable JS/TS files inside a repo ``.tar.gz``."""
     js_entries: list[tuple[str, str]] = []
     map_blobs: dict[str, bytes] = {}
+    bundle_hashes: dict[str, tuple[int, str]] = {}
     with tarfile.open(fileobj=io.BytesIO(body), mode="r:gz") as archive:
         for member_count, member in enumerate(archive, 1):
             if member_count > max_members:
@@ -2286,9 +2308,22 @@ def iter_tarball_javascript(
             handle = archive.extractfile(member)
             if handle is None:
                 continue
-            text = handle.read(max_member_bytes + 1)[:max_member_bytes].decode(
-                "utf-8", "replace"
-            )
+            raw_bytes = handle.read(max_member_bytes + 1)
+            if (
+                telemetry is not None
+                and whole_repo
+                and len(raw_bytes) <= max_member_bytes
+                and _is_build_bundle_path(path)
+                and path.endswith((".js", ".mjs", ".cjs"))
+                and not _is_js_config_file(path)
+            ):
+                base = path.rsplit("/", 1)[-1].lower()
+                # Prefer root-level bundle files (depth 0) over nested dist copies.
+                depth = path.count("/")
+                prev = bundle_hashes.get(base)
+                if prev is None or depth < prev[0]:
+                    bundle_hashes[base] = (depth, short_sha256(raw_bytes))
+            text = raw_bytes[:max_member_bytes].decode("utf-8", "replace")
             js_entries.append((path, text))
 
     unminified_paths: list[str] = []
@@ -2323,6 +2358,10 @@ def iter_tarball_javascript(
         telemetry["unminified_paths"] = unminified_paths
         telemetry["unverified_minified_paths"] = unverified_minified_paths
         telemetry["minified_fallback"] = minified_fallback
+        if bundle_hashes:
+            telemetry["bundle_hashes"] = {
+                name: digest for name, (_, digest) in sorted(bundle_hashes.items())[:64]
+            }
 
 
 def apply_minified_js_fallback(

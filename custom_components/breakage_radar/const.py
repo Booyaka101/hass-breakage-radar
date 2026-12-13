@@ -55,6 +55,9 @@ CONF_SCAN_COMPARISON: Final = "scan_comparison"
 CONF_SIDEBAR_PANEL: Final = "sidebar_panel"
 CONF_REMOTE_CARD_SOURCE: Final = "remote_card_source"
 CONF_GITHUB_TOKEN: Final = "github_token"
+CONF_MAX_FILE_SIZE_MB: Final = "max_file_size_mb"
+DEFAULT_MAX_FILE_SIZE_MB: Final = 5
+MAX_FILE_SIZE_MB_CHOICES: Final = (2, 5, 10, 20)
 PANEL_URL_PATH: Final = "breakage-radar"
 PANEL_STATIC_URL: Final = "/breakage_radar_panel"
 

@@ -36,7 +36,10 @@ const GAP_STATE_META = {
 };
 
 const INDEX_MATCH_LABELS = {
-  name_only: "Public index: name match",
+  hash_match: "Public source verified (hash match)",
+  hash_mismatch: "Public index: hash mismatch",
+  name_only: "Public source passed (name match)",
+  unverified: "Public index: unverified (minified)",
   ambiguous: "Public index: ambiguous match",
   zero_files: "Public index: 0 files scanned",
   stale: "Public index: out of date",
@@ -391,7 +394,7 @@ class BreakageRadarPanel extends HTMLElement {
         return `<span class="chip">${escapeHtml(label)}</span>`;
       });
     const remoteHtml = remoteVerified.length
-      ? `<div class="remote-provenance"><span class="muted">Verified via GitHub source archive at installed version:</span><div class="chip-row">${remoteVerified.join("")}</div></div>`
+      ? `<details class="remote-provenance"><summary class="muted">Verified via GitHub source archive at installed version (${remoteVerified.length})</summary><div class="chip-row">${remoteVerified.join("")}</div></details>`
       : "";
 
     return `
@@ -402,8 +405,8 @@ class BreakageRadarPanel extends HTMLElement {
           ${unchecked.length ? `<span class="muted">${escapeHtml(`${unchecked.length} coverage gap${unchecked.length === 1 ? "" : "s"}`)}</span>` : ""}
         </div>
         ${statsHtml}
-        ${remoteHtml}
         ${gapsBodyHtml}
+        ${remoteHtml}
       </section>`;
   }
 
@@ -769,11 +772,15 @@ class BreakageRadarPanel extends HTMLElement {
           margin-top: 14px;
         }
         .remote-provenance {
-          margin-top: 12px;
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
+          margin-top: 14px;
           font-size: 13px;
+        }
+        .remote-provenance summary {
+          cursor: pointer;
+          user-select: none;
+        }
+        .remote-provenance .chip-row {
+          margin-top: 8px;
         }
         .coverage-card .badge-row {
           margin-top: 0;

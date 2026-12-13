@@ -232,7 +232,10 @@ class UpgradePreviewSensor(PreviewEntity):
         for number, row in enumerate(rows[:DETAIL_ROWS], 1):
             kind = " (card)" if row["kind"] == "cards" else ""
             evidence = {
-                "name_only": " Public index match by name only.",
+                "hash_match": " Verified against public source scan by file hash.",
+                "hash_mismatch": " Installed files do not match the public index hash.",
+                "name_only": " Public source scan passed (match by name only).",
+                "unverified": " Public index also skipped minified bundles for this card.",
                 "ambiguous": " Public index match is ambiguous.",
                 "zero_files": " The public index checked no files for this name.",
                 "stale": " Public index match is out of date.",

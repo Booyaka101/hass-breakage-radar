@@ -21,12 +21,14 @@ from .const import (
     CONF_ALERT_WINDOW_DAYS,
     CONF_GITHUB_TOKEN,
     CONF_IGNORED_DOMAINS,
+    CONF_MAX_FILE_SIZE_MB,
     CONF_PREVIEW_TARGET,
     CONF_REMOTE_CARD_SOURCE,
     CONF_REPORT_WINDOW_DAYS,
     CONF_SCAN_COMPARISON,
     CONF_SIDEBAR_PANEL,
     CONF_SNOOZED_DOMAINS,
+    DEFAULT_MAX_FILE_SIZE_MB,
     DOMAIN,
     REPORT_WINDOW_DAYS,
 )
@@ -65,6 +67,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         comparison_enabled=entry.options.get(CONF_SCAN_COMPARISON, False),
         remote_card_source=bool(entry.options.get(CONF_REMOTE_CARD_SOURCE, False)),
         github_token=str(entry.options.get(CONF_GITHUB_TOKEN) or ""),
+        max_file_size_mb=int(entry.options.get(CONF_MAX_FILE_SIZE_MB, DEFAULT_MAX_FILE_SIZE_MB)),
     )
     unsub_logs = coordinator.log_correlator.async_subscribe(hass)
     if unsub_logs is not None:

@@ -476,3 +476,303 @@ def test_build_report_carries_remote_card_provenance_in_findings(sample_index):
     )
     assert report["details"][0]["scanned_version"] == "1.2.3"
     assert report["details"][0]["repository"] == "owner/my-card"
+
+
+def test_partial_card_with_minified_bundle_falls_back_to_remote_archive(
+    monkeypatch, tmp_path, sample_index
+):
+    """Cards with helper JS + minified bundle (#114) verify cleanly via GitHub source."""
+    config_dir = tmp_path / "config"
+    card_dir = config_dir / "www" / "community" / "lovelace-card-tools"
+    card_dir.mkdir(parents=True)
+    # One unminified helper + one minified root bundle produces partial_local (1/2 scanned).
+    (card_dir / "helper.js").write_text("export const ok = 1;\n", encoding="utf-8")
+    (card_dir / "card-tools.js").write_text("x" * 6000 + "\n", encoding="utf-8")
+    storage_dir = config_dir / ".storage"
+    storage_dir.mkdir()
+    (storage_dir / "hacs.repositories").write_text(
+        json.dumps(
+            {
+                "version": "6",
+                "data": {
+                    "1": {
+                        "category": "plugin",
+                        "full_name": "thomasloven/lovelace-card-tools",
+                        "installed": True,
+                        "version_installed": "11",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    sample_index["rules"].append(
+        {
+            "id": "js-device-entries",
+            "kind": "breaking_change",
+            "symbol": "config_entries",
+            "breaks_in": "2027.8",
+            "message": "uses removed field",
+            "source": "https://example.com",
+            "matchable": True,
+            "match": {"type": "js", "token": "config_entries"},
+        }
+    )
+    tarball = _make_tar_gz(
+        {
+            "card-tools.js": b"a" * 6000 + b"\n",
+            "src/main.js": b"export const version = 11;\n",
+        }
+    )
+    fake_session = _FakeSession(
+        lambda url, kw: _FakeResponse(200, tarball)
+        if "codeload.github.com/thomasloven/lovelace-card-tools/tar.gz/refs/tags/11" in url
+        else _FakeResponse(404)
+    )
+    monkeypatch.setattr(
+        "custom_components.breakage_radar.coordinator.async_get_clientsession",
+        lambda _hass: fake_session,
+    )
+    tasks: list = []
+    hass = SimpleNamespace(
+        config=SimpleNamespace(path=lambda *parts: str(config_dir.joinpath(*parts))),
+        states=SimpleNamespace(get=lambda _eid: None),
+        config_entries=SimpleNamespace(async_entries=lambda _d: []),
+        data={},
+        is_stopping=False,
+        async_add_executor_job=lambda func, *args: asyncio.sleep(0, result=func(*args)),
+        async_create_background_task=lambda coro, name=None: (tasks.append(coro), coro)[1],
+    )
+    coord = BreakageRadarCoordinator(hass, remote_card_source=True)
+    coord._fetch_index = lambda: asyncio.sleep(0, result=sample_index)
+
+    async def run():
+        await coord._async_update_data()
+        await tasks.pop()
+
+    asyncio.run(run())
+    assert len(fake_session.calls) == 1
+    assert coord.data["clean_cards"] == ["lovelace-card-tools"]
+    assert coord.data["upgrade_preview"]["full_local_scan"] is True
+
+
+def test_remote_tarball_cap_covers_large_card_archives():
+    from custom_components.breakage_radar.remote_cards import MAX_REMOTE_TARBALL_BYTES
+
+    assert MAX_REMOTE_TARBALL_BYTES >= 64 * 1024 * 1024
+
+
+def test_file_size_limit_default_and_largest_skipped_reporting(tmp_path):
+    """#117: default 5 MB covers 2+ MB files, and smaller limits identify largest skip."""
+    from custom_components.breakage_radar.preview import unchecked_details
+    from custom_components.breakage_radar.scanner import scan_installed
+
+    comp = tmp_path / "maintenance_supporter"
+    comp.mkdir()
+    (comp / "manifest.json").write_text('{"domain": "maintenance_supporter", "version": "1.0.0"}', encoding="utf-8")
+    (comp / "__init__.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (comp / "templates_i18n.py").write_text("#" * 2_200_000 + "\n", encoding="utf-8")
+
+    # Default limit (5 MB) covers 2.2 MB file without gaps.
+    default_scan = scan_installed(str(tmp_path), [], current_version="2026.12")
+    assert default_scan["domains"]["maintenance_supporter"]["skipped_files"] == 0
+
+    # Explicit 1 MB limit records largest skipped file and surfaces it in preview.
+    small_scan = scan_installed(
+        str(tmp_path), [], current_version="2026.12", max_bytes=1_000_000
+    )
+    entry = small_scan["domains"]["maintenance_supporter"]
+    assert entry["file_size_skips"] == 1
+    assert entry["largest_skipped_file"] == "templates_i18n.py"
+    assert entry["largest_skipped_bytes"] > 2_000_000
+
+    coverage = {
+        "integrations": {
+            "rules_matchable": 1,
+            "completed_utc": "now",
+            "index_generated_utc": "idx",
+            "components": {
+                "maintenance_supporter": {**entry, "index_match": "none"},
+            },
+        }
+    }
+    rows = unchecked_details(coverage, "idx", {}, set())
+    assert len(rows) == 1
+    assert "largest: templates_i18n.py, 2.2 MB" in rows[0]["reason"]
+
+
+def test_card_hash_matching_verifies_exact_match_and_flags_mismatches(
+    tmp_path, sample_index
+):
+    """#116 & #112: hash match promotes confidence, mismatch stays not_checked."""
+    import gzip
+
+    from custom_components.breakage_radar.preview import build_preview
+    from custom_components.breakage_radar.scanner import scan_cards
+    from custom_components.breakage_radar.sensor import UpgradePreviewSensor
+    from tools.build_index import build_payload, validate_index
+    from tools.rules_engine import Rule, short_sha256
+    from tools.scan import scan_repo
+
+    bundle_js = b"x" * 6000 + b"\n"
+    src_js = b"export const ok = 1;\n"
+    tarball = _make_tar_gz({"bundle-card.js": bundle_js, "src/main.js": src_js})
+    record, findings = scan_repo(
+        {"full_name": "owner/bundle-card", "category": "plugin", "last_version": "1.0.0"},
+        [
+            Rule(
+                id="js-r",
+                kind="breaking_change",
+                symbol="x",
+                message="m",
+                breaks_in="2027.8",
+                source="https://example.com",
+                match={"type": "js", "token": "notfound"},
+            )
+        ],
+        fetched=(tarball, "refs/tags/1.0.0"),
+    )
+    assert not findings
+    assert record["file_hashes"]["bundle-card.js"] == short_sha256(bundle_js)
+
+    payload = build_payload(
+        rules_doc={
+            "core_version": "2026.12",
+            "rules": [
+                {
+                    "id": "js-r",
+                    "kind": "breaking_change",
+                    "symbol": "x",
+                    "message": "m",
+                    "breaks_in": "2027.8",
+                    "source": "https://example.com",
+                    "matchable": True,
+                    "match": {"type": "js", "token": "notfound"},
+                }
+            ],
+        },
+        catalog_doc={
+            "source": "test",
+            "integrations": [
+                {"full_name": "owner/bundle-card", "category": "plugin"},
+                {"full_name": "other/unverified-card", "category": "plugin"},
+            ],
+        },
+        findings_doc={
+            "repos": {
+                "owner/bundle-card": record,
+                "other/unverified-card": {
+                    "category": "plugin",
+                    "status": "scanned",
+                    "files_scanned": 0,
+                    "skipped_minified": 1,
+                    "findings": [],
+                },
+            }
+        },
+    )
+    assert validate_index(payload) == []
+    assert payload["card_hashes"]["owner/bundle-card"]["files"]["bundle-card.js"] == short_sha256(bundle_js)
+
+    # Matching local minified file (including .gz copy) -> public_index_only + hash_match.
+    community = tmp_path / "www" / "community"
+    (community / "bundle-card").mkdir(parents=True)
+    (community / "bundle-card" / "bundle-card.js").write_bytes(bundle_js)
+    (community / "bundle-card" / "bundle-card.js.gz").write_bytes(gzip.compress(bundle_js))
+    (community / "unverified-card").mkdir(parents=True)
+    (community / "unverified-card" / "card.min.js").write_text("minified();\n", encoding="utf-8")
+
+    local_scan = scan_cards(str(community), payload["rules"], current_version="2026.12")
+    now = datetime.now(UTC)
+    payload["generated_utc"] = now.isoformat()
+    report_match = build_report(
+        payload,
+        {},
+        {"rules_matchable": 1, "domains": {}, "completed_utc": now.isoformat(), "index_generated_utc": payload["generated_utc"]},
+        cards=["bundle-card", "unverified-card"],
+        local_card_scan={**local_scan, "completed_utc": now.isoformat(), "index_generated_utc": payload["generated_utc"]},
+        card_repositories={"bundle-card": {"full_name": "owner/bundle-card", "version": "1.0.0"}},
+        current_version="2026.12",
+    )
+    preview_match = build_preview(
+        report_match["target_findings"],
+        report_match["scan_coverage"],
+        index_generated=payload["generated_utc"],
+        now=now,
+        pending=False,
+        last_scan=now,
+        scan_failed=False,
+    )
+    rows_by_name = {r["name"]: r for r in preview_match["unchecked_details"]}
+    assert rows_by_name["bundle-card"]["state"] == "public_index_only"
+    assert rows_by_name["bundle-card"]["index_match"] == "hash_match"
+    assert rows_by_name["unverified-card"]["state"] == "not_checked"
+    assert rows_by_name["unverified-card"]["index_match"] == "unverified"
+
+    fake_coord = SimpleNamespace(
+        data={"upgrade_preview": preview_match},
+        is_scanning=False,
+        last_update_success=True,
+        entry=SimpleNamespace(entry_id="e1"),
+        index_url="https://example.com/index.json",
+    )
+    attrs = UpgradePreviewSensor(
+        fake_coord, SimpleNamespace(entry_id="e1"), "upgrade_preview"
+    ).extra_state_attributes
+    assert "Verified against public source scan by file hash." in attrs["unchecked_2"]
+    assert "Public index also skipped minified bundles for this card." in attrs["unchecked_1"]
+
+    # Edited local minified file -> downgraded to not_checked + hash_mismatch.
+    (community / "bundle-card" / "bundle-card.js").write_bytes(b"y" * 6000 + b"\n")
+    (community / "bundle-card" / "bundle-card.js.gz").unlink()
+    local_mismatch = scan_cards(str(community), payload["rules"], current_version="2026.12")
+    report_mismatch = build_report(
+        payload,
+        {},
+        {"rules_matchable": 1, "domains": {}, "completed_utc": now.isoformat(), "index_generated_utc": payload["generated_utc"]},
+        cards=["bundle-card"],
+        local_card_scan={**local_mismatch, "completed_utc": now.isoformat(), "index_generated_utc": payload["generated_utc"]},
+        card_repositories={"bundle-card": {"full_name": "owner/bundle-card", "version": "1.0.0"}},
+        current_version="2026.12",
+    )
+    preview_mismatch = build_preview(
+        report_mismatch["target_findings"],
+        report_mismatch["scan_coverage"],
+        index_generated=payload["generated_utc"],
+        now=now,
+        pending=False,
+        last_scan=now,
+        scan_failed=False,
+    )
+    assert preview_mismatch["unchecked_details"][0]["state"] == "not_checked"
+    assert preview_mismatch["unchecked_details"][0]["index_match"] == "hash_mismatch"
+
+
+def test_fetch_release_asset_hashes_extracts_sha256_digests(monkeypatch):
+    import urllib.request
+
+    from tools.scan import _fetch_release_asset_hashes
+
+    payload = {
+        "assets": [
+            {"name": "calendar-card-pro.js", "digest": "sha256:0123456789abcdefdeadbeef"},
+            {"name": "README.md", "digest": "sha256:ffffffffffffffffffffffff"},
+        ]
+    }
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(payload).encode("utf-8")
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=15: _Resp())
+    hashes = _fetch_release_asset_hashes(
+        "alexpfau/calendar-card-pro", "refs/tags/v7.0.0", token="tok"
+    )
+    assert hashes == {"calendar-card-pro.js": "0123456789abcdef"}

@@ -31,6 +31,7 @@ from .const import (
     CONF_ALERT_WINDOW_DAYS,
     CONF_GITHUB_TOKEN,
     CONF_IGNORED_DOMAINS,
+    CONF_MAX_FILE_SIZE_MB,
     CONF_PREVIEW_TARGET,
     CONF_REMOTE_CARD_SOURCE,
     CONF_REPORT_WINDOW_DAYS,
@@ -39,8 +40,10 @@ from .const import (
     CONF_SNOOZE_DAYS,
     CONF_SNOOZE_DOMAINS,
     CONF_SNOOZED_DOMAINS,
+    DEFAULT_MAX_FILE_SIZE_MB,
     DOMAIN,
     INDEX_URL,
+    MAX_FILE_SIZE_MB_CHOICES,
     NAME,
     REPORT_WINDOW_CHOICES,
     REPORT_WINDOW_DAYS,
@@ -183,6 +186,14 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                     domain: active_snoozes.get(domain, until)
                     for domain in selected_snoozes
                 }
+                try:
+                    max_file_size_mb = int(
+                        user_input.get(CONF_MAX_FILE_SIZE_MB, DEFAULT_MAX_FILE_SIZE_MB)
+                    )
+                except (TypeError, ValueError):
+                    max_file_size_mb = DEFAULT_MAX_FILE_SIZE_MB
+                if max_file_size_mb not in MAX_FILE_SIZE_MB_CHOICES:
+                    max_file_size_mb = DEFAULT_MAX_FILE_SIZE_MB
                 return self.async_create_entry(
                     data={
                         CONF_ALERT_WINDOW_DAYS: int(user_input[CONF_ALERT_WINDOW_DAYS]),
@@ -194,6 +205,11 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                         **({CONF_SIDEBAR_PANEL: True} if user_input.get(CONF_SIDEBAR_PANEL) else {}),
                         **({CONF_REMOTE_CARD_SOURCE: True} if user_input.get(CONF_REMOTE_CARD_SOURCE) else {}),
                         **({CONF_GITHUB_TOKEN: token} if token else {}),
+                        **(
+                            {CONF_MAX_FILE_SIZE_MB: max_file_size_mb}
+                            if max_file_size_mb != DEFAULT_MAX_FILE_SIZE_MB
+                            else {}
+                        ),
                     }
                 )
 
@@ -202,6 +218,14 @@ class BreakageRadarOptionsFlow(OptionsFlow):
             CONF_ALERT_WINDOW_DAYS, ALERT_WINDOW_DAYS
         )
         current_report_window = values.get(CONF_REPORT_WINDOW_DAYS, REPORT_WINDOW_DAYS)
+        try:
+            current_max_file_size_mb = int(
+                values.get(CONF_MAX_FILE_SIZE_MB, DEFAULT_MAX_FILE_SIZE_MB)
+            )
+        except (TypeError, ValueError):
+            current_max_file_size_mb = DEFAULT_MAX_FILE_SIZE_MB
+        if current_max_file_size_mb not in MAX_FILE_SIZE_MB_CHOICES:
+            current_max_file_size_mb = DEFAULT_MAX_FILE_SIZE_MB
         current_snoozes = (
             sorted(active_snoozes)
             if user_input is None
@@ -296,6 +320,15 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                     CONF_GITHUB_TOKEN, default=values.get(CONF_GITHUB_TOKEN, ""),
                 ): TextSelector(
                     TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
+                vol.Optional(
+                    CONF_MAX_FILE_SIZE_MB, default=str(current_max_file_size_mb)
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[str(mb) for mb in MAX_FILE_SIZE_MB_CHOICES],
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key=CONF_MAX_FILE_SIZE_MB,
+                    )
                 ),
             }
         )

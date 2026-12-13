@@ -149,10 +149,13 @@ def _scan_coverage(
     zero_file_matches: set[str] = frozenset(),
     *,
     outdated: dict[str, str] | None = None,
+    unverified_matches: set[str] = frozenset(),
+    hash_statuses: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Export local coverage without copying findings or installed source."""
     results = (scan or {}).get(key, {})
     names = sorted(names)
+    hash_statuses = hash_statuses or {}
     return {
         "rules_matchable": (scan or {}).get("rules_matchable") if names else 0,
         "completed_utc": (scan or {}).get("completed_utc") if names else None,
@@ -175,6 +178,7 @@ def _scan_coverage(
                     field: results.get(name, {}).get(field)
                     for field in (
                         "verification_source", "remote_repo", "remote_ref",
+                        "largest_skipped_file", "largest_skipped_bytes",
                     )
                     if results.get(name, {}).get(field) is not None
                 },
@@ -182,7 +186,10 @@ def _scan_coverage(
                 "index_match": (
                     "ambiguous" if name.lower() in ambiguous_matches
                     else "zero_files" if name.lower() in zero_file_matches
-                    else "name_only" if name.lower() in index_matches else "none"
+                    else hash_statuses[name] if name in hash_statuses
+                    else "name_only" if name.lower() in index_matches
+                    else "unverified" if name.lower() in unverified_matches
+                    else "none"
                 ),
             }
             for name in names
@@ -270,6 +277,37 @@ def build_report(
     )
     resolved_card_matches: set[str] = set()
     zero_file_cards = (_index_names(index, "zero_file_card_scans") & index_clean_cards) - affected_by_card.keys()
+    unverified_cards = _index_names(index, "unverified_minified_cards")
+    raw_card_hashes = index.get("card_hashes")
+    card_hashes_by_repo: dict[str, dict[str, Any]] = {}
+    hashes_by_basename: dict[str, list[dict[str, Any]]] = {}
+    if isinstance(raw_card_hashes, dict):
+        for repo_key, info in raw_card_hashes.items():
+            if not isinstance(repo_key, str) or not isinstance(info, dict):
+                continue
+            files = info.get("files")
+            if not isinstance(files, dict) or not files:
+                continue
+            norm_info = {
+                "version": str(info.get("version") or "").strip(),
+                "files": {
+                    str(k).lower(): str(v).lower()
+                    for k, v in files.items()
+                    if isinstance(k, str) and isinstance(v, str) and v
+                },
+            }
+            if not norm_info["files"]:
+                continue
+            repo_lower = repo_key.lower()
+            card_hashes_by_repo[repo_lower] = norm_info
+            base = repo_lower.rsplit("/", 1)[-1]
+            hashes_by_basename.setdefault(base, []).append(norm_info)
+    card_hashes_by_name = {
+        base: items[0]
+        for base, items in hashes_by_basename.items()
+        if len(items) == 1 and base not in ambiguous_cards
+    }
+    card_hash_statuses: dict[str, str] = {}
     seen_cards: set[str] = set()
     for entry in index.get("integrations", []):
         if isinstance(entry, dict) and entry.get("category") == "plugin":
@@ -640,6 +678,30 @@ def build_report(
             if reason:
                 card_reasons[card] = reason
 
+        if (
+            local
+            and not card_scan_reason
+            and local.get("status") == "unknown"
+            and (local.get("files_scanned") or 0) == 0
+            and (card_key in index_clean_cards or card_key in resolved_card_matches or entry is not None)
+        ):
+            hash_info = (
+                card_hashes_by_repo.get(repo_full_name)
+                if repo_full_name
+                else card_hashes_by_name.get(card_key)
+            )
+            local_hashes = local.get("file_hashes") if isinstance(local.get("file_hashes"), dict) else {}
+            if hash_info and local_hashes:
+                pub_files = hash_info["files"]
+                installed_ver = str((repo_info or {}).get("version") or "").strip().lstrip("v")
+                pub_ver = str(hash_info.get("version") or "").strip().lstrip("v")
+                version_ok = not installed_ver or not pub_ver or installed_ver == pub_ver
+                all_match = version_ok and all(
+                    pub_files.get(str(fname).lower()) == str(digest).lower()
+                    for fname, digest in local_hashes.items()
+                )
+                card_hash_statuses[card] = "hash_match" if all_match else "hash_mismatch"
+
     details.sort(
         key=lambda d: (bool(d.get("uncertainty")), parse_version(d["breaks_in"]), d["domain"], d["file"], d["line"])
     )
@@ -752,6 +814,8 @@ def build_report(
                 ambiguous_cards - resolved_card_matches,
                 zero_file_cards,
                 outdated=outdated_cards,
+                unverified_matches=unverified_cards - affected_by_card.keys() - index_clean_cards - resolved_card_matches - zero_file_cards,
+                hash_statuses=card_hash_statuses,
             ),
         },
         "installed_versions": installed,

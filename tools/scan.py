@@ -36,10 +36,14 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import re
 import sys
 import tarfile
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections import deque
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -95,7 +99,7 @@ CODELOAD = "https://codeload.github.com/{full_name}/tar.gz/{ref}"
 MAX_TARBALL_BYTES = 80 * 1024 * 1024
 
 #: Archive selection changes invalidate crawler results independently of matchers.
-SCAN_VERSION = 5
+SCAN_VERSION = 6
 MAX_DECOMPRESSED_BYTES = MAX_SOURCEMAP_BYTES
 
 
@@ -452,6 +456,8 @@ def scan_repo(
     record["syntax_errors"] = len(stats.syntax_errors)
     record["skipped_minified"] = skipped["skipped_minified"]
     record["skipped_vendor"] = skipped["skipped_vendor"]
+    if plugin and js_telemetry.get("bundle_hashes"):
+        record["file_hashes"] = dict(js_telemetry["bundle_hashes"])
     if plugin and skipped["skipped_minified"] > 0 and has_verified_plugin_source(
         js_telemetry.get("unminified_paths", ()),
         js_telemetry.get("unverified_minified_paths", ()),
@@ -468,6 +474,52 @@ def scan_repo(
     ):
         record["release_scan"] = {"version": manifests[0][1]}
     return record, findings
+
+
+_JS_ASSET_SUFFIXES = (".js", ".mjs", ".cjs")
+
+
+def _fetch_release_asset_hashes(
+    full_name: str, ref: str, *, token: str | None
+) -> dict[str, str] | None:
+    """Return ``{basename: short_sha256}`` from GitHub release asset digests, or ``None`` if rate-limited."""
+    if not token or not ref.startswith("refs/tags/"):
+        return {}
+    tag = urllib.parse.quote(ref.removeprefix("refs/tags/"), safe="")
+    url = f"https://api.github.com/repos/{full_name}/releases/tags/{tag}"
+    headers = {
+        "User-Agent": "hass-breakage-radar/1.0.0",
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+    }
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            payload = json.loads(resp.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as err:
+        err.close()
+        if err.code in (403, 429):
+            return None
+        return {}
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return {}
+    if not isinstance(payload, dict):
+        return {}
+    assets = payload.get("assets")
+    if not isinstance(assets, list):
+        return {}
+    hashes: dict[str, str] = {}
+    for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        name = str(asset.get("name") or "").strip().lower()
+        digest = str(asset.get("digest") or "").strip().lower()
+        if not name.endswith(_JS_ASSET_SUFFIXES) or not digest.startswith("sha256:"):
+            continue
+        hex_part = digest.removeprefix("sha256:")
+        if len(hex_part) >= 16:
+            hashes[name] = hex_part[:16]
+    return dict(sorted(hashes.items())[:64])
 
 
 def prune_retired_findings(repos: dict[str, Any], active_ids: set[str]) -> int:
@@ -737,6 +789,8 @@ def main(argv: list[str] | None = None) -> int:
     stopped_early = False
 
     cache_dir = None if args.no_tarball_cache else (args.tarball_cache or TARBALL_CACHE_DIR)
+    release_asset_budget_exhausted = False
+    gh_token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if cache_dir is not None:
         # CI keeps no cache, so this only bites on a maintainer's machine --
         # exactly where the copies the owner asked to have deleted live.
@@ -772,6 +826,32 @@ def main(argv: list[str] | None = None) -> int:
         if "release_scan" in record:
             record["release_scan"]["rules_hash"] = rhash
         previous = repos.get(full_name)
+        if (
+            record.get("category") == "plugin"
+            and record.get("status") == "scanned"
+            and record.get("ref", "").startswith("refs/tags/")
+        ):
+            cached_assets = None
+            if (
+                previous
+                and previous.get("release_asset_hashes_ref") == record["ref"]
+                and isinstance(previous.get("release_asset_hashes"), dict)
+            ):
+                cached_assets = previous["release_asset_hashes"]
+            elif not args.no_upstream and not release_asset_budget_exhausted:
+                fetched_assets = _fetch_release_asset_hashes(
+                    full_name, record["ref"], token=gh_token
+                )
+                if fetched_assets is None:
+                    release_asset_budget_exhausted = True
+                else:
+                    cached_assets = fetched_assets
+            if cached_assets is not None:
+                record["release_asset_hashes"] = cached_assets
+                record["release_asset_hashes_ref"] = record["ref"]
+                merged = {**(record.get("file_hashes") or {}), **cached_assets}
+                if merged:
+                    record["file_hashes"] = dict(sorted(merged.items())[:64])
         if (
             previous
             and previous.get("upstream")

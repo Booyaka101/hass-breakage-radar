@@ -163,11 +163,20 @@ def test_the_catalogue_drops_a_withdrawn_repository(tmp_path, monkeypatch):
 
     monkeypatch.setattr(catalog_module, "http_get_json", fake_get_json)
     output = tmp_path / "catalog.json"
+    empty_extra = tmp_path / "extra.json"
+    empty_extra.write_text('{"repositories": []}', encoding="utf-8")
     excluded_path = _excluded_file(tmp_path)
     excluded_path.write_text(excluded_path.read_text(encoding="utf-8"), encoding="utf-8-sig")
     assert (
         catalog_main(
-            ["--output", str(output), "--excluded", str(excluded_path)]
+            [
+                "--output",
+                str(output),
+                "--excluded",
+                str(excluded_path),
+                "--extra",
+                str(empty_extra),
+            ]
         )
         == 0
     )

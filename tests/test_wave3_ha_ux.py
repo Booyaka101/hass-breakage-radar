@@ -574,7 +574,14 @@ def test_panel_renders_full_coverage_breakdown_and_escapes_html(repo_root):
             "name": f"card-gap-{i}",
             "state": "not_checked" if i < 4 else ("partial_local" if i < 8 else "public_index_only"),
             "reason": "0/2 files checked. Only minified bundles were available to scan",
-            "index_match": "none" if i < 4 else ("ambiguous" if i == 4 else "name_only"),
+            "index_match": (
+                "unverified" if i == 0
+                else "hash_mismatch" if i == 1
+                else "none" if i < 4
+                else "ambiguous" if i == 4
+                else "hash_match" if i == 8
+                else "name_only"
+            ),
             "has_local_source": True,
         }
         for i in range(16)
@@ -671,7 +678,10 @@ process.stdout.write(el.shadowRoot.innerHTML);
     assert "17 coverage gaps" in html
     for i in range(16):
         assert f"card-gap-{i}" in html
-    assert "Public index: name match" in html
+    assert "Public source verified (hash match)" in html
+    assert "Public index: hash mismatch" in html
+    assert "Public index: unverified (minified)" in html
+    assert "Public source passed (name match)" in html
     assert "Public index: ambiguous match" in html
     assert "Local files found" in html
     assert "Integration" in html
@@ -681,3 +691,4 @@ process.stdout.write(el.shadowRoot.innerHTML);
     assert "<img src=x" not in html
     assert "Verified via GitHub source archive at installed version" in html
     assert "custom-remote-card (owner/custom-remote-card@1.2.3)" in html
+    assert html.index("</table>") < html.index('<details class="remote-provenance">')
