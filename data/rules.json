@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-12T03:26:14Z",
+  "generated_utc": "2026-12-13T03:27:54Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "e4a3138843b9a0a385ad7bb7b15bd33a3f666dc8e113c53bb982d6689856baa0",
+  "core_tarball_sha256": "a79683aa8445fafc2a455069a26e6a9eb74b79548748438b00bfa269e37b51a4",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 621,
-    "future": 583,
+    "total": 619,
+    "future": 581,
     "matchable_future": 497,
-    "core_files_scanned": 11299,
+    "core_files_scanned": 11300,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
     "retained": 14,
-    "from_core_ast": 571,
+    "from_core_ast": 569,
     "from_manual": 50,
     "from_blog": 0
   },
@@ -829,34 +829,6 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/saj/sensor.py#L112"
     },
     {
-      "id": "core-issue-smtp-deprecated-yaml-2027.1",
-      "kind": "issue",
-      "symbol": "deprecated_yaml",
-      "message": "`smtp` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.1.",
-      "breaks_in": "2027.1",
-      "source": "homeassistant/components/smtp/issue.py:24",
-      "origin": "core-ast",
-      "confidence": "medium",
-      "matchable": false,
-      "expired": false,
-      "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/smtp/issue.py#L24"
-    },
-    {
-      "id": "core-issue-smtp-deprecated-yaml-import-issue-error-2027.1",
-      "kind": "issue",
-      "symbol": "deprecated_yaml_import_issue_error",
-      "message": "`smtp` raises the `deprecated_yaml_import_issue_error` repair issue, and the configuration it reports stops working in Home Assistant 2027.1.",
-      "breaks_in": "2027.1",
-      "source": "homeassistant/components/smtp/issue.py:39",
-      "origin": "core-ast",
-      "confidence": "medium",
-      "matchable": false,
-      "expired": false,
-      "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/smtp/issue.py#L39"
-    },
-    {
       "id": "core-issue-swisscom-deprecated-yaml-import-issue-credentials-required-2027.1",
       "kind": "issue",
       "symbol": "deprecated_yaml_import_issue_credentials_required",
@@ -1315,13 +1287,13 @@
       "symbol": "deprecated_notify_action",
       "message": "`smtp` raises the `deprecated_notify_action` repair issue, and the configuration it reports stops working in Home Assistant 2027.3.",
       "breaks_in": "2027.3",
-      "source": "homeassistant/components/smtp/issue.py:60",
+      "source": "homeassistant/components/smtp/issue.py:12",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/smtp/issue.py#L60"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/smtp/issue.py#L12"
     },
     {
       "id": "core-issue-volkszaehler-deprecated-yaml-2027.3",
@@ -13800,5 +13772,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-12T03:26:14Z"
+  "blog_merged_utc": "2026-12-13T03:27:54Z"
 }
