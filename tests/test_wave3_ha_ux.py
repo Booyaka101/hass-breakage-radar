@@ -698,3 +698,49 @@ process.stdout.write(el.shadowRoot.innerHTML);
     assert 'data-label="Component"' in html
     assert 'role="region"' in html
     assert 'aria-label="Search integrations, cards, file paths, rules, or messages"' in html
+    assert "<ha-menu-button>" not in html
+
+
+def test_panel_renders_menu_button_only_when_narrow_and_syncs_props(repo_root):
+    js_path = repo_root / "custom_components" / "breakage_radar" / "frontend" / "breakage-radar-panel.js"
+    driver = """
+const fs = require("fs");
+let registeredCtor = null;
+const menuEl = { hass: null, narrow: false };
+global.HTMLElement = class {
+  attachShadow() {
+    this.shadowRoot = {
+      innerHTML: "",
+      getElementById() { return null; },
+      querySelector(sel) { return sel === "ha-menu-button" ? menuEl : null; },
+      querySelectorAll() { return []; },
+    };
+    return this.shadowRoot;
+  }
+};
+global.customElements = {
+  get() { return undefined; },
+  define(_name, ctor) { registeredCtor = ctor; },
+};
+eval(fs.readFileSync(process.env.PANEL_JS, "utf8"));
+const el = new registeredCtor();
+const fakeHass = { states: {}, callWS: async () => ({}) };
+el.narrow = true;
+const narrowHtml = el.shadowRoot.innerHTML;
+el.hass = fakeHass;
+process.stdout.write(JSON.stringify({
+  hasMenu: narrowHtml.includes("<ha-menu-button></ha-menu-button>"),
+  hassSynced: menuEl.hass === fakeHass,
+  narrowSynced: menuEl.narrow === true,
+}));
+"""
+    proc = subprocess.run(
+        ["node", "-e", driver],
+        env={**os.environ, "PANEL_JS": str(js_path)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads(proc.stdout)
+    assert result == {"hasMenu": True, "hassSynced": True, "narrowSynced": True}
