@@ -70,9 +70,9 @@ function safeWebUrl(value) {
   return "";
 }
 
-function formatShortTimestamp(iso) {
+function formatShortTimestamp(iso, fallback = "Not yet") {
   if (!iso || typeof iso !== "string") {
-    return "Never";
+    return fallback;
   }
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
@@ -479,6 +479,21 @@ class BreakageRadarPanel extends HTMLElement {
 
     const scanButtonId = payload?.scan_button_entity_id || "button.breakage_radar_scan_now";
     const isScanning = Boolean(payload?.is_scanning);
+    const lastScan = preview.last_scan ?? payload?.last_scan ?? null;
+    const lastCompleteCheck = preview.last_complete_check ?? payload?.last_complete_check ?? null;
+    const coverageState = preview.coverage_state || (isScanning ? "checking" : "");
+    const lastScanText = formatShortTimestamp(lastScan, "Not yet");
+    const fullCoverageText = lastCompleteCheck
+      ? formatShortTimestamp(lastCompleteCheck, "Not yet")
+      : coverageState && coverageState !== "complete" && coverageState !== "checking"
+        ? `Not reached (${coverageState})`
+        : "Not yet";
+    const lastScanValueHtml = lastScan
+      ? `<time datetime="${escapeHtml(lastScan)}">${escapeHtml(lastScanText)}</time>`
+      : escapeHtml(lastScanText);
+    const fullCoverageValueHtml = lastCompleteCheck
+      ? `<time datetime="${escapeHtml(lastCompleteCheck)}">${escapeHtml(fullCoverageText)}</time>`
+      : escapeHtml(fullCoverageText);
 
     const statusBanner = this._error
       ? `<div class="banner banner-error" role="alert">${escapeHtml(this._error)}</div>`
@@ -644,7 +659,13 @@ class BreakageRadarPanel extends HTMLElement {
           display: flex;
           flex-wrap: wrap;
           align-items: center;
-          gap: 10px;
+          gap: 10px 14px;
+        }
+        .scan-meta {
+          display: inline-flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px 14px;
         }
         .filters {
           display: grid;
@@ -962,7 +983,10 @@ class BreakageRadarPanel extends HTMLElement {
               <span class="badge ${verdictClass}">${escapeHtml(verdictLabel)}</span>
               <span class="muted">Target release: <strong>${escapeHtml(targetRelease)}</strong></span>
               ${payload?.core_update_version ? `<span class="badge badge-info">HA Core update ${escapeHtml(payload.core_update_version)}</span>` : ""}
-              <span class="muted">Last full scan: ${escapeHtml(formatShortTimestamp(preview.last_complete_check))}</span>
+              <div class="scan-meta">
+                <span class="muted">Last scan: <strong>${lastScanValueHtml}</strong></span>
+                <span class="muted">Full coverage: <strong>${fullCoverageValueHtml}</strong></span>
+              </div>
             </div>
             <div class="summary-grid">
               <div class="stat">

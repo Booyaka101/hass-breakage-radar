@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.29.3 - 2026-12-13
+
+- **Scan status wording, card file cap, & asset-only directories (`custom_components/breakage_radar/panel.py`, `frontend/breakage-radar-panel.js`, `scanner.py`, `coordinator.py`, `discovery.py`, `tools/check_local.py`)**: Expose `last_scan` and `last_complete_check` in the WebSocket panel payload and render `Last scan` alongside honest `Full coverage: Not reached (<state>)` / `Not yet` status instead of `"Last full scan: Never"`, raise default card scan limits (`scan_cards` `max_files` and `CARD_MAX_FILES`) from `100` to `600`, allow clean GitHub source archive scans to supersede local `file_count_skips` (recording remote provenance and reason notes when local truncation prevents promotion), and skip readable asset-only `www/community/` directories (such as image-only folders not referenced in `lovelace_resources`) while keeping unreadable paths fail-closed. (#123, #124)
+
 ## 1.29.2 - 2026-12-13
 
 - **Narrow-screen sidebar menu button (`custom_components/breakage_radar/frontend/breakage-radar-panel.js`)**: Render `<ha-menu-button>` inside the panel header when `narrow` is `true` and keep its `.hass` and `.narrow` properties synchronized across updates so mobile portrait users can open the Home Assistant sidebar cleanly. (#121, #122)

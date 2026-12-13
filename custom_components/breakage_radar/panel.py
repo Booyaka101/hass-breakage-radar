@@ -99,6 +99,17 @@ def build_ws_report_payload(
 ) -> dict[str, Any]:
     """Assemble the admin-only WebSocket payload without sensor attribute truncation."""
     report = getattr(coordinator, "data", None) or {}
+    preview = report.get("upgrade_preview") or {}
+    last_scan = preview.get("last_scan")
+    if last_scan is None:
+        coord_last_scan = getattr(coordinator, "_last_scan", None)
+        if hasattr(coord_last_scan, "isoformat"):
+            last_scan = coord_last_scan.isoformat()
+    last_complete_check = preview.get("last_complete_check")
+    if last_complete_check is None:
+        coord_last_complete = getattr(coordinator, "_last_complete_check", None)
+        if hasattr(coord_last_complete, "isoformat"):
+            last_complete_check = coord_last_complete.isoformat()
     effective_ignored = report.get("repair_ignored_domains") or ()
     correlator = getattr(coordinator, "log_correlator", None)
     runtime_activity = (
@@ -110,7 +121,10 @@ def build_ws_report_payload(
         "configured": True,
         "has_report": bool(report),
         "report": report,
-        "upgrade_preview": report.get("upgrade_preview") or {},
+        "upgrade_preview": preview,
+        "last_scan": last_scan,
+        "last_complete_check": last_complete_check,
+        "full_local_scan": bool(preview.get("full_local_scan", False)),
         "impact": report.get("impact") or {},
         "runtime_activity": runtime_activity,
         "available_updates": report.get("available_updates") or {},

@@ -1001,6 +1001,9 @@ def test_findings_are_ordered_by_release_not_by_text(
 
 
 def test_limits_match_scanner_parity():
+    import inspect
+
+    from custom_components.breakage_radar.scanner import scan_cards, scan_installed
     from tools.check_local import (
         CARD_MAX_BYTES,
         CARD_MAX_FILES,
@@ -1011,8 +1014,10 @@ def test_limits_match_scanner_parity():
 
     assert MAX_FILES == 600
     assert MAX_BYTES == 5_000_000
-    assert CARD_MAX_FILES == 100
+    assert CARD_MAX_FILES == 600
     assert CARD_MAX_BYTES == 5_000_000
+    assert inspect.signature(scan_installed).parameters["max_files"].default == MAX_FILES
+    assert inspect.signature(scan_cards).parameters["max_files"].default == CARD_MAX_FILES
     assert {"test", "tests", "testing", "fixtures", "__tests__", "__fixtures__"} <= TEST_DIRECTORIES
 
 

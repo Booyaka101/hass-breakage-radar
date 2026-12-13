@@ -84,7 +84,7 @@ SARIF_SCHEMA_URL = "https://json.schemastore.org/sarif-2.1.0.json"
 #: Mirrors the integration's own caps (scanner.py) so local and HA scans agree.
 MAX_FILES = 600
 MAX_BYTES = 5_000_000
-CARD_MAX_FILES = 100
+CARD_MAX_FILES = 600
 CARD_MAX_BYTES = 5_000_000
 
 #: How far ahead ``--fail-on imminent`` still counts as imminent. The board

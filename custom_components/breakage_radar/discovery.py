@@ -211,18 +211,32 @@ def read_hacs_repositories(hacs_path: str) -> dict[str, dict[str, str]]:
 
 
 def _dir_has_card_source(directory: str) -> bool:
-    """True when ``directory`` contains at least one JS/TS card file."""
-    for root, dirnames, filenames in os.walk(directory, followlinks=False):
-        dirnames[:] = [
-            d
-            for d in dirnames
-            if d not in CARD_VENDOR_DIRECTORIES
-            and not d.startswith(".")
-            and not os.path.islink(os.path.join(root, d))
-        ]
+    """True when ``directory`` has a JS/TS card file or cannot be fully read."""
+    had_error = False
+
+    def _on_error(_err: OSError) -> None:
+        nonlocal had_error
+        had_error = True
+
+    for root, dirnames, filenames in os.walk(
+        directory, onerror=_on_error, followlinks=False
+    ):
+        if had_error:
+            return True
+        kept_dirs: list[str] = []
+        for d in dirnames:
+            if d in CARD_VENDOR_DIRECTORIES or d.startswith("."):
+                continue
+            try:
+                if os.path.islink(os.path.join(root, d)):
+                    continue
+            except OSError:
+                return True
+            kept_dirs.append(d)
+        dirnames[:] = kept_dirs
         if any(_is_card_source_name(name) for name in filenames):
             return True
-    return False
+    return had_error
 
 
 def _resolve_resource_location(
@@ -279,6 +293,9 @@ def discover_card_inventory(
     lovelace_entries = (
         read_lovelace_resources(lovelace_resources_path) if lovelace_resources_path else []
     )
+    referenced_community = {
+        entry["card_name"] for entry in lovelace_entries if entry["kind"] == "community"
+    }
     referenced_www = {
         entry["card_name"] for entry in lovelace_entries if entry["kind"] == "www"
     }
@@ -294,15 +311,16 @@ def discover_card_inventory(
 
     for entry in community_entries:
         try:
-            if entry.name.startswith("."):
+            if entry.name.startswith(".") or entry.name in IGNORED_DIRECTORIES:
                 continue
             if entry.is_dir():
-                locations[entry.name] = {
-                    "path": entry.path,
-                    "root_prefix": f"www/community/{entry.name}",
-                    "is_file": False,
-                }
-                seen_realpaths.add(os.path.realpath(entry.path))
+                if entry.name in referenced_community or _dir_has_card_source(entry.path):
+                    locations[entry.name] = {
+                        "path": entry.path,
+                        "root_prefix": f"www/community/{entry.name}",
+                        "is_file": False,
+                    }
+                    seen_realpaths.add(os.path.realpath(entry.path))
             elif entry.is_file() and _is_card_source_name(entry.name):
                 name = _card_name_from_filename(entry.name)
                 if name not in locations:
@@ -313,6 +331,7 @@ def discover_card_inventory(
                     }
                     seen_realpaths.add(os.path.realpath(entry.path))
         except OSError:
+            discovery_incomplete = True
             continue
 
     if www_dir:
@@ -353,6 +372,7 @@ def discover_card_inventory(
                         }
                         seen_realpaths.add(real)
             except OSError:
+                discovery_incomplete = True
                 continue
 
     for res in lovelace_entries:

@@ -824,9 +824,11 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for name, local_res in cards.items():
             if not isinstance(local_res, dict):
                 continue
-            # Also cover partial cards (e.g. local helper + minified bundle) so
-            # source-verified GitHub archives close the remaining gap cleanly.
-            if (local_res.get("skipped_minified") or 0) <= 0:
+            # Also cover partial/truncated cards (e.g. local helper + minified bundle
+            # or file-count cap) so source-verified GitHub archives close the gap.
+            if (local_res.get("skipped_minified") or 0) <= 0 and (
+                local_res.get("file_count_skips") or 0
+            ) <= 0:
                 continue
             if local_res.get("status") not in ("unknown", "affected"):
                 continue
@@ -913,42 +915,63 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     ) -> bool:
         """Promote a verified remote card result when safe, else record skip context."""
         local_res = cards[name]
-        has_non_minified_skips = bool(
+        has_blocking_skips = bool(
             local_res.get("file_size_skips")
-            or local_res.get("file_count_skips")
             or local_res.get("unparsed_files")
             or local_res.get("skipped_compressed")
+            or local_res.get("unreadable_directories")
         )
         can_replace = (
             (
                 result.get("status") == "clean"
                 and local_res.get("status") == "unknown"
-                and not has_non_minified_skips
+                and not has_blocking_skips
             )
             or result.get("status") == "affected"
         )
         if can_replace:
             cards[name] = result
             return True
-        if result.get("reason"):
-            cls._note_remote_skip(
-                local_res,
-                result.get("remote_repo"),
-                result.get("remote_ref"),
-                result["reason"],
+        note = result.get("reason") or ""
+        if result.get("status") == "clean" and not note:
+            note = (
+                "GitHub source clean, but local findings remain"
+                if local_res.get("status") == "affected" and not has_blocking_skips
+                else "GitHub source clean, but local scan truncated"
             )
+        cls._note_remote_skip(
+            local_res,
+            result.get("remote_repo"),
+            result.get("remote_ref"),
+            note,
+            verification_source=(
+                result.get("verification_source")
+                if result.get("status") in ("clean", "affected")
+                else None
+            ),
+        )
         return False
 
     @staticmethod
     def _note_remote_skip(
-        local_res: dict[str, Any], repo: str | None, ref: str | None, reason: str
+        local_res: dict[str, Any],
+        repo: str | None,
+        ref: str | None,
+        reason: str,
+        *,
+        verification_source: str | None = None,
     ) -> None:
         if repo:
             local_res["remote_repo"] = repo
         if ref:
             local_res["remote_ref"] = ref.removeprefix("refs/tags/")
+        if verification_source:
+            local_res["verification_source"] = verification_source
         if reason:
-            local_res["reason"] = f"{local_res.get('reason', '')} ({reason})".strip()
+            existing = local_res.get("reason", "")
+            note = f"({reason})"
+            if note not in existing:
+                local_res["reason"] = f"{existing} {note}".strip()
 
     @staticmethod
     def _recompute_card_totals(card_scan: dict[str, Any]) -> None:
