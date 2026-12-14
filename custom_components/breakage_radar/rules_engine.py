@@ -100,7 +100,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 25
+ENGINE_VERSION = 26
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -2052,20 +2052,29 @@ _BUILD_DIRECTORIES = frozenset({"dist", "build", "out", "release", "www"})
 
 
 def looks_minified_js(path: str, text: str) -> bool:
-    """A ``.min.js`` name or a bundler-length line. Skipped and counted by the
-    callers, because matching a 200 KB single-line bundle proves nothing about
-    which source line is responsible."""
+    """A ``.min.js`` name or minified bundler output. Skipped and counted by
+    the callers, because matching a 200 KB single-line bundle proves nothing
+    about which source line is responsible."""
     if _basename(path).endswith(".min.js"):
         return True
-    for line in text.split("\n"):
-        if len(line) <= JS_MAX_LINE_LENGTH:
-            continue
-        cleaned = _DATA_SVG_URI_RE.sub(
-            r"\1\1", _DATA_BASE64_URI_RE.sub("", line)
-        ).strip()
-        if len(cleaned) > JS_MAX_LINE_LENGTH:
-            return True
-    return False
+    if max((len(line) for line in text.splitlines()), default=0) <= JS_MAX_LINE_LENGTH:
+        return False
+    cleaned = _DATA_SVG_URI_RE.sub(r"\1\1", _DATA_BASE64_URI_RE.sub("", text))
+    if max((len(line) for line in cleaned.splitlines()), default=0) <= JS_MAX_LINE_LENGTH:
+        return False
+    stripped = strip_js_comments(cleaned)
+    code_lines = [line for line in stripped.splitlines() if line.strip()]
+    long_lines = [line for line in code_lines if len(line) > JS_MAX_LINE_LENGTH]
+    if not long_lines:
+        return False
+    total_chars = sum(len(line) for line in code_lines)
+    long_chars = sum(len(line) for line in long_lines)
+    non_long = [line for line in code_lines if len(line) <= JS_MAX_LINE_LENGTH]
+    return (
+        long_chars / total_chars >= 0.5
+        or len(long_lines) / len(code_lines) >= 0.1
+        or (bool(non_long) and sum(len(line) for line in non_long) / len(non_long) > 500)
+    )
 
 
 def normalize_sourcemap_path(

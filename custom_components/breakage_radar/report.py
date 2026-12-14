@@ -678,26 +678,62 @@ def build_report(
             if reason:
                 card_reasons[card] = reason
 
-        if (
-            local
-            and not card_scan_reason
-            and local.get("status") == "unknown"
-            and (local.get("files_scanned") or 0) == 0
-            and (card_key in index_clean_cards or card_key in resolved_card_matches or entry is not None)
-        ):
-            hash_info = (
-                card_hashes_by_repo.get(repo_full_name)
-                if repo_full_name
-                else card_hashes_by_name.get(card_key)
-            )
-            local_hashes = local.get("file_hashes") if isinstance(local.get("file_hashes"), dict) else {}
-            if hash_info and local_hashes:
-                pub_files = hash_info["files"]
-                all_match = all(
-                    pub_files.get(str(fname).lower()) == str(digest).lower()
-                    for fname, digest in local_hashes.items()
+        if local and not card_scan_reason:
+            if local.get("remote_hash_mismatch") or local.get("file_hash_conflict"):
+                card_hash_statuses[card] = "hash_mismatch"
+            elif (
+                local.get("status") in ("unknown", "partial")
+                and (card_key in index_clean_cards or card_key in resolved_card_matches or entry is not None)
+            ):
+                hash_info = (
+                    card_hashes_by_repo.get(repo_full_name)
+                    if repo_full_name
+                    else card_hashes_by_name.get(card_key)
                 )
-                card_hash_statuses[card] = "hash_match" if all_match else "hash_mismatch"
+                local_hashes = (
+                    local.get("file_hashes")
+                    if isinstance(local.get("file_hashes"), dict)
+                    else {}
+                )
+                minified_hashes = (
+                    local.get("minified_file_hashes")
+                    if isinstance(local.get("minified_file_hashes"), dict)
+                    else {}
+                )
+                local_version = str((repo_info or {}).get("version") or "").strip().lstrip("vV")
+                entry_version = str((hash_info or {}).get("version") or "").strip().lstrip("vV")
+                version_compatible = not (
+                    local_version and entry_version and local_version != entry_version
+                )
+                if hash_info and version_compatible and (minified_hashes or local_hashes):
+                    pub_files = hash_info["files"]
+                    norm_local = {
+                        str(fname).lower(): str(digest).lower()
+                        for fname, digest in local_hashes.items()
+                    }
+                    norm_min = {
+                        str(fname).lower(): str(digest).lower()
+                        for fname, digest in minified_hashes.items()
+                    }
+                    overlap_mismatch = any(
+                        pub_files[fname] != digest
+                        for fname, digest in norm_local.items()
+                        if fname in pub_files
+                    )
+                    if (local.get("files_scanned") or 0) == 0:
+                        required = norm_min or norm_local
+                        all_match = not overlap_mismatch and all(
+                            pub_files.get(fname) == digest
+                            for fname, digest in required.items()
+                        )
+                        card_hash_statuses[card] = (
+                            "hash_match" if all_match else "hash_mismatch"
+                        )
+                    elif overlap_mismatch or any(
+                        pub_files.get(fname) != digest
+                        for fname, digest in norm_min.items()
+                    ):
+                        card_hash_statuses[card] = "hash_mismatch"
 
     details.sort(
         key=lambda d: (bool(d.get("uncertainty")), parse_version(d["breaks_in"]), d["domain"], d["file"], d["line"])

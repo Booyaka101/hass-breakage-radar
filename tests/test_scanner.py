@@ -934,3 +934,70 @@ def test_scanner_handles_unminified_js_and_js_gz_with_data_uri(tmp_path):
     assert result["status"] == "clean"
     assert result["files_scanned"] == 2
     assert result["skipped_minified"] == 0
+
+
+def test_scanner_handles_readable_card_with_long_templates_and_flags_bundles(tmp_path):
+    """Issue #126: readable .js + .js.gz cards with long HTML/CSS templates scan cleanly,
+    while true minified bundles (banner, ESM+chunk, packed multi-line) remain skipped."""
+    import gzip
+
+    from custom_components.breakage_radar.scanner import scan_cards
+
+    community = tmp_path / "www" / "community"
+    readable_dir = community / "statistics-graph-chart-card"
+    readable_dir.mkdir(parents=True)
+
+    long_tpl = (
+        "const tpl = html`<div class=\"card\">"
+        + ("<span>row</span>" * 400)
+        + "</div>`;"
+    )
+    long_css = "const style = css`/* comment */" + (".cell{padding:4px}" * 350) + "`;"
+    short_body = "\n".join(
+        f"  const metricValue_{i} = state.values[{i}] ?? 0;" for i in range(1000)
+    )
+    readable_src = "\n".join(
+        [
+            "import { LitElement, html, css } from 'lit';",
+            long_css,
+            short_body,
+            long_tpl,
+            "export const ready = true;",
+        ]
+    )
+    (readable_dir / "statistics-graph-chart-card.js").write_text(
+        readable_src, encoding="utf-8"
+    )
+    (readable_dir / "statistics-graph-chart-card.js.gz").write_bytes(
+        gzip.compress(readable_src.encode("utf-8"))
+    )
+
+    rules = [
+        {
+            "id": "js-test",
+            "breaks_in": "2027.8",
+            "match": {"type": "js", "token": "config_entries"},
+        }
+    ]
+    all_cards = scan_cards(str(community), rules, current_version="2026.9")["cards"]
+    readable_res = all_cards["statistics-graph-chart-card"]
+    assert readable_res["status"] == "clean"
+    assert readable_res["files_scanned"] == 2
+    assert readable_res["skipped_minified"] == 0
+
+    banner = "\n".join(["/* License"] + [f" * line {i}" for i in range(30)] + [" */"])
+    bundles = {
+        "banner-bundle": banner + "\n" + ("var x=1;" * 900),
+        "esm-bundle": 'import{LitElement as t}from"lit";\n' + ("var e=1;" * 900),
+        "packed-bundle": "\n".join([("c=3;" * 200) for _ in range(25)] + ["d=4;" * 1400]),
+    }
+    for name, content in bundles.items():
+        d = community / name
+        d.mkdir(parents=True)
+        (d / f"{name}.js").write_text(content, encoding="utf-8")
+
+    bundle_results = scan_cards(str(community), rules, current_version="2026.9")["cards"]
+    for name in bundles:
+        res = bundle_results[name]
+        assert res["status"] == "unknown"
+        assert res["skipped_minified"] == 1

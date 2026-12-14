@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
+import urllib.parse
 from typing import Any
 
 import aiohttp
@@ -139,13 +141,7 @@ async def async_fetch_card_archive(
                     }
                 if status == 404:
                     continue
-                if status == 429 or (
-                    status == 403
-                    and (
-                        resp_headers.get("X-RateLimit-Remaining") == "0"
-                        or "Retry-After" in resp_headers
-                    )
-                ):
+                if _is_rate_limit_response(status, resp_headers):
                     retry_after = _parse_retry_after(resp_headers)
                     return {
                         "status": "rate_limited",
@@ -185,3 +181,91 @@ async def async_fetch_card_archive(
         "retry_after": 0,
         "reason": f"GitHub source archive not found for {full_name}@{refs[0].removeprefix('refs/tags/')}",
     }
+
+
+_JS_ASSET_SUFFIXES = (".js", ".mjs", ".cjs")
+_MAX_RELEASE_JSON_BYTES = 2 * 1024 * 1024
+
+
+def _is_rate_limit_response(status: int, headers: Any) -> bool:
+    return status == 429 or (
+        status == 403
+        and (
+            headers.get("X-RateLimit-Remaining") == "0"
+            or "Retry-After" in headers
+        )
+    )
+
+
+async def async_fetch_release_asset_hashes(
+    session: Any,
+    full_name: str,
+    ref: str,
+    *,
+    github_token: str = "",
+    timeout_seconds: int = FETCH_TIMEOUT,
+) -> dict[str, str] | None:
+    """Return ``{asset_name.lower(): hex[:16]}`` for JS release assets, or ``None`` if rate-limited."""
+    if (
+        session is None
+        or not valid_repo_slug(full_name)
+        or not isinstance(ref, str)
+        or not ref.startswith("refs/tags/")
+    ):
+        return {}
+    tag = ref.removeprefix("refs/tags/")
+    if not tag:
+        return {}
+
+    encoded_tag = urllib.parse.quote(tag, safe="")
+    url = f"https://api.github.com/repos/{full_name}/releases/tags/{encoded_tag}"
+    headers: dict[str, str] = {
+        "User-Agent": "BreakageRadar",
+        "Accept": "application/vnd.github+json",
+    }
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
+
+    timeout = aiohttp.ClientTimeout(total=timeout_seconds)
+    try:
+        async with session.get(
+            url,
+            timeout=timeout,
+            headers=headers,
+            allow_redirects=True,
+        ) as response:
+            status = response.status
+            resp_headers = getattr(response, "headers", None) or {}
+            if _is_rate_limit_response(status, resp_headers):
+                _parse_retry_after(resp_headers)
+                return None
+            if status != 200:
+                return {}
+            body = await _read_bounded_body(response, _MAX_RELEASE_JSON_BYTES)
+            if body is None:
+                return {}
+    except (TimeoutError, aiohttp.ClientError):
+        return {}
+
+    try:
+        payload = json.loads(body.decode("utf-8", "replace"))
+    except ValueError:
+        return {}
+    if not isinstance(payload, dict):
+        return {}
+    assets = payload.get("assets")
+    if not isinstance(assets, list):
+        return {}
+
+    hashes: dict[str, str] = {}
+    for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        name = str(asset.get("name") or "").strip().lower()
+        digest = str(asset.get("digest") or "").strip().lower()
+        if not name.endswith(_JS_ASSET_SUFFIXES) or not digest.startswith("sha256:"):
+            continue
+        hex_part = digest.removeprefix("sha256:")
+        if len(hex_part) >= 16 and all(ch in "0123456789abcdef" for ch in hex_part[:16]):
+            hashes[name] = hex_part[:16]
+    return dict(sorted(hashes.items())[:64])

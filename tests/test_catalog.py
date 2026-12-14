@@ -10,6 +10,7 @@ from tools import catalog as catalog_module
 from tools.catalog import (
     fetch_catalog,
     main,
+    merge_extra_repositories,
     normalise_fallback,
     normalise_primary,
 )
@@ -140,10 +141,84 @@ def test_cli_writes_a_sorted_catalogue(monkeypatch, tmp_path):
     payload = json.loads(output.read_text(encoding="utf-8"))
     assert payload["schema"] == 2
     assert payload["counts"]["total"] == 4, "both categories get the sample"
+    assert payload["counts"]["hacs"] == 4
+    assert payload["counts"]["extra"] == 0
     assert payload["counts"]["integration"] == 2
     assert payload["counts"]["plugin"] == 2
     names = [e["full_name"] for e in payload["integrations"]]
     assert names == sorted(names, key=str.lower)
+
+
+def test_merge_extra_repositories_tags_source_extra():
+    existing = normalise_primary(PRIMARY_SAMPLE)
+    merged, added = merge_extra_repositories(
+        existing,
+        [
+            {
+                "full_name": "jdeath/Hubspace-Homeassistant",
+                "category": "integration",
+                "domain": "hubspace",
+            },
+            # Duplicate of an existing HACS entry (case-insensitive) is skipped.
+            {
+                "full_name": "Dave-Code-Ruiz/elkbledom",
+                "category": "integration",
+                "domain": "elkbledom",
+            },
+        ],
+    )
+    assert added == 1
+    assert len(merged) == 3
+    by_name = {entry["full_name"]: entry for entry in merged}
+    assert by_name["jdeath/Hubspace-Homeassistant"]["source"] == "extra"
+    assert "source" not in by_name["dave-code-ruiz/elkbledom"]
+
+
+def test_cli_counts_hacs_and_extra_repositories(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        catalog_module, "http_get_json", lambda url, **kwargs: PRIMARY_SAMPLE
+    )
+    output = tmp_path / "catalog.json"
+    extra = tmp_path / "extra.json"
+    extra.write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "repositories": [
+                    {
+                        "full_name": "jdeath/Hubspace-Homeassistant",
+                        "category": "integration",
+                        "domain": "hubspace",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    excluded = tmp_path / "excluded.json"
+    excluded.write_text('{"repositories": []}', encoding="utf-8")
+
+    assert (
+        main(
+            [
+                "--output",
+                str(output),
+                "--extra",
+                str(extra),
+                "--excluded",
+                str(excluded),
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    assert payload["counts"]["total"] == 5
+    assert payload["counts"]["hacs"] == 4
+    assert payload["counts"]["extra"] == 1
+    custom = next(
+        e for e in payload["integrations"] if e["full_name"] == "jdeath/Hubspace-Homeassistant"
+    )
+    assert custom["source"] == "extra"
 
 
 def test_shipped_extra_repos_contains_requested_repositories():
