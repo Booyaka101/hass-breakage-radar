@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-13T03:27:54Z",
+  "generated_utc": "2026-12-14T03:30:44Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "a79683aa8445fafc2a455069a26e6a9eb74b79548748438b00bfa269e37b51a4",
+  "core_tarball_sha256": "c7da5a195d68ef0cdce2a4705ed8d69876d376b9b699ee391e91073cade20ecd",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
     "total": 619,
     "future": 581,
     "matchable_future": 497,
-    "core_files_scanned": 11300,
+    "core_files_scanned": 11303,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
@@ -909,10 +909,10 @@
           "azure-kusto-ingest": "4.5.1",
           "backoff": "2.2.1",
           "bcrypt": "5.1.0",
-          "bleak": "3.0.2",
+          "bleak": "3.1.0",
           "bleak-retry-connector": "4.7.1",
           "bluetooth-adapters": "2.4.0",
-          "bluetooth-auto-recovery": "1.6.4",
+          "bluetooth-auto-recovery": "1.7.2",
           "bluetooth-data-tools": "1.29.24",
           "boto3": "1.43.117",
           "botocore": "1.43.117",
@@ -937,7 +937,7 @@
           "grpcio-status": "1.85.4",
           "h11": "0.16.0",
           "ha-ffmpeg": "3.2.2",
-          "habluetooth": "7.2.1",
+          "habluetooth": "8.1.0",
           "hass-nabucasa": "2.10.0",
           "hassil": "3.13.1",
           "home-assistant-bluetooth": "2.0.0",
@@ -984,7 +984,7 @@
           "securetar": "2026.10.0",
           "serialx": "1.15.1",
           "setuptools": "84.0.0",
-          "sqlalchemy": "2.1.9",
+          "sqlalchemy": "2.1.10",
           "standard-aifc": "3.13.0",
           "standard-telnetlib": "3.13.0",
           "truststore": "0.10.4",
@@ -13772,5 +13772,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-13T03:27:54Z"
+  "blog_merged_utc": "2026-12-14T03:30:45Z"
 }
