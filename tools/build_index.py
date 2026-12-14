@@ -193,6 +193,10 @@ def build_payload(
         for entry in catalog_doc.get("integrations", [])
         if isinstance(entry, dict)
     }
+    custom_repos = sum(
+        1 for entry in catalog_by_name.values() if entry.get("source") == "extra"
+    )
+    hacs_catalog_total = len(catalog_by_name) - custom_repos
 
     # Confidence is a property of the rule, not of the hit. A crawl record
     # keeps whatever it was rated when that repository was last scanned, and
@@ -411,6 +415,8 @@ def build_payload(
         **({"catalog_source": catalog_source} if catalog_source else {}),
         "coverage": {
             "catalog_total": len(catalog_by_name),
+            "hacs_catalog_total": hacs_catalog_total,
+            "custom_repos": custom_repos,
             # Only repositories still in the catalogue. A renamed or delisted
             # repository keeps its findings record, so counting the file
             # itself can exceed catalog_total and read as nonsense.
@@ -717,8 +723,7 @@ details.bucket[open] > summary {{ margin-bottom:16px; }}
   <p class="sub">Which HACS custom integrations and Lovelace cards use Home
   Assistant APIs that are already scheduled for removal &mdash; and exactly
   which release removes them.
-  Generated from a real crawl of the HACS catalogue; nothing here is hand-entered
-  or simulated.</p>
+  Generated from a real crawl of the HACS catalogue and requested custom repositories; nothing here is hand-entered or simulated.</p>
   <div class="stats">{stats}</div>
   {hero}
   <p class="cta">This page is the whole catalogue. To see only what is installed on
@@ -1514,6 +1519,10 @@ def render_html(payload: dict[str, Any]) -> str:
     by_category = coverage.get("by_category", {})
     integration_cov = by_category.get("integration", {})
     plugin_cov = by_category.get("plugin", {})
+    custom_repos = int(coverage.get("custom_repos") or 0)
+    hacs_catalog_total = coverage.get("hacs_catalog_total")
+    if hacs_catalog_total is None:
+        hacs_catalog_total = max(0, coverage["catalog_total"] - custom_repos)
     stats = "".join(
         [
             _stat(
@@ -1523,7 +1532,17 @@ def render_html(payload: dict[str, Any]) -> str:
             _stat(plugin_cov.get("affected", 0), "affected cards"),
             _stat(coverage["findings_total"], "findings"),
             _stat(coverage["repos_scanned"], "repos scanned"),
-            _stat(coverage["catalog_total"], "in HACS catalogue"),
+            *(
+                [
+                    _stat(hacs_catalog_total, "in HACS catalogue"),
+                    _stat(
+                        custom_repos,
+                        "custom repo" if custom_repos == 1 else "custom repos",
+                    ),
+                ]
+                if custom_repos > 0
+                else [_stat(coverage["catalog_total"], "in HACS catalogue")]
+            ),
             _stat(
                 coverage.get("skipped_minified_files", 0), "minified bundles skipped"
             ),

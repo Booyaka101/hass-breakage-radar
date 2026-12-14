@@ -642,6 +642,8 @@ def _scan_card(
     abs_by_rel = {relative: absolute for absolute, relative in files}
     minified_safe_rules = [rule for rule in rules if _is_minified_safe(rule)]
     card_hashes: dict[str, tuple[int, str]] = {}
+    minified_hashes: dict[str, tuple[int, str]] = {}
+    file_hash_conflict = False
 
     for relative, raw in _read_files(
         files, max_files=max_files, max_bytes=max_bytes, counts=counts
@@ -658,12 +660,16 @@ def _scan_card(
         if decode_err == "unreadable" or text is None:
             counts["unreadable"] += 1
             continue
+        file_digest: str | None = None
         if payload_bytes is not None and inner_rel.endswith((".js", ".mjs", ".cjs")):
             base = inner_rel.rsplit("/", 1)[-1].lower()
             depth = inner_rel.count("/")
+            file_digest = short_sha256(payload_bytes)
             prev = card_hashes.get(base)
             if prev is None or depth < prev[0]:
-                card_hashes[base] = (depth, short_sha256(payload_bytes))
+                card_hashes[base] = (depth, file_digest)
+            elif depth == prev[0] and prev[1] != file_digest:
+                file_hash_conflict = True
 
         if not looks_minified_js(scan_path, text):
             findings.extend(match_js_source(scan_path, text, rules, stats))
@@ -699,6 +705,10 @@ def _scan_card(
                     findings.extend(match_js_source(src_scan_path, src_text, rules, stats))
         if not bundle_verified:
             skipped_minified += 1
+            if file_digest is not None:
+                prev_min = minified_hashes.get(base)
+                if prev_min is None or depth < prev_min[0]:
+                    minified_hashes[base] = (depth, file_digest)
             if minified_safe_rules:
                 findings.extend(
                     match_js_source(scan_path, text, minified_safe_rules, None)
@@ -769,12 +779,26 @@ def _scan_card(
             else {}
         ),
         **(
+            {"file_hash_conflict": True}
+            if file_hash_conflict
+            else {}
+        ),
+        **(
             {
                 "file_hashes": {
                     fname: digest for fname, (_, digest) in sorted(card_hashes.items())[:64]
                 }
             }
             if card_hashes
+            else {}
+        ),
+        **(
+            {
+                "minified_file_hashes": {
+                    fname: digest for fname, (_, digest) in sorted(minified_hashes.items())[:64]
+                }
+            }
+            if minified_hashes
             else {}
         ),
     }
@@ -998,4 +1022,9 @@ def scan_remote_card_tarball(
         "verification_source": "github_archive",
         "remote_repo": full_name,
         "remote_ref": ref_label,
+        **(
+            {"bundle_hashes": dict(js_telemetry["bundle_hashes"])}
+            if js_telemetry.get("bundle_hashes")
+            else {}
+        ),
     }

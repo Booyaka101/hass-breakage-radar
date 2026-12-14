@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.29.4 - 2026-12-14
+
+- **Card hash provenance, long template minification detection, & custom repo stats (`custom_components/breakage_radar/coordinator.py`, `remote_cards.py`, `report.py`, `rules_engine.py`, `scanner.py`, `tools/rules_engine.py`, `tools/catalog.py`, `tools/build_index.py`)**: Enforce fail-closed local bundle hash verification (across `index["card_hashes"]`, tarball `bundle_hashes`, and GitHub release asset `sha256` digests, plus `.js`/`.js.gz` conflict and partial-card mismatch reporting) when `remote_card_source` is enabled, update `looks_minified_js()` (`ENGINE_VERSION` `26`) so readable multi-line JS files with long HTML/CSS template literals (such as `Statistics-Graph-Chart-Card`) are not falsely skipped as minified, and tag `data/extra_repos.json` entries with `"source": "extra"` in `tools/catalog.py` so `tools/build_index.py` reports custom repositories separately from HACS catalogue counts. (#116, #118, #126, #128)
+
 ## 1.29.3 - 2026-12-13
 
 - **Scan status wording, card file cap, & asset-only directories (`custom_components/breakage_radar/panel.py`, `frontend/breakage-radar-panel.js`, `scanner.py`, `coordinator.py`, `discovery.py`, `tools/check_local.py`)**: Expose `last_scan` and `last_complete_check` in the WebSocket panel payload and render `Last scan` alongside honest `Full coverage: Not reached (<state>)` / `Not yet` status instead of `"Last full scan: Never"`, raise default card scan limits (`scan_cards` `max_files` and `CARD_MAX_FILES`) from `100` to `600`, allow clean GitHub source archive scans to supersede local `file_count_skips` (recording remote provenance and reason notes when local truncation prevents promotion), and skip readable asset-only `www/community/` directories (such as image-only folders not referenced in `lovelace_resources`) while keeping unreadable paths fail-closed. (#123, #124)

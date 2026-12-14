@@ -445,3 +445,98 @@ def test_js_and_js_gz_unminified_with_data_uri_scan_clean_and_dedupe(repo_root, 
     assert affected_res["skipped_minified"] == 0
     assert len(affected_res["findings"]) == 1
     assert affected_res["findings"][0]["rule_id"] == "device-registry-config-entries-field"
+
+
+def test_strip_js_comments_preserves_template_literals_with_comment_markers():
+    """Template literals containing /* or // must not trigger comment stripping."""
+    source = (
+        "const cssText = `\n"
+        "  /* keep this CSS comment */\n"
+        "  background: url(https://example.com/a.png);\n"
+        "`; // real trailing comment\n"
+        "const unclosed = `/* unclosed marker inside template`;\n"
+        "const after = device.config_entries;\n"
+    )
+    stripped = strip_js_comments(source)
+    assert "/* keep this CSS comment */" in stripped
+    assert "https://example.com/a.png" in stripped
+    assert "/* unclosed marker inside template" in stripped
+    assert "real trailing comment" not in stripped
+    assert "const after = device.config_entries;" in stripped
+    assert stripped.count("\n") == source.count("\n")
+
+
+def test_minified_detection_distinguishes_readable_cards_from_minified_bundles(repo_root):
+    """Issue #126: readable multi-line cards with long HTML/CSS template lines
+    are not minified, while real minified bundles remain flagged."""
+    # 1) Multi-line readable card shaped like Statistics-Graph-Chart-Card:
+    #    many short lines + several >5000-char HTML/CSS template lines containing /* and //.
+    short_lines = [f"  const item_{i} = state.value_{i} ?? 0;" for i in range(600)]
+    long_css = "const styles = css`" + ".row{display:flex;color:red}/* c */" * 200 + "`;"
+    long_html = (
+        "const tpl = html`"
+        + '<div class="wrap" data-url="https://example.com">'
+        + "<span>item</span>" * 350
+        + "</div>`;"
+    )
+    readable_card = "\n".join(
+        [
+            "import { LitElement, html, css } from 'lit';",
+            long_css,
+            *short_lines[:300],
+            long_html,
+            *short_lines[300:],
+            "const url = `/* unclosed inside template // still safe`;",
+        ]
+    )
+    assert not looks_minified_js("statistics-graph-chart-card.js", readable_card)
+
+    # Findings in readable cards with long template lines are still reported.
+    readable_with_finding = (
+        readable_card
+        + '\nconst devs = await hass.callWS({type: "config/device_registry/list"});\n'
+        + "const e = devs.config_entries;\n"
+    )
+    assert not looks_minified_js("statistics-graph-chart-card.js", readable_with_finding)
+    hits = match_js_source(
+        "statistics-graph-chart-card.js", readable_with_finding, _js_rules(repo_root)
+    )
+    assert [f.rule_id for f in hits] == ["device-registry-config-entries-field"]
+
+    # 2) Huge comment line in an otherwise readable file is not minified.
+    huge_comment_file = "// " + ("x" * 6000) + "\nexport const ok = true;\n"
+    assert not looks_minified_js("src/commented.js", huge_comment_file)
+
+    # 3) Single-line minified bundle -> True.
+    assert looks_minified_js("dist/single.js", "var a=1;" + ("b=2;" * 1500))
+
+    # 4) License banner + minified bundle -> True.
+    license_banner = "\n".join(["/*"] + [f" * License line {i}" for i in range(40)] + [" */"])
+    assert looks_minified_js(
+        "dist/banner-bundle.js",
+        license_banner + "\n" + ("var a=1;" + ("b=2;" * 1500)),
+    )
+
+    # 5) ESM header + minified chunk -> True.
+    esm_header = "\n".join(
+        [
+            'import { LitElement as t, html as e } from "lit";',
+            'import { customElement as n } from "lit/decorators.js";',
+        ]
+    )
+    assert looks_minified_js(
+        "dist/esm-bundle.js",
+        esm_header + "\n" + ("export const c=()=>" + ("a=2," * 1500) + "0;"),
+    )
+
+    # 6) 1-line Lit HTML minified bundle -> True.
+    lit_bundle = (
+        'import{LitElement as t,html as e}from"lit";class A extends t{render(){return e`<div>'
+        + ("<span>x</span>" * 450)
+        + "</div>`}}"
+    )
+    assert looks_minified_js("dist/lit-bundle.js", lit_bundle)
+
+    # 7) Packed multi-line bundle (>500 mean chars on non-long lines + >5000 line) -> True.
+    packed_lines = [("a=1;" * 200) for _ in range(30)] + [("b=2;" * 1400)]
+    assert looks_minified_js("dist/packed.js", "\n".join(packed_lines))

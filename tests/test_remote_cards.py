@@ -28,10 +28,12 @@ from custom_components.breakage_radar.discovery import (
 )
 from custom_components.breakage_radar.remote_cards import (
     async_fetch_card_archive,
+    async_fetch_release_asset_hashes,
     candidate_card_refs,
     valid_repo_slug,
 )
 from custom_components.breakage_radar.report import build_report
+from custom_components.breakage_radar.rules_engine import short_sha256
 from custom_components.breakage_radar.scanner import scan_remote_card_tarball
 
 
@@ -378,6 +380,12 @@ def test_coordinator_marketplace_and_remote_card_scan_with_cache(
         if (r.get("match") or {}).get("type") == "js"
     ]
     sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    sample_index["card_hashes"] = {
+        "custom-dev/my-custom-card": {
+            "version": "1.2.3",
+            "files": {"my-custom-card.js": short_sha256(b"const a=1;" * 700)},
+        }
+    }
 
     tar_bytes = _make_tar_gz({"src/card.ts": b"export const ok = true;\n"})
     fake_session = _FakeSession(lambda _url, _kw: _FakeResponse(200, tar_bytes))
@@ -487,7 +495,7 @@ def test_partial_card_with_minified_bundle_falls_back_to_remote_archive(
     card_dir.mkdir(parents=True)
     # One unminified helper + one minified root bundle produces partial_local (1/2 scanned).
     (card_dir / "helper.js").write_text("export const ok = 1;\n", encoding="utf-8")
-    (card_dir / "card-tools.js").write_text("x" * 6000 + "\n", encoding="utf-8")
+    (card_dir / "card-tools.js").write_bytes(b"x" * 6000 + b"\n")
     storage_dir = config_dir / ".storage"
     storage_dir.mkdir()
     (storage_dir / "hacs.repositories").write_text(
@@ -521,7 +529,7 @@ def test_partial_card_with_minified_bundle_falls_back_to_remote_archive(
     )
     tarball = _make_tar_gz(
         {
-            "card-tools.js": b"a" * 6000 + b"\n",
+            "card-tools.js": b"x" * 6000 + b"\n",
             "src/main.js": b"export const version = 11;\n",
         }
     )
@@ -832,6 +840,7 @@ def test_remote_clean_archive_supersedes_file_count_skips_but_not_blocking_skips
         "verification_source": "github_archive",
         "remote_repo": "dbuezas/lovelace-plotly-graph-card",
         "remote_ref": "3.0.0",
+        "bundle_hashes": {"plotly.js": "0123456789abcdef"},
     }
 
     cards_cap = {
@@ -843,6 +852,7 @@ def test_remote_clean_archive_supersedes_file_count_skips_but_not_blocking_skips
             "unparsed_files": 0,
             "skipped_compressed": 0,
             "skipped_minified": 1,
+            "file_hashes": {"plotly.js": "0123456789abcdef"},
         }
     }
     assert BreakageRadarCoordinator._apply_remote_card_result(
@@ -863,6 +873,7 @@ def test_remote_clean_archive_supersedes_file_count_skips_but_not_blocking_skips
                 "unreadable_directories": 0,
                 skip_field: 1,
                 "skipped_minified": 1,
+                "file_hashes": {"plotly.js": "0123456789abcdef"},
             }
         }
         assert BreakageRadarCoordinator._apply_remote_card_result(
@@ -950,3 +961,560 @@ def test_remote_clean_archive_supersedes_file_count_skips_but_not_blocking_skips
     assert len(fake_session.calls) == 1
     assert coord.data["clean_cards"] == ["lovelace-plotly-graph-card"]
     assert coord.data["upgrade_preview"]["full_local_scan"] is True
+
+
+def _setup_release_asset_card_env(
+    tmp_path,
+    sample_index,
+    monkeypatch,
+    *,
+    local_bytes: bytes,
+    gz_bytes: bytes | None = None,
+    helper_text: str | None = None,
+    card_hashes: dict | None = None,
+    session_handler=None,
+    disk_storage: dict | None = None,
+):
+    store_data = disk_storage if disk_storage is not None else {}
+
+    class FakeStore:
+        def __init__(self, hass, version, key, **kwargs):
+            self.key = key
+
+        async def async_load(self):
+            return store_data.get(self.key)
+
+        async def async_save(self, data):
+            store_data[self.key] = json.loads(json.dumps(data))
+
+    monkeypatch.setattr("custom_components.breakage_radar.coordinator.Store", FakeStore)
+
+    (tmp_path / "custom_components").mkdir(parents=True, exist_ok=True)
+    card_dir = tmp_path / "www" / "community" / "calendar-card-pro"
+    card_dir.mkdir(parents=True, exist_ok=True)
+    card_path = card_dir / "calendar-card-pro.js"
+    card_path.write_bytes(local_bytes)
+    if gz_bytes is not None:
+        (card_dir / "calendar-card-pro.js.gz").write_bytes(gz_bytes)
+    if helper_text is not None:
+        (card_dir / "helper.js").write_text(helper_text, encoding="utf-8")
+
+    storage = tmp_path / ".storage"
+    storage.mkdir(exist_ok=True)
+    (storage / "hacs.repositories").write_text(
+        json.dumps(
+            {
+                "version": "6",
+                "data": {
+                    "1": {
+                        "category": "plugin",
+                        "full_name": "alexpfau/calendar-card-pro",
+                        "installed": True,
+                        "version_installed": "7.0.0",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    sample_index["generated_utc"] = datetime.now(UTC).isoformat()
+    sample_index["clean_cards"] = ["calendar-card-pro"]
+    sample_index["integrations"] = [
+        {
+            "full_name": "alexpfau/calendar-card-pro",
+            "category": "plugin",
+            "findings": [],
+        }
+    ]
+    sample_index["rules"].append(
+        {
+            "id": "js-device-entries",
+            "kind": "breaking_change",
+            "symbol": "config_entries",
+            "breaks_in": "2027.8",
+            "message": "uses removed field",
+            "source": "https://example.com",
+            "matchable": True,
+            "match": {"type": "js", "token": "config_entries"},
+        }
+    )
+    if card_hashes is not None:
+        sample_index["card_hashes"] = card_hashes
+    else:
+        sample_index.pop("card_hashes", None)
+
+    fake_session = _FakeSession(session_handler)
+    monkeypatch.setattr(
+        "custom_components.breakage_radar.coordinator.async_get_clientsession",
+        lambda _hass: fake_session,
+    )
+
+    tasks: list = []
+    hass = SimpleNamespace(
+        config=SimpleNamespace(path=lambda *parts: str(tmp_path.joinpath(*parts))),
+        states=SimpleNamespace(get=lambda _eid: None),
+        config_entries=SimpleNamespace(async_entries=lambda _d: []),
+        data={},
+        is_stopping=False,
+        async_add_executor_job=lambda func, *args: asyncio.sleep(0, result=func(*args)),
+        async_create_background_task=lambda coro, name=None: (tasks.append(coro), coro)[1],
+    )
+    coord = BreakageRadarCoordinator(hass, remote_card_source=True)
+    coord._fetch_index = lambda: asyncio.sleep(0, result=sample_index)
+    return coord, tasks, fake_session, card_path, store_data
+
+
+def test_async_fetch_release_asset_hashes_handles_refs_auth_errors_and_rate_limits():
+    payload = json.dumps(
+        {
+            "assets": [
+                {"name": "Calendar-Card-Pro.js", "digest": "sha256:0123456789abcdef1111"},
+                {"name": "helper.mjs", "digest": "sha256:fedcba98765432102222"},
+                {"name": "README.md", "digest": "sha256:aaaaaaaaaaaaaaaaaaaa"},
+                {"name": "bad.js", "digest": "sha1:bbbbbbbbbbbbbbbb"},
+            ]
+        }
+    ).encode("utf-8")
+
+    auth_session = _FakeSession(lambda _url, _kw: _FakeResponse(200, payload))
+    hashes = asyncio.run(
+        async_fetch_release_asset_hashes(
+            auth_session,
+            "alexpfau/calendar-card-pro",
+            "refs/tags/v7.0.0",
+            github_token="tok_123",
+        )
+    )
+    assert hashes == {
+        "calendar-card-pro.js": "0123456789abcdef",
+        "helper.mjs": "fedcba9876543210",
+    }
+    assert (
+        auth_session.calls[0][0]
+        == "https://api.github.com/repos/alexpfau/calendar-card-pro/releases/tags/v7.0.0"
+    )
+    assert auth_session.calls[0][1]["headers"]["Authorization"] == "Bearer tok_123"
+
+    # Non-tag ref makes no HTTP request and returns {}.
+    assert (
+        asyncio.run(
+            async_fetch_release_asset_hashes(
+                auth_session, "alexpfau/calendar-card-pro", "abcdef12"
+            )
+        )
+        == {}
+    )
+    assert len(auth_session.calls) == 1
+
+    # 404 and transient network errors return {} cleanly.
+    not_found_session = _FakeSession(lambda _url, _kw: _FakeResponse(404))
+    assert (
+        asyncio.run(
+            async_fetch_release_asset_hashes(
+                not_found_session, "alexpfau/calendar-card-pro", "refs/tags/v7.0.0"
+            )
+        )
+        == {}
+    )
+    err_session = _FakeSession(lambda _url, _kw: TimeoutError("boom"))
+    assert (
+        asyncio.run(
+            async_fetch_release_asset_hashes(
+                err_session, "alexpfau/calendar-card-pro", "refs/tags/v7.0.0"
+            )
+        )
+        == {}
+    )
+
+    # 429 and rate-limit 403 return None (rate-limited), while non-rate-limit 403 returns {}.
+    rl_429 = _FakeSession(
+        lambda _url, _kw: _FakeResponse(429, headers={"Retry-After": "120"})
+    )
+    assert (
+        asyncio.run(
+            async_fetch_release_asset_hashes(
+                rl_429, "alexpfau/calendar-card-pro", "refs/tags/v7.0.0"
+            )
+        )
+        is None
+    )
+    rl_403 = _FakeSession(
+        lambda _url, _kw: _FakeResponse(403, headers={"X-RateLimit-Remaining": "0"})
+    )
+    assert (
+        asyncio.run(
+            async_fetch_release_asset_hashes(
+                rl_403, "alexpfau/calendar-card-pro", "refs/tags/v7.0.0"
+            )
+        )
+        is None
+    )
+    plain_403 = _FakeSession(lambda _url, _kw: _FakeResponse(403))
+    assert (
+        asyncio.run(
+            async_fetch_release_asset_hashes(
+                plain_403, "alexpfau/calendar-card-pro", "refs/tags/v7.0.0"
+            )
+        )
+        == {}
+    )
+
+
+def test_modified_local_bundle_fails_closed_uncached_and_after_cached_scan(
+    tmp_path, sample_index, monkeypatch
+):
+    """#116: modified local bundle never promotes from GitHub source, even after cache hit."""
+    orig_bundle = b"const a=1;" * 700
+    modified_bundle = b"const evil=1;" + b"const a=1;" * 700
+    orig_hash = short_sha256(orig_bundle)
+    tar_bytes = _make_tar_gz({"src/card.ts": b"export const ok = true;\n"})
+    release_json = json.dumps(
+        {"assets": [{"name": "calendar-card-pro.js", "digest": f"sha256:{orig_hash}0000"}]}
+    ).encode("utf-8")
+
+    def handler(url, _kw):
+        if "/releases/tags/" in url:
+            return _FakeResponse(200, release_json)
+        return _FakeResponse(200, tar_bytes)
+
+    # 1. Uncached run with modified local bundle -> fails closed.
+    uncached_dir = tmp_path / "uncached"
+    coord_u, tasks_u, _sess_u, _path_u, _store_u = _setup_release_asset_card_env(
+        uncached_dir,
+        json.loads(json.dumps(sample_index)),
+        monkeypatch,
+        local_bytes=modified_bundle,
+        session_handler=handler,
+    )
+
+    async def run_uncached():
+        await coord_u._async_update_data()
+        await tasks_u.pop()
+
+    asyncio.run(run_uncached())
+    assert coord_u.data["clean_cards"] == []
+    assert coord_u.data["upgrade_preview"]["full_local_scan"] is False
+    comp_u = coord_u.data["scan_coverage"]["cards"]["components"]["calendar-card-pro"]
+    assert comp_u["index_match"] == "hash_mismatch"
+    assert comp_u.get("verification_source") != "github_archive"
+    row_u = coord_u.data["upgrade_preview"]["unchecked_details"][0]
+    assert row_u["state"] == "not_checked"
+    assert row_u["index_match"] == "hash_mismatch"
+
+    # 2. Cached run: first scan with unmodified bundle promotes cleanly, then local edit fails closed.
+    cached_dir = tmp_path / "cached"
+    coord_c, tasks_c, sess_c, card_path, _store_c = _setup_release_asset_card_env(
+        cached_dir,
+        json.loads(json.dumps(sample_index)),
+        monkeypatch,
+        local_bytes=orig_bundle,
+        session_handler=handler,
+    )
+
+    async def run_cached():
+        await coord_c._async_update_data()
+        await tasks_c.pop()
+        assert coord_c.data["clean_cards"] == ["calendar-card-pro"]
+        assert coord_c.data["upgrade_preview"]["full_local_scan"] is True
+        assert (
+            coord_c.data["scan_coverage"]["cards"]["components"]["calendar-card-pro"][
+                "verification_source"
+            ]
+            == "github_archive"
+        )
+        calls_after_first = len(sess_c.calls)
+        assert calls_after_first == 2
+
+        # User edits local minified bundle after remote result was cached.
+        card_path.write_bytes(modified_bundle)
+        coord_c._scan_cache_loaded = False
+        coord_c._scan_cache.clear()
+        coord_c._force_next_scan = False
+        await coord_c._async_update_data()
+        await tasks_c.pop()
+        assert len(sess_c.calls) == calls_after_first
+
+    asyncio.run(run_cached())
+    assert coord_c.data["clean_cards"] == []
+    assert coord_c.data["upgrade_preview"]["full_local_scan"] is False
+    comp_c = coord_c.data["scan_coverage"]["cards"]["components"]["calendar-card-pro"]
+    assert comp_c["index_match"] == "hash_mismatch"
+    assert comp_c.get("verification_source") != "github_archive"
+    row_c = coord_c.data["upgrade_preview"]["unchecked_details"][0]
+    assert row_c["state"] == "not_checked"
+    assert row_c["index_match"] == "hash_mismatch"
+
+
+def test_modified_js_gz_alone_triggers_file_hash_conflict_and_fails_closed(
+    tmp_path, sample_index, monkeypatch
+):
+    """#116: editing .js.gz without updating .js fails closed via file_hash_conflict."""
+    import gzip
+
+    orig_bundle = b"const a=1;" * 700
+    edited_gz = gzip.compress(b"const hacked=1;" + b"const a=1;" * 700)
+    orig_hash = short_sha256(orig_bundle)
+    tar_bytes = _make_tar_gz({"src/card.ts": b"export const ok = true;\n"})
+
+    coord, tasks, _sess, _path, _store = _setup_release_asset_card_env(
+        tmp_path,
+        sample_index,
+        monkeypatch,
+        local_bytes=orig_bundle,
+        gz_bytes=edited_gz,
+        card_hashes={
+            "alexpfau/calendar-card-pro": {
+                "version": "7.0.0",
+                "files": {"calendar-card-pro.js": orig_hash},
+            }
+        },
+        session_handler=lambda _url, _kw: _FakeResponse(200, tar_bytes),
+    )
+
+    async def run():
+        await coord._async_update_data()
+        await tasks.pop()
+
+    asyncio.run(run())
+    assert coord.data["clean_cards"] == []
+    assert coord.data["upgrade_preview"]["full_local_scan"] is False
+    comp = coord.data["scan_coverage"]["cards"]["components"]["calendar-card-pro"]
+    assert comp["index_match"] == "hash_mismatch"
+    assert comp.get("verification_source") != "github_archive"
+    assert coord.data["upgrade_preview"]["unchecked_details"][0]["state"] == "not_checked"
+
+
+def test_release_asset_hash_promotes_when_index_lacks_repo_and_missing_hash_fails_closed(
+    tmp_path, sample_index, monkeypatch
+):
+    """#116: release asset SHA-256 promotes when index lacks card_hashes; missing hash fails closed."""
+    orig_bundle = b"const a=1;" * 700
+    orig_hash = short_sha256(orig_bundle)
+    tar_bytes = _make_tar_gz({"src/card.ts": b"export const ok = true;\n"})
+    release_json = json.dumps(
+        {"assets": [{"name": "calendar-card-pro.js", "digest": f"sha256:{orig_hash}abcd"}]}
+    ).encode("utf-8")
+
+    # 1. Index lacks card_hashes, release API provides matching digest -> clean.
+    coord_ok, tasks_ok, _sess_ok, _path_ok, _store_ok = _setup_release_asset_card_env(
+        tmp_path / "ok",
+        json.loads(json.dumps(sample_index)),
+        monkeypatch,
+        local_bytes=orig_bundle,
+        card_hashes=None,
+        session_handler=lambda url, _kw: (
+            _FakeResponse(200, release_json)
+            if "/releases/tags/" in url
+            else _FakeResponse(200, tar_bytes)
+        ),
+    )
+
+    async def run_ok():
+        await coord_ok._async_update_data()
+        await tasks_ok.pop()
+
+    asyncio.run(run_ok())
+    assert coord_ok.data["clean_cards"] == ["calendar-card-pro"]
+    assert coord_ok.data["upgrade_preview"]["full_local_scan"] is True
+    assert (
+        coord_ok.data["scan_coverage"]["cards"]["components"]["calendar-card-pro"][
+            "verification_source"
+        ]
+        == "github_archive"
+    )
+
+    # 2. Neither index, tarball, nor release API has a bundle hash -> fails closed.
+    coord_nohash, tasks_nohash, _sess_nohash, _path_nohash, _store_nohash = (
+        _setup_release_asset_card_env(
+            tmp_path / "nohash",
+            json.loads(json.dumps(sample_index)),
+            monkeypatch,
+            local_bytes=orig_bundle,
+            card_hashes=None,
+            session_handler=lambda url, _kw: (
+                _FakeResponse(404)
+                if "/releases/tags/" in url
+                else _FakeResponse(200, tar_bytes)
+            ),
+        )
+    )
+
+    async def run_nohash():
+        await coord_nohash._async_update_data()
+        await tasks_nohash.pop()
+
+    asyncio.run(run_nohash())
+    assert coord_nohash.data["clean_cards"] == []
+    assert coord_nohash.data["upgrade_preview"]["full_local_scan"] is False
+    comp_nh = coord_nohash.data["scan_coverage"]["cards"]["components"]["calendar-card-pro"]
+    assert comp_nh["status"] == "unknown"
+    assert comp_nh.get("verification_source") != "github_archive"
+    assert "No upstream bundle hash available" in comp_nh["reason"]
+
+
+def test_partial_card_with_edited_minified_bundle_sets_hash_mismatch_in_report(
+    tmp_path, sample_index
+):
+    """#116: partial card (files_scanned > 0) with edited minified bundle sets hash_mismatch."""
+    from custom_components.breakage_radar.rules_engine import short_sha256 as engine_sha256
+    from custom_components.breakage_radar.scanner import scan_cards
+
+    community = tmp_path / "www" / "community"
+    card_dir = community / "lovelace-card-tools"
+    card_dir.mkdir(parents=True)
+    (card_dir / "helper.js").write_text("export const ok = 1;\n", encoding="utf-8")
+    (card_dir / "card-tools.js").write_text("y" * 6000 + "\n", encoding="utf-8")
+
+    now = datetime.now(UTC)
+    sample_index["generated_utc"] = now.isoformat()
+    sample_index["clean_cards"] = ["lovelace-card-tools"]
+    sample_index["integrations"] = [
+        {"full_name": "thomasloven/lovelace-card-tools", "category": "plugin", "findings": []}
+    ]
+    sample_index["rules"].append(
+        {
+            "id": "js-r",
+            "kind": "breaking_change",
+            "symbol": "x",
+            "breaks_in": "2027.8",
+            "message": "m",
+            "source": "https://example.com",
+            "matchable": True,
+            "match": {"type": "js", "token": "notfound"},
+        }
+    )
+    sample_index["card_hashes"] = {
+        "thomasloven/lovelace-card-tools": {
+            "version": "11",
+            "files": {"card-tools.js": engine_sha256(b"x" * 6000 + b"\n")},
+        }
+    }
+
+    local_scan = scan_cards(str(community), sample_index["rules"], current_version="2026.12")
+    assert local_scan["cards"]["lovelace-card-tools"]["files_scanned"] == 1
+    assert local_scan["cards"]["lovelace-card-tools"]["skipped_minified"] == 1
+
+    report = build_report(
+        sample_index,
+        {},
+        {
+            "rules_matchable": 1,
+            "domains": {},
+            "completed_utc": now.isoformat(),
+            "index_generated_utc": sample_index["generated_utc"],
+        },
+        cards=["lovelace-card-tools"],
+        local_card_scan={
+            **local_scan,
+            "completed_utc": now.isoformat(),
+            "index_generated_utc": sample_index["generated_utc"],
+        },
+        card_repositories={
+            "lovelace-card-tools": {
+                "full_name": "thomasloven/lovelace-card-tools",
+                "version": "11",
+            }
+        },
+        current_version="2026.12",
+    )
+    comp = report["scan_coverage"]["cards"]["components"]["lovelace-card-tools"]
+    assert comp["index_match"] == "hash_mismatch"
+
+
+def test_partial_card_with_release_asset_only_promotes_and_ignores_stale_index_version(
+    tmp_path, sample_index, monkeypatch
+):
+    """#116: partial card promotes when release asset covers minified bundle; stale index version ignored."""
+    orig_bundle = b"const a=1;" * 700
+    orig_hash = short_sha256(orig_bundle)
+    tar_bytes = _make_tar_gz({"src/card.ts": b"export const ok = true;\n"})
+    release_json = json.dumps(
+        {"assets": [{"name": "calendar-card-pro.js", "digest": f"sha256:{orig_hash}9999"}]}
+    ).encode("utf-8")
+
+    coord, tasks, sess, _path, _store = _setup_release_asset_card_env(
+        tmp_path,
+        sample_index,
+        monkeypatch,
+        local_bytes=orig_bundle,
+        helper_text="export const helper = 1;\n",
+        card_hashes={
+            "alexpfau/calendar-card-pro": {
+                "version": "6.0.0",
+                "files": {"calendar-card-pro.js": "0000000000000000"},
+            }
+        },
+        session_handler=lambda url, _kw: (
+            _FakeResponse(200, release_json)
+            if "/releases/tags/" in url
+            else _FakeResponse(200, tar_bytes)
+        ),
+    )
+
+    async def run():
+        await coord._async_update_data()
+        await tasks.pop()
+
+    asyncio.run(run())
+    assert len(sess.calls) == 2
+    assert coord.data["clean_cards"] == ["calendar-card-pro"]
+    assert coord.data["upgrade_preview"]["full_local_scan"] is True
+
+
+def test_file_hash_conflict_with_zero_minified_fails_closed():
+    """#116: file_hash_conflict fails closed in _apply_remote_card_result even when skipped_minified == 0."""
+    cards = {
+        "my-card": {
+            "status": "unknown",
+            "reason": "scan truncated: 1 over the scan limits",
+            "files_scanned": 1,
+            "skipped_minified": 0,
+            "file_count_skips": 1,
+            "file_hash_conflict": True,
+            "file_hashes": {"my-card.js": "1111111111111111"},
+        }
+    }
+    remote_res = {
+        "status": "clean",
+        "reason": "",
+        "findings": [],
+        "verification_source": "github_archive",
+        "remote_repo": "owner/my-card",
+        "remote_ref": "1.0.0",
+        "bundle_hashes": {"my-card.js": "1111111111111111"},
+    }
+    assert BreakageRadarCoordinator._apply_remote_card_result(cards, "my-card", remote_res) is False
+    assert cards["my-card"]["status"] == "unknown"
+    assert cards["my-card"]["remote_hash_mismatch"] is True
+    assert cards["my-card"].get("verification_source") != "github_archive"
+
+
+def test_release_asset_rate_limit_sets_cooldown_and_skips_caching(
+    tmp_path, sample_index, monkeypatch
+):
+    """#116: 429 on release asset lookup sets rate-limit cooldown and avoids caching incomplete entry."""
+    orig_bundle = b"const a=1;" * 700
+    tar_bytes = _make_tar_gz({"src/card.ts": b"export const ok = true;\n"})
+    coord, tasks, _sess, _path, store_data = _setup_release_asset_card_env(
+        tmp_path,
+        sample_index,
+        monkeypatch,
+        local_bytes=orig_bundle,
+        session_handler=lambda url, _kw: (
+            _FakeResponse(429, headers={"Retry-After": "120"})
+            if "/releases/tags/" in url
+            else _FakeResponse(200, tar_bytes)
+        ),
+    )
+
+    async def run():
+        await coord._async_update_data()
+        await tasks.pop()
+
+    asyncio.run(run())
+    assert coord._remote_rate_limited_until is not None
+    assert coord.data["clean_cards"] == []
+    assert "remote_card:calendar-card-pro" not in coord._scan_cache
+    persisted = next(iter(store_data.values()), {}).get("entries", {})
+    assert "remote_card:calendar-card-pro" not in persisted

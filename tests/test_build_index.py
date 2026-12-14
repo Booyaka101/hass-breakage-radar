@@ -177,6 +177,8 @@ def test_a_normal_period_publishes_exactly_what_it_used_to():
 def test_coverage_counts(payload):
     assert payload["coverage"] == {
         "catalog_total": 3,
+        "hacs_catalog_total": 3,
+        "custom_repos": 0,
         "repos_scanned": 3,
         "repos_delisted": 0,
         "repos_affected": 1,
@@ -773,3 +775,60 @@ def test_render_html_includes_responsive_table_and_accessibility_hooks():
     assert "@media (pointer: coarse)" in page
     assert '<div class="table-wrap" tabindex="0" role="region"' in page
     assert 'data-label="Repository"' in page
+
+
+def test_custom_repos_split_in_coverage_and_rendered_stats():
+    catalog = copy.deepcopy(CATALOG_DOC)
+    catalog["integrations"].append(
+        {
+            "full_name": "jdeath/Hubspace-Homeassistant",
+            "category": "integration",
+            "domain": "hubspace",
+            "stargazers_count": 0,
+            "source": "extra",
+        }
+    )
+    findings = copy.deepcopy(FINDINGS_DOC)
+    findings["repos"]["jdeath/Hubspace-Homeassistant"] = {
+        "domain": "hubspace",
+        "version": "1.0.0",
+        "status": "scanned",
+        "findings": [],
+    }
+    payload = build_payload(RULES_DOC, findings, catalog)
+    assert validate_index(payload) == []
+    cov = payload["coverage"]
+    assert cov["catalog_total"] == 4
+    assert cov["hacs_catalog_total"] == 3
+    assert cov["custom_repos"] == 1
+    assert cov["repos_scanned"] == 4
+
+    board_one = render_html(payload)
+    assert "<b>3</b><span>in HACS catalogue</span>" in board_one
+    assert "<b>1</b><span>custom repo</span>" in board_one
+    assert "<b>4</b><span>repos scanned</span>" in board_one
+    assert (
+        "Generated from a real crawl of the HACS catalogue and requested custom "
+        "repositories; nothing here is hand-entered or simulated."
+    ) in board_one
+
+    catalog["integrations"].append(
+        {
+            "full_name": "example/custom-card",
+            "category": "plugin",
+            "stargazers_count": 0,
+            "source": "extra",
+        }
+    )
+    payload_two = build_payload(RULES_DOC, findings, catalog)
+    assert validate_index(payload_two) == []
+    assert payload_two["coverage"]["hacs_catalog_total"] == 3
+    assert payload_two["coverage"]["custom_repos"] == 2
+    board_two = render_html(payload_two)
+    assert "<b>3</b><span>in HACS catalogue</span>" in board_two
+    assert "<b>2</b><span>custom repos</span>" in board_two
+
+    baseline = render_html(build_payload(RULES_DOC, FINDINGS_DOC, CATALOG_DOC))
+    assert "<b>3</b><span>in HACS catalogue</span>" in baseline
+    assert "<span>custom repo</span>" not in baseline
+    assert "<span>custom repos</span>" not in baseline

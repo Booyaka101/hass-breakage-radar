@@ -186,6 +186,7 @@ def merge_extra_repositories(
                 "open_issues": 0,
                 "last_updated": "",
                 "repo_id": str(record.get("repo_id") or ""),
+                "source": "extra",
             }
         )
         added += 1
@@ -237,6 +238,7 @@ def main(argv: list[str] | None = None) -> int:
         LOGGER.info("added %d custom repository(s) from %s", extra_added, args.extra)
     entries.sort(key=lambda e: e["full_name"].lower())
     entries, dropped = apply_exclusions(entries, exclusion)
+    extra_count = sum(1 for e in entries if e.get("source") == "extra")
     by_category = {
         category: sum(1 for e in entries if e["category"] == category)
         for category in CATEGORIES
@@ -253,6 +255,8 @@ def main(argv: list[str] | None = None) -> int:
             "sources": sources,
             "counts": {
                 "total": len(entries),
+                "hacs": len(entries) - extra_count,
+                "extra": extra_count,
                 **by_category,
                 "with_domain": with_domain,
                 "with_last_version": with_version,
