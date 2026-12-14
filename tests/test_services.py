@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 from homeassistant.core import SupportsResponse
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.breakage_radar import async_setup
 from custom_components.breakage_radar.const import (
@@ -18,12 +18,16 @@ from custom_components.breakage_radar.const import (
     CONF_SNOOZED_DOMAINS,
     DOMAIN,
 )
+from custom_components.breakage_radar.coordinator import BreakageRadarCoordinator
 from custom_components.breakage_radar.services import (
     ATTR_DAYS,
     ATTR_DOMAIN,
     ATTR_DOMAINS,
+    ATTR_TARGET,
+    ATTR_TIMEOUT,
     SERVICE_CHECK_DOMAIN,
     SERVICE_IGNORE,
+    SERVICE_SCAN,
     SERVICE_SNOOZE,
     SERVICE_UNIGNORE,
     SERVICE_UNSNOOZE,
@@ -72,7 +76,7 @@ def test_async_setup_registers_all_actions_with_optional_response():
     assert asyncio.run(async_setup(hass, {})) is True
     # Calling async_setup again is idempotent.
     assert asyncio.run(async_setup(hass, {})) is True
-    for name in (SERVICE_SNOOZE, SERVICE_UNSNOOZE, SERVICE_IGNORE, SERVICE_UNIGNORE):
+    for name in (SERVICE_SNOOZE, SERVICE_UNSNOOZE, SERVICE_IGNORE, SERVICE_UNIGNORE, SERVICE_SCAN):
         info = hass.services.registered[(DOMAIN, name)]
         assert info["supports_response"] == SupportsResponse.OPTIONAL
     assert hass.services.registered[(DOMAIN, SERVICE_CHECK_DOMAIN)]["supports_response"] == SupportsResponse.ONLY
@@ -148,7 +152,14 @@ def test_actions_raise_service_validation_error_when_unconfigured_or_empty():
 def test_services_yaml_and_translations_agree(repo_root):
     base = repo_root / "custom_components" / "breakage_radar"
     services_yaml = yaml.safe_load((base / "services.yaml").read_text(encoding="utf-8"))
-    expected = {SERVICE_SNOOZE, SERVICE_UNSNOOZE, SERVICE_IGNORE, SERVICE_UNIGNORE, SERVICE_CHECK_DOMAIN}
+    expected = {
+        SERVICE_SNOOZE,
+        SERVICE_UNSNOOZE,
+        SERVICE_IGNORE,
+        SERVICE_UNIGNORE,
+        SERVICE_CHECK_DOMAIN,
+        SERVICE_SCAN,
+    }
     assert set(services_yaml) == expected
     for name in ("strings.json", "translations/en.json"):
         strings = json.loads((base / name).read_text(encoding="utf-8"))
@@ -225,3 +236,150 @@ def test_check_domain_returns_structured_status_findings_and_coverage():
 
     missing_res = asyncio.run(handler(_call({ATTR_DOMAIN: "unknown_comp"}, return_response=True)))
     assert missing_res["status"] == "not_installed"
+
+
+def test_scan_service_starts_joins_and_returns_structured_response(tmp_path):
+    (tmp_path / "custom_components" / "early_break").mkdir(parents=True)
+    (tmp_path / "custom_components" / "early_break" / "manifest.json").write_text(
+        json.dumps({"domain": "early_break", "version": "1.0.0"}),
+        encoding="utf-8",
+    )
+    (tmp_path / "custom_components" / "early_break" / "__init__.py").write_text(
+        "async def async_setup(hass, config):\n    hass.old_helper()\n    return True\n",
+        encoding="utf-8",
+    )
+
+    sample_index = {
+        "schema": 1,
+        "generated_utc": datetime.now(UTC).isoformat(),
+        "core_version": "2026.12",
+        "rules": [
+            {
+                "id": "r-2027-8",
+                "kind": "breaking_change",
+                "symbol": "old_helper",
+                "breaks_in": "2027.8",
+                "message": "removed in 2027.8",
+                "source": "https://example.com",
+                "matchable": True,
+                "match": {"type": "call", "names": ["old_helper"]},
+            }
+        ],
+        "integrations": [],
+    }
+
+    pending_tasks: list[asyncio.Task] = []
+    hass = SimpleNamespace(
+        services=_FakeServices(),
+        config_entries=_FakeEntries([SimpleNamespace(entry_id="entry-1", options={})]),
+        states=SimpleNamespace(get=lambda _eid: None),
+        config=SimpleNamespace(path=lambda *parts: str(tmp_path.joinpath(*parts))),
+        data={},
+        is_stopping=False,
+        async_add_executor_job=lambda func, *args: asyncio.sleep(0, result=func(*args)),
+        async_create_background_task=lambda coro, name=None: pending_tasks.append(
+            asyncio.create_task(coro)
+        )
+        or pending_tasks[-1],
+    )
+    coord = BreakageRadarCoordinator(hass, preview_target="2027.5")
+    coord._fetch_index = lambda: asyncio.sleep(0, result=sample_index)
+
+    async def refresh_hook():
+        coord.data = await coord._async_update_data()
+
+    coord.async_request_refresh = refresh_hook
+    hass.data[DOMAIN] = {"entry-1": coord}
+
+    asyncio.run(async_setup(hass, {}))
+    handler = hass.services.registered[(DOMAIN, SERVICE_SCAN)]["handler"]
+
+    async def exercise():
+        # 1. Start a fresh scan and wait for completion (default target 2027.5 has 0 blockers).
+        res = await handler(_call({}, return_response=True))
+        assert res["status"] == "no_known_blockers"
+        assert res["target_release"] == "2027.5"
+        assert res["target_blocker_count"] == 0
+        assert res["coverage_state"] == "complete"
+        assert "1 checked locally" in res["coverage_summary"]
+        assert res["full_local_scan"] is True
+        assert res["affected_count"] == 1
+        assert res["last_scan"] is not None
+        assert res["last_complete_check"] == res["last_scan"]
+
+        # 2. Target override re-evaluates against 2027.10 without mutating options/target.
+        res_later = await handler(_call({ATTR_TARGET: "2027.10"}, return_response=True))
+        assert res_later["target_release"] == "2027.10"
+        assert res_later["status"] == "action_needed"
+        assert res_later["target_blocker_count"] == 1
+        assert res_later["target_blockers"] == ["early_break (2027.8)"]
+        assert res_later["next_step"] == "review_blockers"
+        assert coord.preview_target == "2027.5"
+
+        # 3. Joining an already-active scan waits instead of rejecting or relaunching.
+        request_calls = 0
+        orig_request = coord.async_request_scan
+
+        async def counted_request():
+            nonlocal request_calls
+            request_calls += 1
+            return await orig_request()
+
+        coord.async_request_scan = counted_request
+        coord._refresh_requests = 1
+        coord._ensure_scan_event().clear()
+
+        async def finish_active_scan():
+            await asyncio.sleep(0.02)
+            coord._refresh_requests = 0
+            coord._ensure_scan_event().set()
+
+        finisher = asyncio.create_task(finish_active_scan())
+        joined = await handler(_call({}, return_response=True))
+        await finisher
+        assert request_calls == 0
+        assert joined["target_release"] == "2027.5"
+
+        # 4. Calling with return_response=False still runs/waits and returns None.
+        assert await handler(_call({}, return_response=False)) is None
+        assert request_calls == 1
+
+    asyncio.run(exercise())
+
+
+def test_scan_service_validation_timeout_and_unavailable(tmp_path):
+    entry = SimpleNamespace(entry_id="entry-1", options={})
+
+    class _FailedFetchCoordinator:
+        last_update_success = False
+        last_error = "HTTP 503"
+
+        async def async_scan_and_wait(self, *, timeout: float = 120.0):
+            return {}
+
+    hang_hass = SimpleNamespace(
+        services=_FakeServices(),
+        config_entries=_FakeEntries([entry]),
+        states=SimpleNamespace(get=lambda _eid: None),
+        config=SimpleNamespace(path=lambda *parts: str(tmp_path.joinpath(*parts))),
+        data={},
+        is_stopping=False,
+    )
+    hanging_coord = BreakageRadarCoordinator(hang_hass)
+    hanging_coord._refresh_requests = 1
+    hang_hass.data[DOMAIN] = {"entry-1": hanging_coord}
+    asyncio.run(async_setup(hang_hass, {}))
+    handler = hang_hass.services.registered[(DOMAIN, SERVICE_SCAN)]["handler"]
+
+    with pytest.raises(ServiceValidationError) as err:
+        asyncio.run(handler(_call({ATTR_TARGET: "2027.13"}, return_response=True)))
+    assert err.value.translation_key == "invalid_target"
+
+    with pytest.raises(HomeAssistantError, match="Timed out waiting"):
+        asyncio.run(handler(_call({ATTR_TIMEOUT: 0.02}, return_response=True)))
+
+    hang_hass.data[DOMAIN]["entry-1"] = _FailedFetchCoordinator()
+    failed = asyncio.run(handler(_call({}, return_response=True)))
+    assert failed["status"] == "index_unavailable"
+    assert failed["last_update_success"] is False
+    assert failed["last_error"] == "HTTP 503"

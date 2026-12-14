@@ -56,3 +56,21 @@ check_domain:
       example: localtuya
       selector:
         text:
+
+scan:
+  fields:
+    target:
+      required: false
+      example: "2027.5"
+      selector:
+        text:
+    timeout:
+      required: false
+      default: 120
+      example: 120
+      selector:
+        number:
+          min: 5
+          max: 600
+          unit_of_measurement: seconds
+          mode: box

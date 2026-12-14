@@ -16,7 +16,9 @@ from .const import (
     DOMAIN,
     SNOOZE_DAYS_DEFAULT,
 )
+from .preview import format_coverage_summary, valid_target
 
+SERVICE_SCAN = "scan"
 SERVICE_SNOOZE = "snooze"
 SERVICE_UNSNOOZE = "unsnooze"
 SERVICE_IGNORE = "ignore"
@@ -26,6 +28,9 @@ SERVICE_CHECK_DOMAIN = "check_domain"
 ATTR_DOMAINS = "domains"
 ATTR_DOMAIN = "domain"
 ATTR_DAYS = "days"
+ATTR_TARGET = "target"
+ATTR_TIMEOUT = "timeout"
+DEFAULT_SCAN_TIMEOUT = 120
 
 
 def _normalize_domains(value: Any) -> list[str]:
@@ -50,6 +55,51 @@ _SNOOZE_SCHEMA = vol.Schema(
     }
 )
 _CHECK_DOMAIN_SCHEMA = vol.Schema({vol.Required(ATTR_DOMAIN): str})
+_SCAN_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_TARGET): str,
+        vol.Optional(ATTR_TIMEOUT, default=DEFAULT_SCAN_TIMEOUT): vol.All(
+            vol.Coerce(int), vol.Range(min=5, max=600)
+        ),
+    }
+)
+
+
+def _timestamp_iso(value: Any) -> str | None:
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    return str(value) if isinstance(value, str) and value else None
+
+
+def build_scan_response(report: Mapping[str, Any], coordinator: Any) -> dict[str, Any]:
+    """Build the structured ``scan`` service response from a completed report."""
+    preview = report.get("upgrade_preview") or {}
+    last_update_success = bool(getattr(coordinator, "last_update_success", True))
+    status = preview.get("status", "scanning") if last_update_success else "index_unavailable"
+    last_scan = preview.get("last_scan") or _timestamp_iso(getattr(coordinator, "_last_scan", None))
+    last_complete_check = preview.get("last_complete_check") or _timestamp_iso(
+        getattr(coordinator, "_last_complete_check", None)
+    )
+    return {
+        "status": status,
+        "target_release": str(preview.get("target_release") or ""),
+        "target_blocker_count": int(preview.get("blocker_count") or 0),
+        "target_blockers": list(preview.get("blockers") or ()),
+        "next_step": preview.get("next_step"),
+        "coverage_state": str(preview.get("coverage_state") or ""),
+        "coverage_summary": format_coverage_summary(preview),
+        "coverage_counts": dict(preview.get("coverage_counts") or {}),
+        "full_local_scan": bool(preview.get("full_local_scan", False)),
+        "affected_count": int(report.get("affected_count") or 0),
+        "broken_now": dict(report.get("broken_now") or {}),
+        "broken_now_cards": dict(report.get("broken_now_cards") or {}),
+        "imminent": dict(report.get("imminent") or {}),
+        "imminent_cards": dict(report.get("imminent_cards") or {}),
+        "last_scan": last_scan,
+        "last_complete_check": last_complete_check,
+        "last_update_success": last_update_success,
+        "last_error": getattr(coordinator, "last_error", None),
+    }
 
 
 def build_domain_check_response(report: Mapping[str, Any], domain: str) -> dict[str, Any]:
@@ -178,20 +228,24 @@ def async_setup_services(hass: HomeAssistant) -> None:
     if hass.services.has_service(DOMAIN, SERVICE_SNOOZE):
         return
 
-    def _resolve_entry_and_domains(call: ServiceCall) -> tuple[Any, list[str]]:
+    def _resolve_entry() -> Any:
         entries = hass.config_entries.async_entries(DOMAIN)
         if not entries:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="not_configured",
             )
+        return entries[0]
+
+    def _resolve_entry_and_domains(call: ServiceCall) -> tuple[Any, list[str]]:
+        entry = _resolve_entry()
         domains = _normalize_domains(call.data.get(ATTR_DOMAINS))
         if not domains:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="empty_domains",
             )
-        return entries[0], domains
+        return entry, domains
 
     async def _handle(
         call: ServiceCall,
@@ -225,12 +279,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         return await _handle(call, action=SERVICE_UNIGNORE)
 
     async def handle_check_domain(call: ServiceCall) -> dict[str, Any]:
-        entries = hass.config_entries.async_entries(DOMAIN)
-        if not entries:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="not_configured",
-            )
+        entry = _resolve_entry()
         raw_domain = call.data.get(ATTR_DOMAIN)
         domain = raw_domain.strip() if isinstance(raw_domain, str) else ""
         if not domain:
@@ -238,7 +287,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 translation_domain=DOMAIN,
                 translation_key="empty_domains",
             )
-        coordinator = (getattr(hass, "data", None) or {}).get(DOMAIN, {}).get(entries[0].entry_id)
+        coordinator = (getattr(hass, "data", None) or {}).get(DOMAIN, {}).get(entry.entry_id)
         report = getattr(coordinator, "data", None)
         if not isinstance(report, Mapping):
             return {
@@ -251,6 +300,30 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 "coverage": {},
             }
         return build_domain_check_response(report, domain)
+
+    async def handle_scan(call: ServiceCall) -> dict[str, Any] | None:
+        entry = _resolve_entry()
+        raw_target = call.data.get(ATTR_TARGET)
+        target = raw_target.strip() if isinstance(raw_target, str) else ""
+        if raw_target is not None and (not isinstance(raw_target, str) or (target and not valid_target(target))):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_target",
+                translation_placeholders={"target": str(raw_target)},
+            )
+        coordinator = (getattr(hass, "data", None) or {}).get(DOMAIN, {}).get(entry.entry_id)
+        if coordinator is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="not_configured",
+            )
+        timeout = float(call.data.get(ATTR_TIMEOUT, DEFAULT_SCAN_TIMEOUT))
+        report = await coordinator.async_scan_and_wait(timeout=timeout)
+        if not call.return_response:
+            return None
+        if target and hasattr(coordinator, "build_report_for_target"):
+            report = coordinator.build_report_for_target(target)
+        return build_scan_response(report, coordinator)
 
     hass.services.async_register(
         DOMAIN,
@@ -286,4 +359,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         handle_check_domain,
         schema=_CHECK_DOMAIN_SCHEMA,
         supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SCAN,
+        handle_scan,
+        schema=_SCAN_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )

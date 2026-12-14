@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -349,3 +349,24 @@ def build_preview(
         "index_stale": index_stale,
         "last_scan": last_scan.isoformat() if last_scan else None,
     }
+
+
+def format_coverage_summary(preview: Mapping[str, Any]) -> str:
+    """Return a concise human-readable coverage summary for sensors and actions."""
+    coverage_state = preview.get("coverage_state")
+    if coverage_state in ("stale", "failed"):
+        return "Out of date" if coverage_state == "stale" else "Check failed"
+    counts = preview.get("coverage_counts")
+    if not isinstance(counts, Mapping):
+        return ""
+    summary = " · ".join(
+        f"{counts[key]} {label}"
+        for key, label in (
+            ("locally_checked", "checked locally"),
+            ("partial_local", "partially checked"),
+            ("public_index_only", "public index only (not checked locally)"),
+            ("not_checked", "not checked"),
+        )
+        if counts.get(key)
+    )
+    return summary or "No custom integrations or cards to check"

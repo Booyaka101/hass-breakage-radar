@@ -409,6 +409,20 @@
           "description": "Integration domain or card name to inspect."
         }
       }
+    },
+    "scan": {
+      "name": "Run scan and return result",
+      "description": "Start a Breakage Radar scan (or join one already running), wait for completion, and return the summary.",
+      "fields": {
+        "target": {
+          "name": "Target release",
+          "description": "Optional Home Assistant release series (for example 2027.5) to evaluate without changing integration options."
+        },
+        "timeout": {
+          "name": "Timeout",
+          "description": "Maximum seconds to wait for the scan to finish (5 to 600)."
+        }
+      }
     }
   },
   "exceptions": {
@@ -417,6 +431,12 @@
     },
     "empty_domains": {
       "message": "Provide at least one integration domain or card name."
+    },
+    "invalid_target": {
+      "message": "Invalid target release '{target}'. Use a year.month release such as 2027.5."
+    },
+    "scan_timeout": {
+      "message": "Timed out waiting for the Breakage Radar scan to finish."
     }
   }
 }
