@@ -252,6 +252,17 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._available_updates: dict[str, str] = {}
         self._update_card_repositories: dict[str, dict[str, str]] = {}
         self._remote_rate_limited_until: datetime | None = None
+        self._scan_done_event = asyncio.Event()
+        self._scan_done_event.set()
+
+    def _ensure_scan_event(self) -> asyncio.Event:
+        event = getattr(self, "_scan_done_event", None)
+        if event is None:
+            event = asyncio.Event()
+            if not self.is_scanning:
+                event.set()
+            self._scan_done_event = event
+        return event
 
     def _resolve_entry_id(self) -> str:
         config_entry = getattr(self, "config_entry", None)
@@ -551,6 +562,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Refresh, bypassing the scan cache only for comparison users."""
         if self.comparison_enabled:
             self._force_next_scan = True
+        self._ensure_scan_event().clear()
         self._refresh_requests += 1
         self.async_update_listeners()
         try:
@@ -558,7 +570,46 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         finally:
             self._refresh_requests -= 1
             if not self.is_scanning:
+                self._ensure_scan_event().set()
                 self.async_update_listeners()
+
+    async def async_scan_and_wait(self, *, timeout: float = 120.0) -> dict[str, Any]:
+        """Start or join a scan and await completion of its background pass."""
+        event = self._ensure_scan_event()
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + float(timeout)
+        try:
+            if not self.is_scanning:
+                event.clear()
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    raise TimeoutError
+                await asyncio.wait_for(self.async_request_scan(), timeout=remaining)
+            while self.is_scanning:
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    raise TimeoutError
+                event.clear()
+                if not self.is_scanning:
+                    break
+                await asyncio.wait_for(event.wait(), timeout=remaining)
+        except TimeoutError as err:
+            raise HomeAssistantError(
+                "Timed out waiting for the Breakage Radar scan to finish."
+            ) from err
+        return self.data or {}
+
+    def build_report_for_target(self, target: str) -> dict[str, Any]:
+        """Re-evaluate the latest report for a specific target without mutating state."""
+        if self._index is None:
+            return dict(self.data or {})
+        return self._compose(
+            self._index,
+            self._installed,
+            self._local_scan,
+            preview_target_override=target,
+            mutate_state=False,
+        )
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -611,6 +662,9 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         index: dict[str, Any],
         installed: dict[str, str],
         local_scan: dict[str, Any] | None,
+        *,
+        preview_target_override: str = "",
+        mutate_state: bool = True,
     ) -> dict[str, Any]:
         current_version = getattr(ha_const, "__version__", "") or index.get(
             "core_version", ""
@@ -629,7 +683,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             snoozed_domains=self.snoozed_domains,
             cards=self._cards,
             local_card_scan=self._card_scan,
-            preview_target=self.preview_target or next_stable(current_version),
+            preview_target=preview_target_override or self.preview_target or next_stable(current_version),
             unavailable_scans={kind for kind, error in self.scan_errors.items() if error},
             available_updates=self._available_updates,
             core_update_version=self._core_update_version,
@@ -648,7 +702,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         if self._core_update_version:
             preview["core_update_version"] = self._core_update_version
-        if preview["full_local_scan"]:
+        if mutate_state and preview["full_local_scan"]:
             self._last_complete_check = self._last_scan
         preview["last_complete_check"] = (
             self._last_complete_check.isoformat() if self._last_complete_check else None
@@ -675,7 +729,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         report["runtime_activity"] = self.log_correlator.snapshot(
             exclude_domains=effective_ignored
         )
-        if self.comparison_enabled:
+        if self.comparison_enabled and mutate_state:
             self._comparison_used_cache = bool(
                 (local_scan or {}).get("cached_domains") or (self._card_scan or {}).get("cached_cards")
             )
@@ -697,6 +751,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return report
 
     def _schedule_local_scan(self) -> None:
+        self._ensure_scan_event().clear()
         create = getattr(self.hass, "async_create_background_task", None)
         if create is not None:
             create(self.async_run_local_scan(), name=f"{DOMAIN}_local_scan")
@@ -717,6 +772,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             index = self._index
             generation = self._scan_generation
             if index is None or self._completed_generation == generation:
+                if not self.is_scanning:
+                    self._ensure_scan_event().set()
                 return
             self._local_scan_running = True
             published = False
@@ -809,6 +866,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.async_set_updated_data(report)
             finally:
                 self._local_scan_running = False
+                if not self.is_scanning:
+                    self._ensure_scan_event().set()
                 if not published:
                     self.async_update_listeners()
 

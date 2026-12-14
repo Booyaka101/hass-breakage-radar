@@ -21,7 +21,7 @@ from .const import (
 )
 from .coordinator import BreakageRadarCoordinator
 from .entity import RadarEntity
-from .preview import DETAIL_ROWS, NEXT_STEPS, PREVIEW_STATES, valid_target
+from .preview import DETAIL_ROWS, NEXT_STEPS, PREVIEW_STATES, format_coverage_summary, valid_target
 
 _DIAGNOSTICS_HINT = (
     "On the Breakage Radar integration page, open the entry menu and choose Download diagnostics."
@@ -213,19 +213,8 @@ class UpgradePreviewSensor(PreviewEntity):
         for number, row in enumerate(self._preview.get("unconfirmed_details", [])[:DETAIL_ROWS], 1):
             kind = " (card)" if row["kind"] == "card" else ""
             attributes[f"unconfirmed_{number}"] = f"{row['name'][:72]}{kind}: {row['reason'][:150]}"
-        if counts := self._preview.get("coverage_counts"):
-            summary = " · ".join(
-                f"{counts[key]} {label}" for key, label in (
-                    ("locally_checked", "checked locally"),
-                    ("partial_local", "partially checked"),
-                    ("public_index_only", "public index only (not checked locally)"),
-                    ("not_checked", "not checked"),
-                ) if counts[key]
-            )
-            attributes["coverage_summary"] = {
-                "stale": "Out of date",
-                "failed": "Check failed",
-            }.get(coverage_state) or summary or "No custom integrations or cards to check"
+        if self._preview.get("coverage_counts"):
+            attributes["coverage_summary"] = format_coverage_summary(self._preview)
         if not self._preview.get("last_complete_check"):
             attributes["full_local_scan_history"] = "Not yet"
         rows = self._preview.get("unchecked_details", [])
