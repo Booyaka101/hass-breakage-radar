@@ -1,0 +1,119 @@
+name: Sunday live release
+
+on:
+  schedule:
+    # Every Sunday at 01:00 UTC (09:00 UTC+8), before the 03:17 UTC daily crawl.
+    - cron: "0 1 * * 0"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Validate and prepare without pushing main or publishing a release"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: sunday-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check prerelease branch for pending changes
+        id: check
+        run: |
+          if ! git ls-remote --exit-code --heads origin prerelease >/dev/null 2>&1; then
+            echo "::notice::No prerelease branch exists on origin yet; skipping Sunday release."
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch origin prerelease
+          AHEAD=$(git rev-list --count origin/main..origin/prerelease)
+          if [ "${AHEAD}" -eq 0 ]; then
+            echo "::notice::prerelease has no new commits ahead of main; skipping Sunday release."
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::Found ${AHEAD} commit(s) on prerelease ready for live release."
+
+      - name: Merge prerelease into main locally
+        if: steps.check.outputs.has_changes == 'true'
+        id: merge_prep
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          FALLBACK=$(git log --format="- %s" origin/main..origin/prerelease)
+          git merge --no-edit origin/prerelease
+          {
+            echo "fallback<<EOF"
+            echo "${FALLBACK}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        if: steps.check.outputs.has_changes == 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Promote version and consolidate changelog
+        if: steps.check.outputs.has_changes == 'true'
+        id: promote
+        env:
+          FALLBACK_NOTES: ${{ steps.merge_prep.outputs.fallback }}
+        run: |
+          VERSION=$(python tools/cut_release.py --notes-out "${RUNNER_TEMP}/release_notes.md" --fallback-notes "${FALLBACK_NOTES}")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Run pytest suite
+        if: steps.check.outputs.has_changes == 'true'
+        run: |
+          python -m pip install --disable-pip-version-check --quiet pytest pyyaml jinja2
+          python -m pytest
+
+      - name: Run hassfest validation
+        if: steps.check.outputs.has_changes == 'true'
+        uses: home-assistant/actions/hassfest@master
+
+      - name: Validate published index schema
+        if: steps.check.outputs.has_changes == 'true'
+        run: |
+          python - <<'PY'
+          import json, sys
+          from pathlib import Path
+          sys.path.insert(0, ".")
+          from tools.build_index import validate_index
+          payload = json.loads(Path("docs/index.json").read_text(encoding="utf-8"))
+          problems = validate_index(payload)
+          if problems:
+              raise SystemExit("; ".join(problems))
+          PY
+
+      - name: Commit, push main, publish live release, and sync prerelease
+        if: steps.check.outputs.has_changes == 'true' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.promote.outputs.version }}
+        run: |
+          git add custom_components/breakage_radar/manifest.json pyproject.toml CHANGELOG.md
+          git commit -m "Release Breakage Radar v${VERSION}"
+          git push origin main
+          MERGE_SHA=$(git rev-parse HEAD)
+          gh release create "v${VERSION}" \
+            --target "${MERGE_SHA}" \
+            --title "v${VERSION}" \
+            --notes-file "${RUNNER_TEMP}/release_notes.md"
+          git fetch origin prerelease
+          git checkout -B prerelease origin/prerelease
+          git merge --no-edit main
+          git push origin prerelease
