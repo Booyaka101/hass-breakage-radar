@@ -963,7 +963,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             refs = candidate_card_refs(version, commit)
             if not full_name or not refs:
                 continue
-            sig = (full_name.lower(), version or commit, fingerprint, "provenance_v2")
+            sig = (full_name.lower(), version or commit, fingerprint, "provenance_v3")
             cache_key = f"remote_card:{name}"
             cached = self._scan_cache.get(cache_key)
             if isinstance(cached, tuple) and len(cached) == 2 and cached[0] == sig:
@@ -1069,6 +1069,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                     full_name,
                                     fetched["ref"],
                                     github_token=self.github_token,
+                                    wanted_names=required.keys(),
                                 )
                         if asset_hashes is None:
                             rate_limited = True
@@ -1076,6 +1077,13 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             self._remote_rate_limited_until = datetime.now(UTC) + timedelta(
                                 seconds=900
                             )
+                            self._note_remote_skip(
+                                local_res,
+                                full_name,
+                                fetched["ref"],
+                                "GitHub rate limit reached checking release hashes; retry later or add a GitHub token",
+                            )
+                            return
                         else:
                             result["release_asset_hashes"] = asset_hashes
             if should_cache:

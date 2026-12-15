@@ -377,7 +377,7 @@ def scan_installed(
     rules_payload: list[dict[str, Any]],
     *,
     current_version: str,
-    max_files: int = 600,
+    max_files: int = 2000,
     max_bytes: int = 5_000_000,
     cache: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:

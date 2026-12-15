@@ -1012,13 +1012,48 @@ def test_limits_match_scanner_parity():
         TEST_DIRECTORIES,
     )
 
-    assert MAX_FILES == 600
+    assert MAX_FILES == 2000
     assert MAX_BYTES == 5_000_000
     assert CARD_MAX_FILES == 600
     assert CARD_MAX_BYTES == 5_000_000
     assert inspect.signature(scan_installed).parameters["max_files"].default == MAX_FILES
     assert inspect.signature(scan_cards).parameters["max_files"].default == CARD_MAX_FILES
     assert {"test", "tests", "testing", "fixtures", "__tests__", "__fixtures__"} <= TEST_DIRECTORIES
+
+
+def test_scan_installed_covers_large_integration_like_spook(tmp_path):
+    """#132: large integrations (e.g. spook 6.0.0 with 1,340 files) scan completely."""
+    from custom_components.breakage_radar.scanner import scan_installed
+
+    components = tmp_path / "custom_components"
+    spook = components / "spook"
+    spook.mkdir(parents=True)
+    (spook / "manifest.json").write_text(
+        json.dumps({"domain": "spook", "version": "6.0.0"}), encoding="utf-8"
+    )
+    for idx in range(1340):
+        (spook / f"mod_{idx:04d}.py").write_text(f"X = {idx}\n", encoding="utf-8")
+
+    scan = scan_installed(
+        str(components),
+        [
+            {
+                "id": "r-dummy",
+                "kind": "breaking_change",
+                "symbol": "old_call",
+                "breaks_in": "2027.8",
+                "message": "m",
+                "source": "https://example.com",
+                "matchable": True,
+                "match": {"type": "call", "names": ["never_called_symbol"]},
+            }
+        ],
+        current_version="2026.12",
+    )
+    res = scan["domains"]["spook"]
+    assert res["status"] == "clean"
+    assert res["files_scanned"] == 1340
+    assert res["file_count_skips"] == 0
 
 
 def test_card_file_cap_and_sidecar_outputs(tmp_path, card_rules, monkeypatch, capsys):

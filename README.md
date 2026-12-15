@@ -1136,7 +1136,7 @@ real package is used instead.
   4 009-repo catalogue has been visited so far. Since 1.1.0 this matters less on your
   own box: whatever the crawl has not reached, the integration scans locally with the
   same rules.
-* **The local scan is bounded.** Per integration it reads at most 600 Python files of
+* **The local scan is bounded.** Per integration it reads at most 2000 Python files of
   up to 1 MB each; anything beyond that is counted in `skipped_files` and the domain is
   reported unknown rather than clean.
 * **The local scan parses with your box's own Python.** An installed file using syntax
