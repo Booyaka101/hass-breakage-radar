@@ -540,3 +540,133 @@ def test_minified_detection_distinguishes_readable_cards_from_minified_bundles(r
     # 7) Packed multi-line bundle (>500 mean chars on non-long lines + >5000 line) -> True.
     packed_lines = [("a=1;" * 200) for _ in range(30)] + [("b=2;" * 1400)]
     assert looks_minified_js("dist/packed.js", "\n".join(packed_lines))
+
+
+def test_js_field_rules_skip_non_device_context_string_literals_hass_and_compat(
+    repo_root,
+):
+    rules = _js_rules(repo_root)
+
+    # String literal array item with callWS + device_registry elsewhere is skipped.
+    str_lit = (
+        'const x = hass.callWS({ type: "config/device_registry/list" });\n'
+        "const fams = [['template', 'Templates'], ['config_entries', 'Integrations']];\n"
+    )
+    assert match_js_source("card.js", str_lit, rules) == []
+
+    # Bracket property access and template interpolation still fire.
+    bracket_and_tpl = (
+        'const devs = await hass.callWS({ type: "config/device_registry/list" });\n'
+        'const a = devs[0]["config_entries"];\n'
+        'const b = `${devs[0].primary_config_entry}`;\n'
+    )
+    assert {f.rule_id for f in match_js_source("card.js", bracket_and_tpl, rules)} == {
+        "device-registry-config-entries-field",
+        "device-registry-primary-config-entry-field",
+    }
+
+    # hass.config_entries and non-device-registry WS callers stay silent.
+    hass_entries = (
+        'const d = await this.hass.callWS({ type: "config/device_registry/list" });\n'
+        "const mine = (this.hass.config_entries || []).find((e) => e.entry_id === id);\n"
+    )
+    assert match_js_source("eb-entity-picker.js", hass_entries, rules) == []
+
+    non_device_panel = (
+        'const info = await this._hass.callWS({ type: "integration_pins/list" });\n'
+        "const entries = info.config_entries || 0;\n"
+    )
+    assert match_js_source("integration-pins-panel.js", non_device_panel, rules) == []
+
+    panel_js_path = (
+        repo_root / "custom_components" / "breakage_radar" / "frontend" / "breakage-radar-panel.js"
+    )
+    assert (
+        match_js_source(
+            "frontend/breakage-radar-panel.js",
+            panel_js_path.read_text(encoding="utf-8"),
+            rules,
+        )
+        == []
+    )
+
+    # config_entry_id-first fallbacks are suppressed, while reverse order / !== && stay flagged.
+    compat_ok = (
+        'const devs = await hass.callWS({ type: "config/device_registry/list" });\n'
+        'function getId(device) {\n'
+        '  if (typeof device.config_entry_id === "string" && device.config_entry_id.length > 0) {\n'
+        '    return device.config_entry_id;\n'
+        '  }\n'
+        '  return device.config_entries[0];\n'
+        '}\n'
+        'const eid = devs[0]?.config_entry_id ?? devs[0]?.primary_config_entry ?? devs[0]?.config_entries?.[0];\n'
+    )
+    assert match_js_source("compat.js", compat_ok, rules) == []
+
+    reverse_order = (
+        'const devs = await hass.callWS({ type: "config/device_registry/list" });\n'
+        "const eid = devs[0]?.primary_config_entry ?? devs[0]?.config_entries?.[0] ?? devs[0]?.config_entry_id;\n"
+    )
+    assert {f.rule_id for f in match_js_source("bad.js", reverse_order, rules)} == {
+        "device-registry-config-entries-field",
+        "device-registry-primary-config-entry-field",
+    }
+
+    neq_and = (
+        'const devs = await hass.callWS({ type: "config/device_registry/list" });\n'
+        "const miss = devs[0].config_entry_id !== entryId && !(devs[0].config_entries || []).includes(entryId);\n"
+    )
+    assert {f.rule_id for f in match_js_source("tibber.js", neq_and, rules)} == {
+        "device-registry-config-entries-field",
+    }
+
+
+def test_minified_data_exemptions_and_tarball_bundle_filtering():
+    from tools.rules_engine import has_verified_plugin_source, iter_tarball_javascript
+
+    # Inline <svg>, single-line JSON i18n dict, and raw base64 blob are not minified.
+    svg_src = "export const icon = () => `\n" + "<svg><circle r='1'/>" + ("<path d='M0 0'/>" * 500) + "</svg>\n`;\n"
+    assert not looks_minified_js("src/core/svg/vmc.js", svg_src)
+
+    i18n_src = (
+        "export const ZCL_NAMES = {"
+        + ",".join(f'"{i}":["Basic_{i}"]' for i in range(400))
+        + "};\nexport const ok = 1;\n"
+    )
+    assert not looks_minified_js("src/backends/zcl-names.js", i18n_src)
+
+    b64_src = "export const FONT = '" + ("A" * 8000) + "';\nexport const ok = true;\n"
+    assert not looks_minified_js("src/cards/fonts.js", b64_src)
+
+    # Chunk cap raised to <= 256.
+    chunks = [f"dist/chunk-{i}.js" for i in range(20)]
+    assert has_verified_plugin_source(["src/card.ts"], chunks)
+
+    # Dot-dirs, coverage, docs, bin are skipped; case-insensitive suffixes & >64 bundle_hashes work.
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as archive:
+        def add(rel: str, text: str) -> None:
+            raw = text.encode("utf-8")
+            info = tarfile.TarInfo(name=f"repo-1.0.0/{rel}")
+            info.size = len(raw)
+            archive.addfile(info, io.BytesIO(raw))
+
+        add("src/Card.TS", "export const ok = 1;\n")
+        add(".hass_dev/www/vendor.js", "a=1;" * 1500)
+        add("coverage/prettify.js", "a=1;" * 1500)
+        add("docs/demo.js", "a=1;" * 1500)
+        add("bin/cli.cjs", "a=1;" * 1500)
+        for i in range(75):
+            add(f"dist/chunk-{i:03d}.JS", f"export const c{i} = {i};\n")
+
+    skipped: dict[str, int] = {}
+    telemetry: dict = {}
+    scanned = list(
+        iter_tarball_javascript(buf.getvalue(), skipped, whole_repo=True, telemetry=telemetry)
+    )
+    assert len(scanned) == 76
+    assert skipped.get("skipped_minified", 0) == 0
+    assert len(telemetry["bundle_hashes"]) == 75
+    assert has_verified_plugin_source(
+        telemetry["unminified_paths"], telemetry["unverified_minified_paths"]
+    )

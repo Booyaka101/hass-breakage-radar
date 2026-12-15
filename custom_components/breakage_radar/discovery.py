@@ -54,18 +54,19 @@ def discover_installed(custom_components_dir: str) -> dict[str, str]:
 
 def _is_card_source_name(name: str) -> bool:
     """True for JS/TS/gzipped card bundles, excluding TypeScript declarations."""
-    source = name.removesuffix(".gz")
+    source = name.lower().removesuffix(".gz")
     return source.endswith(CARD_SOURCE_EXTENSIONS) and not source.endswith(".d.ts")
 
 
 def _card_name_from_filename(filename: str) -> str:
     """Derive a stable card identifier from a standalone file name."""
-    stem = filename.removesuffix(".gz")
+    stem = filename[:-3] if filename.lower().endswith(".gz") else filename
+    lower_stem = stem.lower()
     for ext in CARD_SOURCE_EXTENSIONS:
-        if stem.endswith(ext):
+        if lower_stem.endswith(ext):
             stem = stem[: -len(ext)]
             break
-    if stem.endswith(".min") and len(stem) > 4:
+    if stem.lower().endswith(".min") and len(stem) > 4:
         stem = stem[:-4]
     return stem or filename
 
@@ -122,6 +123,8 @@ def read_lovelace_resources(resources_path: str) -> list[dict[str, str]]:
                 rel = _safe_relative_url_path(path[len(prefix) :])
                 break
         if not matched_kind or not rel:
+            continue
+        if not _is_card_source_name(posixpath.basename(rel)):
             continue
         first, _, rest = rel.partition("/")
         if first.startswith("."):

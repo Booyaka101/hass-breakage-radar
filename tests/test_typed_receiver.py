@@ -204,3 +204,70 @@ def test_walrus_receiver_is_resolved_for_container_use_and_attr_access(shipped_m
         ("device-entry-config-entries", 5, ""),
         ("device-registry-devices-mapping", 4, ""),
     ]
+
+
+def test_wrapped_iterables_tuple_unpack_multi_import_and_child_uncertainty(
+    shipped_matchable_rules,
+):
+    source = (
+        "from homeassistant.helpers import entity_registry as er\n"
+        "\n"
+        "def fn_one(hass, entry):\n"
+        "    from homeassistant.helpers import device_registry as dr\n"
+        "    devices, entities = dr.async_get(hass), er.async_get(hass)\n"
+        "    hits = []\n"
+        "    for dev in tuple(dr.async_entries_for_config_entry(devices, entry.entry_id)):\n"
+        "        hits.append(dev.config_entries)\n"
+        "    for dev2 in list(devices.devices.values()):\n"
+        "        hits.append(dev2.primary_config_entry)\n"
+        "    return hits, entities\n"
+        "\n"
+        "def fn_two(hass, ident, entry):\n"
+        "    from homeassistant.helpers import device_registry as dr\n"
+        "    reg = dr.async_get(hass)\n"
+        "    child = reg.async_get_child_device_by_identifier(ident, entry.entry_id)\n"
+        "    return child.config_entries\n"
+    )
+    hits = match_source("custom_components/x/a.py", source, shipped_matchable_rules)
+    assert [(f.rule_id, f.line, f.uncertainty) for f in hits] == [
+        ("device-entry-config-entries", 8, ""),
+        ("device-registry-devices-mapping", 9, ""),
+        ("device-entry-primary-config-entry", 10, ""),
+        ("device-entry-config-entries", 17, ""),
+    ]
+
+
+def test_registry_and_try_compat_do_not_suppress_untyped_or_empty_modern_guards(
+    shipped_matchable_rules,
+):
+    """Ensure fixed compat holes still flag untyped objects and no-op modern branches."""
+    untyped_try = (
+        "from homeassistant.helpers import device_registry as dr\n\n"
+        "def clean(hass, fake_obj, entry):\n"
+        "    reg = dr.async_get(hass)\n"
+        "    try:\n"
+        "        fake_obj.config_entry_id\n"
+        "    except AttributeError:\n"
+        "        reg.async_update_device(fake_obj.id, remove_config_entry_id=entry.entry_id)\n"
+    )
+    untyped_hits = [
+        f.rule_id
+        for f in match_source("custom_components/x/a.py", untyped_try, shipped_matchable_rules)
+    ]
+    assert untyped_hits == ["device-registry-config-entry-mutation-params"]
+
+    noop_modern = (
+        "from homeassistant.helpers import device_registry as dr\n\n"
+        "def read(hass, ident):\n"
+        "    reg = dr.async_get(hass)\n"
+        "    dev = reg.async_get_device_by_identifier(ident)\n"
+        "    if hasattr(dr.DeviceEntry, 'config_entry_id'):\n"
+        "        pass\n"
+        "    else:\n"
+        "        return dev.config_entries\n"
+    )
+    noop_hits = [
+        f.rule_id
+        for f in match_source("custom_components/x/b.py", noop_modern, shipped_matchable_rules)
+    ]
+    assert noop_hits == ["device-entry-config-entries"]

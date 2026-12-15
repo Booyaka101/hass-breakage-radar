@@ -116,7 +116,8 @@ def _is_python(name: str) -> bool:
 def _is_card_source(name: str) -> bool:
     # A .d.ts declares the API rather than calling it, so it can only produce
     # a finding nobody can act on.
-    source = name.removesuffix(".gz")
+    lower_name = name.lower()
+    source = lower_name.removesuffix(".gz")
     return source.endswith(JS_SUFFIXES) and not source.endswith(".d.ts")
 
 
@@ -642,6 +643,7 @@ def _scan_card(
     abs_by_rel = {relative: absolute for absolute, relative in files}
     minified_safe_rules = [rule for rule in rules if _is_minified_safe(rule)]
     card_hashes: dict[str, tuple[int, str]] = {}
+    exact_rel_hashes: dict[str, str] = {}
     minified_hashes: dict[str, tuple[int, str]] = {}
     minified_file_counts: dict[str, int] = {}
     file_hash_conflict = False
@@ -649,8 +651,10 @@ def _scan_card(
     for relative, raw in _read_files(
         files, max_files=max_files, max_bytes=max_bytes, counts=counts
     ):
-        is_gz = relative.endswith(".gz")
-        inner_rel = relative.removesuffix(".gz")
+        lower_rel = relative.lower()
+        is_gz = lower_rel.endswith(".gz")
+        inner_rel = relative[:-3] if is_gz else relative
+        lower_inner_rel = inner_rel.lower()
         scan_path = f"{prefix}/{inner_rel}"
         payload_bytes, text, decode_err = _decode_card_payload(
             raw, compressed=is_gz, max_decompressed=MAX_DECOMPRESSED_BYTES
@@ -662,15 +666,20 @@ def _scan_card(
             counts["unreadable"] += 1
             continue
         file_digest: str | None = None
-        if payload_bytes is not None and inner_rel.endswith((".js", ".mjs", ".cjs")):
-            base = inner_rel.rsplit("/", 1)[-1].lower()
-            depth = inner_rel.count("/")
+        base = ""
+        depth = 0
+        if payload_bytes is not None and lower_inner_rel.endswith((".js", ".mjs", ".cjs")):
+            base = lower_inner_rel.rsplit("/", 1)[-1]
+            depth = lower_inner_rel.count("/")
             file_digest = short_sha256(payload_bytes)
+            prev_exact = exact_rel_hashes.get(lower_inner_rel)
+            if prev_exact is not None and prev_exact != file_digest:
+                file_hash_conflict = True
+            else:
+                exact_rel_hashes[lower_inner_rel] = file_digest
             prev = card_hashes.get(base)
             if prev is None or depth < prev[0]:
                 card_hashes[base] = (depth, file_digest)
-            elif depth == prev[0] and prev[1] != file_digest:
-                file_hash_conflict = True
 
         if not looks_minified_js(scan_path, text):
             findings.extend(match_js_source(scan_path, text, rules, stats))
@@ -711,6 +720,8 @@ def _scan_card(
                 prev_min = minified_hashes.get(base)
                 if prev_min is None or depth < prev_min[0]:
                     minified_hashes[base] = (depth, file_digest)
+                elif depth == prev_min[0] and prev_min[1] != file_digest:
+                    file_hash_conflict = True
             if minified_safe_rules:
                 findings.extend(
                     match_js_source(scan_path, text, minified_safe_rules, None)
@@ -788,7 +799,7 @@ def _scan_card(
         **(
             {
                 "file_hashes": {
-                    fname: digest for fname, (_, digest) in sorted(card_hashes.items())[:64]
+                    fname: digest for fname, (_, digest) in sorted(card_hashes.items())[:600]
                 }
             }
             if card_hashes
@@ -797,11 +808,11 @@ def _scan_card(
         **(
             {
                 "minified_file_hashes": {
-                    fname: digest for fname, (_, digest) in sorted(minified_hashes.items())[:64]
+                    fname: digest for fname, (_, digest) in sorted(minified_hashes.items())[:600]
                 },
                 "minified_file_counts": {
                     fname: minified_file_counts[fname]
-                    for fname in sorted(minified_hashes)[:64]
+                    for fname in sorted(minified_hashes)[:600]
                     if fname in minified_file_counts
                 },
             }
@@ -886,7 +897,8 @@ def scan_cards(
         if not path:
             files, unreadable_dirs = [], 0
         elif is_file:
-            files, unreadable_dirs = [(path, os.path.basename(path))], 0
+            files = [(path, os.path.basename(path))] if _is_card_source(os.path.basename(path)) else []
+            unreadable_dirs = 0
         else:
             files, unreadable_dirs = _walk(path, _is_card_source)
 

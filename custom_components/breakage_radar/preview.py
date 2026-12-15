@@ -271,7 +271,12 @@ def unchecked_details(
                     reason = f"{checked}/{item['source_files']} files checked. {reason}"
             if state == "not_checked" and index_match in {"name_only", "hash_match"} and not index_stale:
                 state = "public_index_only"
-            if state == "not_checked" and index_match == "hash_mismatch" and not index_stale:
+            if (
+                state in ("not_checked", "partial_local")
+                and index_match == "hash_mismatch"
+                and not index_stale
+                and "hash mismatch" not in reason.lower()
+            ):
                 reason = f"{reason.rstrip('.')}. Public index hash mismatch (local files differ)"
             row: dict[str, Any] = {
                 "kind": kind, "name": name, "state": state, "reason": reason,

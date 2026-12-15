@@ -52,9 +52,14 @@ def _checklist_attributes(preview: dict[str, Any]) -> dict[str, str]:
             ),
         )
     if cards := [row for row in preview.get("unchecked_details", []) if row["kind"] == "cards"]:
-        # Prefer folders with source, then index name matches, without assuming
+        # Prefer folders with source, then index matches, without assuming
         # that a folder lacking either signal is not a card.
-        cards.sort(key=lambda row: (not row.get("has_local_source"), row["index_match"] != "name_only"))
+        cards.sort(
+            key=lambda row: (
+                not row.get("has_local_source"),
+                row["index_match"] not in {"hash_match", "name_only"},
+            )
+        )
         attrs["plan_test"] = summarize(cards, lambda row: row["name"][:48])
     if attrs:
         attrs["plan_recheck"] = "After changing installed integrations or cards, press Scan now."

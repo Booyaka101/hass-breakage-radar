@@ -58,6 +58,8 @@ check_domain:
         text:
 
 scan:
+  response:
+    optional: true
   fields:
     target:
       required: false

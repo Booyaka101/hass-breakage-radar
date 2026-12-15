@@ -152,6 +152,10 @@ _RE_MISSING_KWARG = re.compile(
 _RE_CALL_WITH = re.compile(
     r"\bcalls\s+`?([A-Za-z_][\w.]*)`?\s+with\s+`?(\w+)`?"
 )
+# `calls async_get_chat_session without a context`
+_RE_CALL_WITHOUT = re.compile(
+    r"\bcalls\s+`?([A-Za-z_][\w.]*)`?\s+without\s+(?:an?\s+)?`?(\w+)`?"
+)
 
 
 def _slug(text: str) -> str:
@@ -580,6 +584,26 @@ def module_of(path: str) -> str:
     return stem.replace("/", ".")
 
 
+def _build_missing_kwarg_matcher(
+    target: str,
+    kwarg: str,
+    requires: Collection[str],
+    module: str,
+    params: Collection[str],
+    discarded: list[tuple[str, str]] | None,
+) -> dict[str, Any] | None:
+    if not _trusted(target, discarded, pinned=bool(module)):
+        return None
+    if not _plausible_kwarg(kwarg, params, discarded):
+        return None
+    matcher = _call_matcher(target, module)
+    matcher["type"] = "call_missing_kwarg"
+    matcher["kwarg"] = kwarg
+    if requires:
+        matcher["requires"] = list(requires)
+    return matcher
+
+
 def derive_matcher(
     callee: str,
     what: str,
@@ -667,10 +691,10 @@ def derive_matcher(
                 discarded.append((_tail(match.group(2)), "unreadable_guard"))
             return None
         target = guard["target"]
-        if not _trusted(target, discarded, pinned=bool(module)):
-            return None
-        matcher = _call_matcher(target, module)
         if guard["kind"] == "arg_key":
+            if not _trusted(target, discarded, pinned=bool(module)):
+                return None
+            matcher = _call_matcher(target, module)
             matcher["type"] = "call_missing_arg_key"
             matcher["key"] = guard["key"]
             matcher["arg"] = guard["arg"]
@@ -679,13 +703,21 @@ def derive_matcher(
             if guard["constructor"]:
                 matcher["constructors"] = [guard["constructor"]]
             return matcher
-        if not _plausible_kwarg(guard["kwarg"], params, discarded):
-            return None
-        matcher["type"] = "call_missing_kwarg"
-        matcher["kwarg"] = guard["kwarg"]
-        if guard["requires"]:
-            matcher["requires"] = guard["requires"]
-        return matcher
+        return _build_missing_kwarg_matcher(
+            target, guard["kwarg"], guard["requires"], module, params, discarded
+        )
+
+    match = _RE_CALL_WITHOUT.search(what)
+    if match:
+        target, kwarg = _tail(match.group(1)), match.group(2)
+        requires: Collection[str] = ()
+        if guard is not None and guard["kind"] == "kwarg":
+            target = guard["target"]
+            kwarg = guard["kwarg"]
+            requires = guard["requires"]
+        return _build_missing_kwarg_matcher(
+            target, kwarg, requires, module, params, discarded
+        )
 
     match = _RE_CALL_WITH.search(what)
     if match:

@@ -551,3 +551,400 @@ def test_summary_repair_fix_flow_ignores_snoozes_and_rescans(monkeypatch):
         assert rescanned == [True]
 
     asyncio.run(run())
+
+
+def test_version_tuple_int_wrap_reversed_and_three_element(shipped_matchable_rules):
+    source = dedent("""\
+        from homeassistant.const import MAJOR_VERSION, MINOR_VERSION
+        from homeassistant.helpers import device_registry as dr
+
+        def lookup(hass, entity_entry):
+            dev_reg = dr.async_get(hass)
+            if (int(MAJOR_VERSION), int(MINOR_VERSION)) >= (2026, 9):
+                return dev_reg.async_get(entity_entry.device_id, include_child_devices=False)
+            return dev_reg.devices.get(entity_entry.device_id)
+
+        def reversed_check(hass, device_id):
+            dev_reg = dr.async_get(hass)
+            if (2026, 9) <= (MAJOR_VERSION, MINOR_VERSION):
+                return dev_reg.async_get(device_id)
+            return dev_reg.devices[device_id]
+
+        def three_elem_safe(hass, device_id):
+            dev_reg = dr.async_get(hass)
+            if (MAJOR_VERSION, MINOR_VERSION) < (2027, 8, 0):
+                return dev_reg.devices[device_id]
+            return dev_reg.async_get(device_id)
+
+        def three_elem_reachable_on_deadline(hass, device_id):
+            dev_reg = dr.async_get(hass)
+            if (MAJOR_VERSION, MINOR_VERSION) < (2027, 9, 0):
+                return dev_reg.devices[device_id]
+            return dev_reg.async_get(device_id)
+    """)
+    hits = match_source("custom_components/example/helpers.py", source, shipped_matchable_rules)
+    assert [(f.rule_id, f.line) for f in hits] == [
+        ("device-registry-devices-mapping", 25),
+    ]
+
+
+def test_try_except_typeerror_and_attributeerror_compat_shims(shipped_matchable_rules):
+    typeerror_source = dedent("""\
+        from homeassistant.helpers import device_registry as dr
+
+        def migrate(hass, legacy_device, entry, legacy_entry):
+            dev_reg = dr.async_get(hass)
+            try:
+                dev_reg.async_update_device(
+                    legacy_device.id,
+                    new_config_entry_id=entry.entry_id,
+                )
+            except TypeError:
+                dev_reg.async_update_device(
+                    legacy_device.id,
+                    add_config_entry_id=entry.entry_id,
+                    remove_config_entry_id=legacy_entry.entry_id,
+                )
+    """)
+    assert not match_source("custom_components/example/migration.py", typeerror_source, shipped_matchable_rules)
+    # Extra inner call in try arguments could raise TypeError independently -> keep flagged.
+    with_inner_call = typeerror_source.replace("entry.entry_id,", "build_entry_id(entry),")
+    assert match_source("custom_components/example/migration.py", with_inner_call, shipped_matchable_rules)
+
+    attr_source = dedent("""\
+        from homeassistant.helpers import device_registry as dr
+
+        def prune(hass, entry_id):
+            devices = dr.async_get(hass)
+            for device in dr.async_entries_for_config_entry(devices, entry_id):
+                try:
+                    device.config_entry_id
+                except AttributeError:
+                    if len(device.config_entries) > 1:
+                        devices.async_update_device(device.id, remove_config_entry_id=entry_id)
+    """)
+    assert not match_source("custom_components/example/entity.py", attr_source, shipped_matchable_rules)
+
+
+def test_device_info_via_device_annotations_guard(shipped_matchable_rules):
+    source = dedent("""\
+        from homeassistant.helpers import device_registry as dr
+
+        VIA_DEVICE_ID_SUPPORTED = "via_device_id" in dr.DeviceInfo.__annotations__
+
+        def via_gateway(hass, entry, identifier):
+            if not VIA_DEVICE_ID_SUPPORTED:
+                return dr.DeviceInfo(via_device=identifier)
+            for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
+                if identifier in device.identifiers:
+                    return dr.DeviceInfo(via_device_id=device.id)
+            return dr.DeviceInfo()
+    """)
+    assert not match_source("custom_components/example/utils.py", source, shipped_matchable_rules)
+    without_modern = source.replace("via_device_id=device.id", "")
+    assert match_source("custom_components/example/utils.py", without_modern, shipped_matchable_rules)
+
+
+def test_registry_fallback_extensions_and_shadow_store(shipped_matchable_rules):
+    source = dedent("""\
+        import inspect
+        from typing import Any
+        from homeassistant.helpers import device_registry as dr
+
+        SINGLE_OWNER = "new_config_entry_id" in inspect.signature(dr.DeviceRegistry.async_update_device).parameters
+
+        def compat_lookups(registry: dr.DeviceRegistry, identifiers, connections, conn, entry_id):
+            lookup: Any = getattr(registry, "async_get_devices", None)
+            if lookup is not None:
+                return list(lookup(identifiers=identifiers, connections=connections))
+            by_conn = getattr(registry, "async_get_device_by_connection", None)
+            if by_conn:
+                return by_conn(conn, entry_id)
+            by_ident = getattr(registry, "async_get_device_by_identifier", None)
+            if by_ident is None:
+                return registry.async_get_device(identifiers=identifiers, connections=connections)
+            return by_ident(identifiers, entry_id)
+
+        def two_arg_hasattr(registry: dr.DeviceRegistry, conn):
+            def _has(reg, name):
+                return hasattr(type(reg), name)
+            if _has(registry, "async_get_device_by_connection"):
+                return registry.async_get_device_by_connection(conn)
+            return registry.async_get_device(connections={conn})
+
+        def mutation_guards(hass, device: dr.DeviceEntry, entry_id):
+            registry = dr.async_get(hass)
+            single = "new_config_entry_id" in inspect.signature(registry.async_update_device).parameters
+            for item in [device]:
+                if single:
+                    registry.async_update_device(item.id, new_config_entry_id=entry_id)
+                else:
+                    registry.async_update_device(item.id, add_config_entry_id=entry_id)
+
+        def remove_and_boolop(hass, target: dr.DeviceEntry, entry, entry_id):
+            if hasattr(target, "config_entry_id"):
+                dr.async_get(hass).async_remove_device(target.id)
+            elif not hasattr(target, "config_entry_id") and entry.entry_id not in target.config_entries:
+                target = dr.async_get(hass).async_update_device(target.id, add_config_entry_id=entry_id)
+
+        def subentry_guards(device_entry: dr.DeviceEntry, config_entry):
+            if hasattr(device_entry, "config_subentry_id"):
+                return device_entry.config_subentry_id
+            if SINGLE_OWNER:
+                return device_entry.config_entries_subentries.get(config_entry.entry_id)
+            return device_entry.config_entries_subentries.get(config_entry.entry_id)
+    """)
+    assert not match_source("custom_components/example/compat.py", source, shipped_matchable_rules)
+
+    shadow_store = dedent("""\
+        class Coordinator:
+            def find(self):
+                return self.config_entry.runtime_data.store.async_get_device(self.device_id)
+    """)
+    assert not match_source("custom_components/example/coordinator.py", shadow_store, shipped_matchable_rules)
+
+    real_with_dr_in_scope = dedent("""\
+        from homeassistant.helpers import device_registry as dr
+
+        class Coordinator:
+            def find(self, hass):
+                _ = dr.async_get(hass)
+                return self.store.async_get_device(self.device_id)
+    """)
+    assert match_source("custom_components/example/coordinator.py", real_with_dr_in_scope, shipped_matchable_rules)
+
+
+def test_device_tracker_and_entity_member_fixes(shipped_matchable_rules):
+    in_zones_source = dedent("""\
+        from homeassistant.components.device_tracker import TrackerEntity
+
+        _HAS_IN_ZONES = hasattr(TrackerEntity, "in_zones")
+
+        class MemberTracker(TrackerEntity):
+            if _HAS_IN_ZONES:
+                @property
+                def in_zones(self):
+                    return ["zone.home"]
+            else:
+                @property
+                def location_name(self):
+                    return "home"
+    """)
+    assert not match_source("custom_components/example/device_tracker.py", in_zones_source, shipped_matchable_rules)
+
+    unconditional_dual = dedent("""\
+        from homeassistant.components.device_tracker import TrackerEntity
+
+        class DualTracker(TrackerEntity):
+            @property
+            def in_zones(self):
+                return ["zone.home"]
+
+            def async_update(self):
+                self._attr_location_name = "home"
+    """)
+    assert [f.rule_id for f in match_source("custom_components/example/device_tracker.py", unconditional_dual, shipped_matchable_rules)] == [
+        "device-tracker-location-name"
+    ]
+
+    multi_import_tracker = dedent("""\
+        try:
+            from homeassistant.components.device_tracker import TrackerEntity
+        except ImportError:
+            from homeassistant.components.device_tracker.config_entry import TrackerEntity
+
+        class MyTracker(TrackerEntity):
+            @property
+            def battery_level(self):
+                return 90
+    """)
+    hits = match_source("custom_components/example/device_tracker.py", multi_import_tracker, shipped_matchable_rules)
+    assert [(f.rule_id, f.uncertainty) for f in hits] == [("device-tracker-battery-level", "")]
+
+    non_ha_and_nested = dedent("""\
+        from .models import TrackerEntity
+        from homeassistant.components.device_tracker import TrackerEntity as RealTracker
+
+        class FakeTracker(TrackerEntity):
+            @property
+            def battery_level(self):
+                return 50
+
+        class RealSub(RealTracker):
+            def async_update(self, helper):
+                helper._attr_battery_level = 10
+                class Inner:
+                    _attr_battery_level = 20
+                def inner():
+                    self._attr_battery_level = 30
+    """)
+    assert not match_source("custom_components/example/device_tracker.py", non_ha_and_nested, shipped_matchable_rules)
+
+    decorated_mixin = dedent("""\
+        from dataclasses import dataclass
+        from typing import final
+        from homeassistant.components.climate import ClimateEntity
+
+        @dataclass
+        class BaseClimate(ClimateEntity):
+            @property
+            def current_temperature(self):
+                return 20.0
+
+        @final
+        class ChildClimate(BaseClimate):
+            pass
+    """)
+    climate_hits = match_source("custom_components/example/climate.py", decorated_mixin, shipped_matchable_rules)
+    assert any(f.rule_id == "core-entity-member-climate-entity-climateentity-current-temperature" for f in climate_hits)
+
+
+def test_concentration_import_fallbacks_type_checking_and_call_guards(shipped_matchable_rules):
+    concentration_all = dedent("""\
+        try:
+            from homeassistant.const import UnitOfDensity, UnitOfRatio
+            GRAMS = UnitOfDensity.GRAMS_PER_CUBIC_METER
+            MILLIS = UnitOfDensity.MILLIGRAMS_PER_CUBIC_METER
+            MICROS = UnitOfDensity.MICROGRAMS_PER_CUBIC_METER
+            PPM = UnitOfRatio.PARTS_PER_MILLION
+            PPB = UnitOfRatio.PARTS_PER_BILLION
+        except (ImportError, AttributeError):
+            from homeassistant.const import (
+                CONCENTRATION_GRAMS_PER_CUBIC_METER as GRAMS,
+                CONCENTRATION_MICROGRAMS_PER_CUBIC_METER as MICROS,
+                CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER as MILLIS,
+                CONCENTRATION_PARTS_PER_BILLION as PPB,
+                CONCENTRATION_PARTS_PER_MILLION as PPM,
+            )
+    """)
+    assert not match_source("custom_components/example/sensor.py", concentration_all, shipped_matchable_rules)
+
+    shim_and_container = dedent("""\
+        try:
+            from homeassistant.const import UnitOfDensity, UnitOfRatio
+        except ImportError:
+            from homeassistant.const import (
+                CONCENTRATION_MICROGRAMS_PER_CUBIC_METER as _ug,
+            )
+            from homeassistant.const import (
+                CONCENTRATION_PARTS_PER_BILLION as _ppb,
+            )
+            class UnitOfDensity:
+                MICROGRAMS_PER_CUBIC_METER = _ug
+            class UnitOfRatio:
+                PARTS_PER_BILLION = _ppb
+
+        try:
+            from homeassistant.const import UnitOfRatio as UR
+            _UNITS = (UR.PARTS_PER_MILLION, UR.PARTS_PER_BILLION)
+        except ImportError:
+            from homeassistant.const import (
+                CONCENTRATION_PARTS_PER_BILLION,
+                CONCENTRATION_PARTS_PER_MILLION,
+            )
+            _UNITS = (CONCENTRATION_PARTS_PER_MILLION, CONCENTRATION_PARTS_PER_BILLION)
+
+        try:
+            from homeassistant.helpers.typing import Undefined
+            UNDEFINED = Undefined
+        except ImportError:
+            from homeassistant.helpers.typing import UNDEFINED
+
+        from typing import TYPE_CHECKING
+        if TYPE_CHECKING and True:
+            from homeassistant.const import CONCENTRATION_GRAMS_PER_CUBIC_METER
+    """)
+    assert not match_source("custom_components/example/const.py", shim_and_container, shipped_matchable_rules)
+
+    paired_calls = dedent("""\
+        import inspect
+        from homeassistant.helpers import chat_session, device, helper_integration, sun
+
+        try:
+            from homeassistant.helpers.helper_integration import async_remove_helper_devices
+            HAS_NEW = True
+        except ImportError:
+            from homeassistant.helpers.helper_integration import async_remove_helper_config_entry_from_source_device
+            HAS_NEW = False
+
+        try:
+            from homeassistant.helpers.device import async_entity_id_to_device
+        except ImportError:
+            async_entity_id_to_device = None
+
+        def test_chat(hass, conv_id, ctx):
+            s1 = chat_session.async_get_chat_session(hass, conv_id, context=ctx)
+            kwargs = {"context": ctx}
+            s2 = chat_session.async_get_chat_session(hass, conv_id, **kwargs)
+            if "context" in inspect.signature(chat_session.async_get_chat_session).parameters:
+                return chat_session.async_get_chat_session(hass, conv_id, context=ctx)
+            return chat_session.async_get_chat_session(hass, conv_id)
+
+        def test_astral(hass):
+            getter = getattr(sun, "get_astral_observer", None)
+            if getter is not None:
+                try:
+                    return getter(hass)
+                except Exception:
+                    return None
+            return sun.get_astral_location(hass)
+
+        def test_helpers(hass, entry_id, source_entity_id):
+            if HAS_NEW:
+                async_remove_helper_devices(hass, helper_config_entry_id=entry_id)
+            else:
+                async_remove_helper_config_entry_from_source_device(hass, entry_id)
+
+            if async_entity_id_to_device is not None:
+                return async_entity_id_to_device(hass, source_entity_id)
+            return device.async_device_info_to_link_from_entity(hass, source_entity_id)
+
+        def test_inline_and_walrus(hass, entry_id):
+            if fn := getattr(helper_integration, "async_remove_helper_devices", None):
+                fn(hass, helper_config_entry_id=entry_id)
+                return
+            helper_integration.async_remove_helper_config_entry_from_source_device(hass, entry_id)
+
+        def test_inline_try(hass, entry_id):
+            try:
+                from homeassistant.helpers.helper_integration import async_remove_helper_devices
+            except ImportError:
+                from homeassistant.helpers.helper_integration import async_remove_helper_config_entry_from_source_device
+                async_remove_helper_config_entry_from_source_device(hass, entry_id)
+                return
+            async_remove_helper_devices(hass, helper_config_entry_id=entry_id)
+    """)
+    assert not match_source("custom_components/example/calls.py", paired_calls, shipped_matchable_rules)
+
+    wrapper_def = dedent("""\
+        try:
+            from homeassistant.helpers.helper_integration import async_remove_helper_devices
+        except ImportError:
+            from homeassistant.helpers.device import async_remove_stale_devices_links_keep_current_device
+            def async_remove_helper_devices(hass, **kw):
+                async_remove_stale_devices_links_keep_current_device(hass, **kw)
+    """)
+    assert not match_source("custom_components/example/wrapper.py", wrapper_def, shipped_matchable_rules)
+
+    from tools.extract_rules import build_rules, extract_from_source
+
+    chat_src = b'''
+from homeassistant.helpers.frame import report_usage
+
+def async_get_chat_session(hass, conversation_id=None, context=None):
+    if context is None:
+        report_usage("calls async_get_chat_session without a context", breaks_in_ha_version="2027.5")
+'''
+    extracted = {
+        r["id"]: r
+        for r in build_rules(
+            list(extract_from_source("homeassistant/helpers/chat_session.py", chat_src)),
+            "2026.10",
+        )
+    }
+    assert extracted["core-call-async-get-chat-session-missing-context"]["match"] == {
+        "type": "call_missing_kwarg",
+        "names": ["async_get_chat_session"],
+        "modules": ["homeassistant.helpers.chat_session"],
+        "kwarg": "context",
+    }
