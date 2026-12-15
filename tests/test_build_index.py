@@ -832,3 +832,9 @@ def test_custom_repos_split_in_coverage_and_rendered_stats():
     assert "<b>3</b><span>in HACS catalogue</span>" in baseline
     assert "<span>custom repo</span>" not in baseline
     assert "<span>custom repos</span>" not in baseline
+
+
+def test_html_board_footer_links_github_sponsors(payload):
+    board = render_html(payload)
+    assert 'href="https://github.com/Booyaka101/hass-breakage-radar"' in board
+    assert 'href="https://github.com/sponsors/Booyaka101">Sponsor on GitHub</a>' in board
