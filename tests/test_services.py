@@ -392,7 +392,7 @@ def test_build_scan_response_includes_coverage_gaps_and_metrics(repo_root):
     base = repo_root / "custom_components" / "breakage_radar"
     assert (base / "strings.json").read_bytes() == (base / "translations" / "en.json").read_bytes()
     services_yaml = yaml.safe_load((base / "services.yaml").read_text(encoding="utf-8"))
-    assert services_yaml["scan"]["response"] == {"optional": True}
+    assert "response" not in services_yaml["scan"]
 
     report = {
         "affected_count": 0,
