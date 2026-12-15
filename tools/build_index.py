@@ -774,7 +774,8 @@ details.bucket[open] > summary {{ margin-bottom:16px; }}
   <strong>{core}</strong>. Machine-readable:
   <a href="index.json">index.json</a> (schema 1).</p>
   <p>Source, rules and install steps:
-  <a href="https://github.com/Booyaka101/hass-breakage-radar">Booyaka101/hass-breakage-radar</a>.</p>
+  <a href="https://github.com/Booyaka101/hass-breakage-radar">Booyaka101/hass-breakage-radar</a>
+  &middot; <a href="https://github.com/sponsors/Booyaka101">Sponsor on GitHub</a>.</p>
   <p>A finding is a static-analysis result, not a guarantee of breakage. Rules
   marked <span class="conf-medium">medium</span> can match a same-named symbol
   from a different module when the receiver is only known at runtime.</p>

@@ -1284,6 +1284,12 @@ fraction of the catalogue is a tax, not a signal — tighten it or ship it as
 
 ---
 
+## Support
+
+If Breakage Radar caught a breaking change before upgrade day, you can support ongoing rule maintenance and the daily HACS crawl on [GitHub Sponsors](https://github.com/sponsors/Booyaka101).
+
+---
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
