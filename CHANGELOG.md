@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.30.0b2 - 2026-12-15
+
+- **Integration file cap, pre-mid-2025 asset hash fallback, & `CONFIG_SCHEMA` (`custom_components/breakage_radar/__init__.py`, `scanner.py`, `remote_cards.py`, `coordinator.py`, `tools/check_local.py`, `tools/scan.py`)**: Raise `scan_installed` / `MAX_FILES` from `600` to `2000` so large integrations such as `frenck/spook` 6.0.0 scan completely, add bounded GitHub release download-and-hash fallback when release assets carry `"digest": null` (restoring hash verification for older card releases such as `mini-graph-card` `v0.13.0` and `uptime-card` `v0.16.0`), report GitHub release API rate limits clearly without overwriting skip reasons, bump remote provenance caches (`provenance_v3`), and set `CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)`. (#116, #126, #132, #133)
+
 ## 1.30.0b1 - 2026-12-14
 
 - **`breakage_radar.scan` action (`custom_components/breakage_radar/coordinator.py`, `preview.py`, `sensor.py`, `services.py`, `services.yaml`, `strings.json`, `translations/en.json`)**: Add an optional-response `breakage_radar.scan` action that starts a scan (or joins one already in progress), waits for completion within an optional `timeout` (`5` to `600` seconds, default `120`), and returns the structured preview verdict, coverage summary/state/counts, target blocker list, and broken/imminent domain maps, with an optional `target` (`YYYY.M`) override evaluated without mutating integration options. (#129, #131)
