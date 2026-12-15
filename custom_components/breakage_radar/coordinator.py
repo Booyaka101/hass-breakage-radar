@@ -91,7 +91,10 @@ def _norm_hash_dict(raw: Any) -> dict[str, str]:
 
 
 def _index_card_hashes_for_repo(
-    index: Mapping[str, Any] | None, full_name: str, local_version: str
+    index: Mapping[str, Any] | None,
+    full_name: str,
+    local_version: str,
+    installed_commit: str = "",
 ) -> dict[str, str]:
     if not isinstance(index, Mapping) or not full_name:
         return {}
@@ -112,6 +115,9 @@ def _index_card_hashes_for_repo(
         return {}
     entry_ver = _norm_card_version(entry.get("version"))
     local_ver = _norm_card_version(local_version)
+    commit_norm = _norm_card_version(installed_commit)
+    if not local_ver and commit_norm and entry_ver and entry_ver != commit_norm:
+        return {}
     if entry_ver and local_ver and entry_ver != local_ver:
         return {}
     return _norm_hash_dict(entry.get("files"))
@@ -127,9 +133,12 @@ def _merged_upstream_card_hashes(
     result: Mapping[str, Any],
     full_name: str,
     local_version: str,
+    installed_commit: str = "",
 ) -> dict[str, str]:
     return {
-        **_index_card_hashes_for_repo(index, full_name, local_version),
+        **_index_card_hashes_for_repo(
+            index, full_name, local_version, installed_commit=installed_commit
+        ),
         **_norm_hash_dict(result.get("bundle_hashes")),
         **_norm_hash_dict(result.get("release_asset_hashes")),
     }
@@ -942,7 +951,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         semaphore = asyncio.Semaphore(3)
         now = datetime.now(UTC)
 
-        candidates: list[tuple[str, str, list[str], tuple[Any, ...], str]] = []
+        candidates: list[tuple[str, str, list[str], tuple[Any, ...], str, str]] = []
         for name, local_res in cards.items():
             if not isinstance(local_res, dict):
                 continue
@@ -963,18 +972,21 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             refs = candidate_card_refs(version, commit)
             if not full_name or not refs:
                 continue
-            sig = (full_name.lower(), version or commit, fingerprint, "provenance_v3")
+            sig = (full_name.lower(), (version, commit), fingerprint, "provenance_v4")
             cache_key = f"remote_card:{name}"
             cached = self._scan_cache.get(cache_key)
             if isinstance(cached, tuple) and len(cached) == 2 and cached[0] == sig:
                 res = dict(cached[1])
                 required = _required_local_hashes(local_res)
                 known_upstream = {
-                    **_index_card_hashes_for_repo(index, full_name, version),
+                    **_index_card_hashes_for_repo(
+                        index, full_name, version, installed_commit=commit
+                    ),
                     **_norm_hash_dict(res.get("bundle_hashes")),
                 }
                 covered_without_release = bool(required) and all(
-                    fname in known_upstream for fname in required
+                    known_upstream.get(fname) == digest
+                    for fname, digest in required.items()
                 )
                 needs_release_hashes = (
                     (local_res.get("skipped_minified") or 0) > 0
@@ -984,18 +996,23 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if not needs_release_hashes:
                     res["cached"] = True
                     if self._apply_remote_card_result(
-                        cards, name, res, index=index, local_version=version
+                        cards,
+                        name,
+                        res,
+                        index=index,
+                        local_version=version,
+                        installed_commit=commit,
                     ):
                         card_scan["cached_cards"] = (card_scan.get("cached_cards") or 0) + 1
                     continue
-            candidates.append((name, full_name, refs, sig, version))
+            candidates.append((name, full_name, refs, sig, version, commit))
 
         if not candidates:
             self._recompute_card_totals(card_scan)
             return
 
         if self._remote_rate_limited_until is not None and now < self._remote_rate_limited_until:
-            for name, full_name, refs, _sig, _ver in candidates:
+            for name, full_name, refs, _sig, _ver, _commit in candidates:
                 self._note_remote_skip(
                     cards[name], full_name, refs[0], "GitHub rate limit cooldown active"
                 )
@@ -1009,6 +1026,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             refs: list[str],
             sig: tuple[Any, ...],
             local_version: str,
+            installed_commit: str,
         ) -> None:
             nonlocal rate_limited
             if rate_limited:
@@ -1050,16 +1068,20 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if (local_res.get("skipped_minified") or 0) > 0:
                 required = _required_local_hashes(local_res)
                 known_upstream = {
-                    **_index_card_hashes_for_repo(index, full_name, local_version),
+                    **_index_card_hashes_for_repo(
+                        index, full_name, local_version, installed_commit=installed_commit
+                    ),
                     **_norm_hash_dict(result.get("bundle_hashes")),
                 }
                 covered = bool(required) and all(
-                    fname in known_upstream for fname in required
+                    known_upstream.get(fname) == digest
+                    for fname, digest in required.items()
                 )
                 if not covered:
                     if rate_limited:
                         should_cache = False
                     else:
+                        asset_status: dict[str, Any] = {}
                         async with semaphore:
                             if rate_limited:
                                 asset_hashes = None
@@ -1070,6 +1092,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                     fetched["ref"],
                                     github_token=self.github_token,
                                     wanted_names=required.keys(),
+                                    status_out=asset_status,
                                 )
                         if asset_hashes is None:
                             rate_limited = True
@@ -1084,12 +1107,21 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                 "GitHub rate limit reached checking release hashes; retry later or add a GitHub token",
                             )
                             return
+                        if asset_status.get("transient_error"):
+                            should_cache = False
+                            if asset_hashes:
+                                result["release_asset_hashes"] = asset_hashes
                         else:
                             result["release_asset_hashes"] = asset_hashes
             if should_cache:
                 self._scan_cache[f"remote_card:{name}"] = (sig, dict(result))
             self._apply_remote_card_result(
-                cards, name, result, index=index, local_version=local_version
+                cards,
+                name,
+                result,
+                index=index,
+                local_version=local_version,
+                installed_commit=installed_commit,
             )
 
         await asyncio.gather(*(_fetch_one(*item) for item in candidates))
@@ -1104,6 +1136,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         *,
         index: Mapping[str, Any] | None = None,
         local_version: str = "",
+        installed_commit: str = "",
     ) -> bool:
         """Promote a verified remote card result when safe, else record skip context."""
         local_res = cards[name]
@@ -1124,7 +1157,11 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         local_hashes = _norm_hash_dict(local_res.get("file_hashes"))
         required_hashes = _required_local_hashes(local_res)
         upstream_hashes = _merged_upstream_card_hashes(
-            index, result, full_name, local_version
+            index,
+            result,
+            full_name,
+            local_version,
+            installed_commit=installed_commit,
         )
         overlap_mismatch = any(
             upstream_hashes[fname] != digest

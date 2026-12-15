@@ -100,7 +100,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 27
+ENGINE_VERSION = 28
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -613,17 +613,51 @@ def _match_classbase(
                 break
 
 
+def _resolved_base_names(
+    node: ast.ClassDef, imports: dict[str, str], local_classes: set[str]
+) -> set[str]:
+    """Direct base names on ``node``, suppressing cleanly-resolved non-HA imports."""
+    names: set[str] = set()
+    for base in node.bases:
+        target = base.value if isinstance(base, ast.Subscript) else base
+        resolved = resolve_imported_name(target, imports)
+        if resolved is not None:
+            if resolved.startswith("homeassistant."):
+                names.add(resolved.rsplit(".", 1)[-1])
+            continue
+        if isinstance(target, ast.Name):
+            if target.id not in local_classes:
+                names.add(target.id)
+        elif isinstance(target, ast.Attribute):
+            names.add(target.attr)
+    return names
+
+
 def _inherited_bases(tree: ast.Module, imports: dict[str, str]) -> dict[str, set[str]]:
     """Base names per class, following a base defined in the same file once.
 
     ``class Middle(StateVacuumEntity)`` then ``class MyVacuum(Middle)`` puts
     ``StateVacuumEntity`` on ``MyVacuum`` too. One level only: a chain that
     leaves the file cannot be resolved from the file, and undercounting is the
-    side to be wrong on.
+    side to be wrong on. Cleanly resolved non-HA imports and local non-HA
+    classes are excluded.
     """
-    direct = {node.name: base_names(node, imports) for node in _iter_classes(tree)}
+    classes = list(_iter_classes(tree))
+    local_classes = {node.name for node in classes}
+    direct = {
+        node.name: _resolved_base_names(node, imports, local_classes)
+        for node in classes
+    }
+    local_refs = {
+        node.name: {
+            base.id
+            for base in node.bases
+            if isinstance(base, ast.Name) and base.id in local_classes and base.id not in imports
+        }
+        for node in classes
+    }
     return {
-        name: bases | set().union(*(direct.get(b, set()) for b in bases if b != name))
+        name: bases | set().union(*(direct.get(b, set()) for b in local_refs.get(name, ()) if b != name))
         for name, bases in direct.items()
     }
 
@@ -637,6 +671,23 @@ def _match_attr(
     required_bases = set(matcher.get("in_class_base", ()))
     inherited = _inherited_bases(tree, imports) if required_bases else {}
 
+    def scan_method_body(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, str]]:
+        pending: list[ast.AST] = list(reversed(body))
+        while pending:
+            item = pending.pop()
+            if isinstance(item, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if isinstance(item, ast.Assign):
+                for target in item.targets:
+                    name = _assign_target_name(target, allow_bare=False)
+                    if name and name in attr_names:
+                        yield item, name
+            elif isinstance(item, ast.AnnAssign):
+                name = _assign_target_name(item.target, allow_bare=False)
+                if name and name in attr_names:
+                    yield item, name
+            pending.extend(reversed(list(ast.iter_child_nodes(item))))
+
     for node in _iter_classes(tree):
         if required_bases and not (inherited.get(node.name, set()) & required_bases):
             continue
@@ -645,7 +696,11 @@ def _match_attr(
             for stmt in node.body
             if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef))
         }
-        for child in ast.walk(node):
+        pending: list[ast.AST] = list(reversed(node.body))
+        while pending:
+            child = pending.pop()
+            if isinstance(child, ast.ClassDef):
+                continue
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if child.name in names and decorated_as_property(child):
                     yield child, child.name
@@ -655,21 +710,28 @@ def _match_attr(
                     and not decorated_as_property(child)
                 ):
                     yield child, child.name
-            elif isinstance(child, ast.Assign):
+                yield from scan_method_body(child.body)
+                continue
+            if isinstance(child, ast.Assign):
                 for target in child.targets:
-                    name = _assign_target_name(target)
+                    name = _assign_target_name(target, allow_bare=True)
                     if name and name in attr_names:
                         yield child, name
             elif isinstance(child, ast.AnnAssign):
-                name = _assign_target_name(child.target)
+                name = _assign_target_name(child.target, allow_bare=True)
                 if name and name in attr_names:
                     yield child, name
+            pending.extend(reversed(list(ast.iter_child_nodes(child))))
 
 
-def _assign_target_name(target: ast.expr) -> str | None:
-    if isinstance(target, ast.Name):
+def _assign_target_name(target: ast.expr, *, allow_bare: bool = True) -> str | None:
+    if allow_bare and isinstance(target, ast.Name):
         return target.id
-    if isinstance(target, ast.Attribute):
+    if (
+        isinstance(target, ast.Attribute)
+        and isinstance(target.value, ast.Name)
+        and target.value.id in {"self", "cls"}
+    ):
         return target.attr
     return None
 
@@ -772,6 +834,19 @@ type _EntityRef = _EntityClass | _EntitySubscription | str
 _GENERIC_BASE = "typing.Generic"
 
 
+_IDENTITY_DECORATORS = frozenset(
+    {"typing.final", "typing_extensions.final", "dataclasses.dataclass"}
+)
+
+
+def _is_identity_decorator(
+    dec: ast.expr, resolve: Callable[[ast.expr], _EntityRef | None]
+) -> bool:
+    if isinstance(dec, ast.Call):
+        return resolve(dec.func) == "dataclasses.dataclass"
+    return resolve(dec) in _IDENTITY_DECORATORS
+
+
 class _EntityMemberScan:
     """Project class bindings, without retaining trees or importing user code."""
 
@@ -837,7 +912,10 @@ class _EntityMemberScan:
                 uncertain: set[str] = set()
                 class_imports = {name: value for name, value in bindings.items() if isinstance(value, str)}
                 special = "__class_getitem__"
-                custom_subscription = bool(node.decorator_list) or any(
+                identity_decorated = all(
+                    _is_identity_decorator(dec, resolve) for dec in node.decorator_list
+                )
+                custom_subscription = not identity_decorated or any(
                     kw.arg in {"metaclass", None} for kw in node.keywords
                 )
 
@@ -871,7 +949,7 @@ class _EntityMemberScan:
                 self.classes.append(cls)
                 # Core sees the class before decorators run, but a decorator
                 # can replace the object subsequently exported under that name.
-                if node.decorator_list:
+                if not identity_decorated:
                     bindings.pop(node.name, None)
                 else:
                     bindings[node.name] = cls
@@ -1282,6 +1360,30 @@ def _is_entry_container(
     )
 
 
+_ENTRY_ITER_WRAPPERS = frozenset(
+    {"list", "tuple", "set", "frozenset", "sorted", "reversed"}
+)
+
+
+def _unwrap_entry_iter(node: ast.expr, imports: dict[str, str]) -> ast.expr:
+    while (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in _ENTRY_ITER_WRAPPERS
+        and node.func.id not in imports
+        and len(node.args) == 1
+        and (
+            not node.keywords
+            or (
+                node.func.id == "sorted"
+                and all(kw.arg in {"key", "reverse"} for kw in node.keywords)
+            )
+        )
+    ):
+        node = node.args[0]
+    return node
+
+
 def _yields_entry(
     matcher: dict[str, Any],
     node: ast.expr,
@@ -1289,11 +1391,30 @@ def _yields_entry(
     receivers: set[str],
 ) -> bool:
     """True when evaluating ``node`` gives an entry, or entries to iterate."""
+    node = _unwrap_entry_iter(node, imports)
     if isinstance(node, ast.Call):
         return _entry_call(matcher, node, imports, receivers)
     if isinstance(node, ast.Subscript):
         return _is_entry_container(matcher, node.value, imports, receivers)
     return False
+
+
+def _unpacked_pairs(
+    target: ast.expr, value: ast.expr | None
+) -> Iterator[tuple[str, ast.expr]]:
+    """Yield ``(name, expr)`` pairs across plain or equal-length tuple/list unpacks."""
+    if value is None:
+        return
+    if isinstance(target, ast.Name):
+        yield target.id, value
+    elif (
+        isinstance(target, (ast.Tuple, ast.List))
+        and isinstance(value, (ast.Tuple, ast.List))
+        and len(target.elts) == len(value.elts)
+        and not any(isinstance(e, ast.Starred) for e in (*target.elts, *value.elts))
+    ):
+        for t_elt, v_elt in zip(target.elts, value.elts, strict=False):
+            yield from _unpacked_pairs(t_elt, v_elt)
 
 
 def _scope_bindings(
@@ -1328,10 +1449,13 @@ def _scope_bindings(
 
     for node in nodes:
         if isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
-            if isinstance(node.value, ast.Call) and _is_factory_call(
-                matcher, node.value, imports
-            ):
-                receivers.update(_bound_names(node))
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                for name, value in _unpacked_pairs(target, node.value):
+                    if isinstance(value, ast.Call) and _is_factory_call(
+                        matcher, value, imports
+                    ):
+                        receivers.add(name)
             if isinstance(node, ast.AnnAssign):
                 if _annotation_resolves(node.annotation, imports, registry_types):
                     receivers.update(_bound_names(node))
@@ -1343,8 +1467,11 @@ def _scope_bindings(
             # An awaited value is wrapped in ``ast.Await`` and never binds:
             # every entry method here is a plain ``def`` in core, so an await
             # is somebody else's method of the same name.
-            if _yields_entry(matcher, node.value, imports, receivers):
-                entries.update(_bound_names(node))
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                for name, value in _unpacked_pairs(target, node.value):
+                    if _yields_entry(matcher, value, imports, receivers):
+                        entries.add(name)
         elif isinstance(node, (ast.For, ast.comprehension)):
             # `for x in async_entries_for_area(...)` proves the same thing
             # whether it is a statement or the generator of a comprehension.
@@ -1902,6 +2029,14 @@ JS_MIN_TOKEN_LENGTH = 12
 _JS_CONTEXT_RE = re.compile(
     r"\.\s*callWS\s*\(|\.\s*sendMessagePromise\s*\(|subscribeDeviceRegistry|[\"'`]config/device_registry"
 )
+_JS_DEVICE_FIELD_CONTEXT_RE = re.compile(
+    r"[\"'`]config/device_registry|subscribeDeviceRegistry|DeviceRegistry|\.\s*devices\b"
+    r"|\{[^}]*\bdevices\b[^}]*\}\s*=\s*(?:this\s*\.\s*)?_?hass\b"
+)
+_JS_HASS_RECEIVER_RE = re.compile(
+    r"(?<![\w$])(?:this\s*\.\s*)?_?hass(?:\s*[?!]\s*)?\.\s*$"
+)
+_JS_STRING_LITERAL_RE = re.compile(r"""(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1""")
 _JS_WS_SEND_RE = re.compile(r"\.\s*(?:callWS|sendMessagePromise|sendMessage)\s*\(")
 
 _JS_TOKEN_RES: dict[str, re.Pattern[str]] = {}
@@ -2041,29 +2176,75 @@ _DATA_BASE64_URI_RE = re.compile(
 _DATA_SVG_URI_RE = re.compile(
     r"([\"'`])data:image/svg\+xml(?:\\.|(?!\1)[^\\\r\n])*\1"
 )
+_RAW_BASE64_LITERAL_RE = re.compile(r"""(["'`])[A-Za-z0-9+/=]{1024,}\1""")
+_SVG_TAG_RE = re.compile(r"<svg\b[\s\S]*?</svg>", re.IGNORECASE)
+_DATA_DECL_PREFIX_RE = re.compile(
+    r"^\s*(?:export\s+(?:default\s+)?)?(?:(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*(?::[^=]+)?=\s*)?"
+)
 _SOURCEMAP_URL_RE = re.compile(r"(?://|/\*)[#@]\s*sourceMappingURL=([^\s*]+)")
 MAX_SOURCEMAP_BYTES = 4 * 1024 * 1024
 TEST_DIRECTORIES = frozenset(
     {"test", "tests", "testing", "fixtures", "__tests__", "__fixtures__"}
 )
+_NON_RUNTIME_DIRECTORIES = frozenset({"coverage", "docs", "bin"})
 VENDOR_MARKERS = tuple(f"/{name}/" for name in sorted(VENDOR_DIRECTORIES))
 _SOURCE_DIRECTORIES = frozenset({"src", "source", "lib", "app", "components", "elements"})
 _BUILD_DIRECTORIES = frozenset({"dist", "build", "out", "release", "www"})
+
+
+def _strip_inline_svg_literals(text: str) -> str:
+    if "<svg" not in text.lower():
+        return text
+
+    def clean_literal(match: re.Match[str]) -> str:
+        raw = match.group(0)
+        if "<svg" not in raw.lower():
+            return raw
+        return _SVG_TAG_RE.sub(
+            lambda m: "\n" * m.group(0).count("\n"),
+            raw,
+        )
+
+    return _JS_STRING_LITERAL_RE.sub(clean_literal, text)
+
+
+def _is_data_only_js_line(line: str) -> bool:
+    rhs = _DATA_DECL_PREFIX_RE.sub("", line.strip()).rstrip(";").strip()
+    if not rhs:
+        return False
+    if _JS_STRING_LITERAL_RE.fullmatch(rhs):
+        return True
+    if not ((rhs.startswith("{") and rhs.endswith("}")) or (rhs.startswith("[") and rhs.endswith("]"))):
+        return False
+    skeleton = _JS_STRING_LITERAL_RE.sub('""', rhs)
+    if any(ch in skeleton for ch in ";=()=>"):
+        return False
+    return all(
+        tok in {"true", "false", "null", "undefined"}
+        for tok in re.findall(r"[A-Za-z_$][\w$]*", skeleton)
+    )
 
 
 def looks_minified_js(path: str, text: str) -> bool:
     """A ``.min.js`` name or minified bundler output. Skipped and counted by
     the callers, because matching a 200 KB single-line bundle proves nothing
     about which source line is responsible."""
-    if _basename(path).endswith(".min.js"):
+    if _basename(path).lower().endswith(".min.js"):
         return True
     if max((len(line) for line in text.splitlines()), default=0) <= JS_MAX_LINE_LENGTH:
         return False
-    cleaned = _DATA_SVG_URI_RE.sub(r"\1\1", _DATA_BASE64_URI_RE.sub("", text))
+    cleaned = _RAW_BASE64_LITERAL_RE.sub(
+        r"\1\1",
+        _DATA_SVG_URI_RE.sub(r"\1\1", _DATA_BASE64_URI_RE.sub("", text)),
+    )
+    cleaned = _strip_inline_svg_literals(cleaned)
     if max((len(line) for line in cleaned.splitlines()), default=0) <= JS_MAX_LINE_LENGTH:
         return False
     stripped = strip_js_comments(cleaned)
-    code_lines = [line for line in stripped.splitlines() if line.strip()]
+    code_lines = [
+        line for line in stripped.splitlines()
+        if line.strip() and not (len(line) > JS_MAX_LINE_LENGTH and _is_data_only_js_line(line))
+    ]
     long_lines = [line for line in code_lines if len(line) > JS_MAX_LINE_LENGTH]
     if not long_lines:
         return False
@@ -2100,7 +2281,8 @@ def normalize_sourcemap_path(
     if any(part in excluded_dirs or part == "webpack" for part in parts):
         return None
     rel = "/".join(parts)
-    if rel.endswith(".d.ts") or not rel.endswith(JS_SUFFIXES):
+    lower_rel = rel.lower()
+    if lower_rel.endswith(".d.ts") or not lower_rel.endswith(JS_SUFFIXES):
         return None
     return rel
 
@@ -2231,7 +2413,7 @@ def has_verified_plugin_source(
     """True when scanned unminified source covers a repo's committed bundle(s)."""
     if not unverified_minified_paths:
         return bool(unminified_paths)
-    if len(unverified_minified_paths) > 4 or not all(
+    if len(unverified_minified_paths) > 256 or not all(
         _is_build_bundle_path(path) for path in unverified_minified_paths
     ):
         return False
@@ -2239,7 +2421,7 @@ def has_verified_plugin_source(
     if not source_paths:
         return False
     return any(
-        p.endswith((".ts", ".tsx", ".jsx"))
+        p.lower().endswith((".ts", ".tsx", ".jsx"))
         or bool(_SOURCE_DIRECTORIES.intersection(p.split("/")[:-1]))
         for p in source_paths
     )
@@ -2294,7 +2476,11 @@ def iter_tarball_javascript(
             if not member.isfile() or member.size < 0 or member.size > max_member_bytes:
                 continue
             _, _, relative = member.name.partition("/")
-            if is_test_path(relative):
+            dir_parts = relative.split("/")[:-1]
+            if is_test_path(relative) or any(
+                part.startswith(".") or part.lower() in _NON_RUNTIME_DIRECTORIES
+                for part in dir_parts
+            ):
                 continue
             if whole_repo:
                 path = relative
@@ -2302,14 +2488,15 @@ def iter_tarball_javascript(
                 path = component_path(relative)
                 if path is None:
                     continue
-            if path.endswith(".map"):
+            lower_path = path.lower()
+            if lower_path.endswith(".map"):
                 if any(marker in "/" + path for marker in VENDOR_MARKERS):
                     continue
                 handle = archive.extractfile(member)
                 if handle is not None:
                     map_blobs[path] = handle.read(max_member_bytes + 1)[:max_member_bytes]
                 continue
-            if not path.endswith(JS_SUFFIXES) or path.endswith(".d.ts"):
+            if not lower_path.endswith(JS_SUFFIXES) or lower_path.endswith(".d.ts"):
                 continue
             if any(marker in "/" + path for marker in VENDOR_MARKERS):
                 skipped["skipped_vendor"] = skipped.get("skipped_vendor", 0) + 1
@@ -2323,7 +2510,7 @@ def iter_tarball_javascript(
                 and whole_repo
                 and len(raw_bytes) <= max_member_bytes
                 and _is_build_bundle_path(path)
-                and path.endswith((".js", ".mjs", ".cjs"))
+                and lower_path.endswith((".js", ".mjs", ".cjs"))
                 and not _is_js_config_file(path)
             ):
                 base = path.rsplit("/", 1)[-1].lower()
@@ -2369,7 +2556,7 @@ def iter_tarball_javascript(
         telemetry["minified_fallback"] = minified_fallback
         if bundle_hashes:
             telemetry["bundle_hashes"] = {
-                name: digest for name, (_, digest) in sorted(bundle_hashes.items())[:64]
+                name: digest for name, (_, digest) in sorted(bundle_hashes.items())[:600]
             }
 
 
@@ -2396,8 +2583,8 @@ def apply_minified_js_fallback(
     ]
     if not extra_js:
         return findings
-    non_js = [f for f in findings if not f.file.endswith(JS_SUFFIXES)]
-    js_only = [f for f in findings if f.file.endswith(JS_SUFFIXES)]
+    non_js = [f for f in findings if not f.file.lower().endswith(JS_SUFFIXES)]
+    js_only = [f for f in findings if f.file.lower().endswith(JS_SUFFIXES)]
     return non_js + dedupe_js_findings(js_only + extra_js)
 
 
@@ -2461,6 +2648,100 @@ def strip_js_comments(source: str) -> str:
     return "".join(out)
 
 
+def _in_template_expression(text: str, lit_start: int, offset: int) -> bool:
+    """True when ``offset`` inside a template literal sits inside ``${...}``."""
+    depth = 0
+    quote = ""
+    index = lit_start + 1
+    while index < offset:
+        ch = text[index]
+        if quote:
+            if ch == "\\":
+                index += 2
+                continue
+            if ch == quote:
+                quote = ""
+        elif depth > 0:
+            if ch in "'\"`":
+                quote = ch
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+        elif ch == "\\":
+            index += 2
+            continue
+        elif ch == "$" and index + 1 < offset and text[index + 1] == "{":
+            depth = 1
+            index += 2
+            continue
+        index += 1
+    return depth > 0
+
+
+def _is_non_bracket_string_literal(
+    text: str, offset: int, literals: list[re.Match[str]]
+) -> bool:
+    for lit in literals:
+        if lit.start() <= offset < lit.end():
+            if lit.group(1) == "`" and _in_template_expression(text, lit.start(), offset):
+                return False
+            before = text[: lit.start()].rstrip()
+            after = text[lit.end() :].lstrip()
+            return not (before.endswith("[") and after.startswith("]"))
+        if lit.start() > offset:
+            break
+    return False
+
+
+def _js_compat_fallback(text: str, offset: int, token: str) -> bool:
+    """True when a legacy field read is guarded by a ``config_entry_id``-first fallback."""
+    new_field = (
+        "config_subentry_id"
+        if token == "config_entries_subentries"
+        else "config_entry_id"
+    )
+    prefix = text[max(0, offset - 80) : offset]
+    recv_match = re.search(
+        r"""(?:([A-Za-z_$][\w$]*(?:\s*\[\s*[^\]\n]{1,30}\s*\])?(?:\s*(?:\?\.\s*|\.\s*)[A-Za-z_$][\w$]*(?:\s*\[\s*[^\]\n]{1,30}\s*\])?)*)\s*(?:\?\.\s*|\.\s*)|([A-Za-z_$][\w$]*)\s*\[\s*["'])$""",
+        prefix,
+    )
+    if not recv_match:
+        return False
+    recv = re.sub(r"\s+", "", recv_match.group(1) or recv_match.group(2))
+    recv_pat = re.escape(recv) + r"\s*(?:\?\.\s*|\.\s*)"
+    field_pat = recv_pat + new_field + r"\b"
+
+    stmt_tail = re.split(r"[;{}]", text[max(0, offset - 300) : offset])[-1]
+    if re.search(
+        rf"(?<![\w$]){field_pat}(?:\s*(?:\?\?|\|\|)\s*[^&!=\n]{{0,80}})*\s*(?:\?\?|\|\|)\s*(?:{recv_pat})?$",
+        stmt_tail,
+    ):
+        return True
+    if re.search(
+        rf"(?:typeof\s+)?{field_pat}[^?;{{}}]{{0,120}}\?[^:{{}}]{{0,200}}:\s*(?:{recv_pat})?$",
+        stmt_tail,
+    ):
+        return True
+
+    window = text[max(0, offset - 400) : offset]
+    cond_pat = (
+        rf"(?:{field_pat}(?:\s*(?:!==|!=)\s*(?:undefined|null)|\.length\s*>\s*0)?|"
+        rf"typeof\s+{field_pat}\s*===\s*[\"']string[\"'](?:\s*&&\s*{field_pat}(?:\.length\s*>\s*0)?)?)"
+    )
+    if re.search(
+        rf"\bif\s*\(\s*{cond_pat}\s*\)\s*(?:\{{[^}}]{{0,250}}\breturn\b[^}}]*\}}|[^{{;\n]{{0,200}}\breturn\b[^;\n]*;)\s*(?:else\s*\{{?)?[^;{{}}]{{0,80}}$",
+        window,
+    ):
+        return True
+    if re.search(
+        rf"\bif\s*\(\s*{cond_pat}\s*\)\s*\{{[^}}]{{0,250}}\}}\s*else\s*\{{[^{{}}]{{0,250}}$",
+        window,
+    ):
+        return True
+    return False
+
+
 def match_js_source(
     path: str,
     source: str | bytes,
@@ -2492,6 +2773,8 @@ def match_js_source(
     text = strip_js_comments(source)
     is_minified = minified_only or looks_minified_js(path, text)
     has_ws_context = bool(_JS_CONTEXT_RE.search(text))
+    has_device_field_context: bool | None = None
+    literals: list[re.Match[str]] | None = None
 
     findings: list[Finding] = []
     for rule in rules:
@@ -2511,31 +2794,53 @@ def match_js_source(
         if pattern is None:
             if not has_ws_context:
                 continue
+            matched = False
             for token in tokens:
                 if len(token) < JS_MIN_TOKEN_LENGTH:
                     continue
-                hit = _js_token_re(token).search(text)
-                if hit is None:
-                    continue
-                evidence = _js_registry_use(text, token)
-                offset = evidence.start("token") if evidence else hit.start()
-                uncertainty = (
-                    ""
-                    if evidence
-                    else "JavaScript token not tied to a device registry operation"
-                )
-                findings.append(
-                    Finding(
-                        rule_id=rule.id,
-                        breaks_in=normalise_version(rule.breaks_in),
-                        file=path,
-                        line=text.count("\n", 0, offset) + 1,
-                        confidence=rule.confidence,
-                        symbol=token,
-                        uncertainty=uncertainty,
+                is_field = "/" not in token
+                if is_field:
+                    if has_device_field_context is None:
+                        has_device_field_context = bool(
+                            _JS_DEVICE_FIELD_CONTEXT_RE.search(text)
+                        )
+                    if not has_device_field_context:
+                        continue
+                    if literals is None:
+                        literals = list(_JS_STRING_LITERAL_RE.finditer(text))
+                for hit in _js_token_re(token).finditer(text):
+                    if is_field:
+                        if _is_non_bracket_string_literal(text, hit.start(), literals or []):
+                            continue
+                        prefix = text[max(0, hit.start() - 40) : hit.start()]
+                        if _JS_HASS_RECEIVER_RE.search(prefix):
+                            continue
+                        if _js_compat_fallback(text, hit.start(), token):
+                            continue
+                    if literals is None:
+                        literals = list(_JS_STRING_LITERAL_RE.finditer(text))
+                    evidence = _js_registry_use(text, token, literals)
+                    offset = evidence.start("token") if evidence else hit.start()
+                    uncertainty = (
+                        ""
+                        if evidence
+                        else "JavaScript token not tied to a device registry operation"
                     )
-                )
-                break
+                    findings.append(
+                        Finding(
+                            rule_id=rule.id,
+                            breaks_in=normalise_version(rule.breaks_in),
+                            file=path,
+                            line=text.count("\n", 0, offset) + 1,
+                            confidence=rule.confidence,
+                            symbol=token,
+                            uncertainty=uncertainty,
+                        )
+                    )
+                    matched = True
+                    break
+                if matched:
+                    break
             continue
 
         for token in tokens:
@@ -2560,7 +2865,9 @@ def match_js_source(
     return findings
 
 
-def _js_registry_use(text: str, token: str) -> re.Match[str] | None:
+def _js_registry_use(
+    text: str, token: str, literals: list[re.Match[str]] | None = None
+) -> re.Match[str] | None:
     """Recognise a direct WS send or a field read in an immediate list callback."""
     ws = r"""\.(?:callWS|sendMessagePromise)\s*\(\s*\{\s*(?:type|["']type["'])\s*:\s*"""
     identifier = r"[A-Za-z_$][\w$]*"
@@ -2573,8 +2880,8 @@ def _js_registry_use(text: str, token: str) -> re.Match[str] | None:
             rf"(?P=devices)\.(?:filter|find|map|some|every)\(\s*\(?(?P<device>{identifier})"
             rf"\)?\s*=>\s*(?P=device)\.(?P<token>{re.escape(token)})(?![\w$])"
         )
-    strings = re.compile(r"""(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1""")
-    literals = list(strings.finditer(text))
+    if literals is None:
+        literals = list(_JS_STRING_LITERAL_RE.finditer(text))
     return next((
         hit for hit in re.finditer(pattern, text)
         if not any(literal.start() <= hit.start() < literal.end() for literal in literals)
@@ -2663,7 +2970,7 @@ def _binding_name(node: ast.AST) -> str | None:
 
 def _modern_calls(branch: ast.AST | list[ast.stmt]) -> Iterator[ast.Call]:
     """Find direct replacement calls, not mentions in deferred or dead code."""
-    pending = [branch]
+    pending: list[Any] = [branch]
     while pending:
         node = pending.pop()
         if isinstance(node, list):
@@ -2676,6 +2983,12 @@ def _modern_calls(branch: ast.AST | list[ast.stmt]) -> Iterator[ast.Call]:
                 pending.append(node.body if node.test.value else node.orelse)
             else:
                 pending.extend((node.body, node.orelse))
+        elif isinstance(node, (ast.For, ast.AsyncFor)):
+            pending.extend((node.body, node.orelse))
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            pending.append(node.body)
+        elif isinstance(node, ast.Try):
+            pending.extend((node.body, node.orelse))
         elif isinstance(node, ast.Call):
             yield node
         elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.Expr, ast.Return, ast.Await)):
@@ -2683,12 +2996,16 @@ def _modern_calls(branch: ast.AST | list[ast.stmt]) -> Iterator[ast.Call]:
                 pending.append(node.value)
 
 
-def _branch_bindings(branch: ast.AST | list[ast.stmt]) -> Iterator[str | None]:
+def _branch_bindings(
+    branch: ast.AST | list[ast.stmt], *, exclude: ast.AST | None = None
+) -> Iterator[str | None]:
     # A walrus in a comprehension can bind in the containing scope. Walking
     # the whole branch also conservatively catches nested global/nonlocal writes.
     roots = branch if isinstance(branch, list) else [branch]
     for root in roots:
-        yield from map(_binding_name, ast.walk(root))
+        for node in ast.walk(root):
+            if node is not exclude:
+                yield _binding_name(node)
 
 
 def _has_keyword(call: ast.Call, keyword: str) -> bool:
@@ -2738,61 +3055,199 @@ def _imported_name(node: ast.AST, module: str, symbol: str) -> ast.alias | None:
     return None
 
 
-def _astral_fallback_flags(tree: ast.Module, bindings: dict[str, list[ast.AST]]) -> dict[str, tuple[str, str]]:
-    """Return boolean guards bound by a paired HA import fallback."""
-    result = {}
-    if "ImportError" in bindings:
-        return result
+_PAIRED_CALL_REPLACEMENTS: dict[str, tuple[str, str]] = {
+    "core-call-get-astral-location": (
+        "homeassistant.helpers.sun",
+        "get_astral_observer",
+    ),
+    "core-call-async-remove-helper-config-entry-from-source-device": (
+        "homeassistant.helpers.helper_integration",
+        "async_remove_helper_devices",
+    ),
+    "core-call-async-remove-stale-devices-links-keep-current-device": (
+        "homeassistant.helpers.helper_integration",
+        "async_remove_helper_devices",
+    ),
+    "core-call-async-device-info-to-link-from-entity": (
+        "homeassistant.helpers.device",
+        "async_entity_id_to_device",
+    ),
+}
+_PAIRED_GETATTR_NAMES = frozenset(
+    {sym for _, sym in _PAIRED_CALL_REPLACEMENTS.values()}
+)
+
+
+def _always_returns(stmts: list[ast.stmt]) -> bool:
+    if not stmts:
+        return False
+    last = stmts[-1]
+    if isinstance(last, (ast.Return, ast.Raise)):
+        return True
+    if isinstance(last, ast.Try) and not last.orelse and last.handlers:
+        return _always_returns(last.body) and all(
+            _always_returns(h.body) for h in last.handlers
+        )
+    return False
+
+
+def _unwrap_negation(test: ast.expr) -> tuple[ast.expr, bool]:
+    negate = False
+    while isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        test, negate = test.operand, not negate
+    if (
+        isinstance(test, ast.Compare)
+        and len(test.ops) == 1
+        and isinstance(test.ops[0], ast.Is)
+        and isinstance(test.comparators[0], ast.Constant)
+        and test.comparators[0].value is None
+    ):
+        positive = ast.Compare(
+            left=test.left, ops=[ast.IsNot()], comparators=test.comparators
+        )
+        return positive, not negate
+    return test, negate
+
+
+def _polarity_terms(test: ast.expr, *, positive: bool) -> Iterator[ast.expr]:
+    """Yield guaranteed-polarity guard terms from ``test``."""
+    inner, negated = _unwrap_negation(test)
+    if positive and not negated:
+        if isinstance(inner, ast.BoolOp) and isinstance(inner.op, ast.Or):
+            for value in inner.values:
+                yield from _polarity_terms(value, positive=True)
+        else:
+            yield inner
+    elif not positive:
+        if negated:
+            if isinstance(inner, ast.BoolOp) and isinstance(inner.op, ast.Or):
+                yield from inner.values
+            else:
+                yield inner
+        elif isinstance(inner, ast.BoolOp) and isinstance(inner.op, ast.And):
+            for value in inner.values:
+                yield from _polarity_terms(value, positive=False)
+
+
+def _import_fallback_guards(
+    tree: ast.Module,
+    bindings: dict[str, list[ast.AST]],
+    parents: dict[ast.AST, tuple[ast.AST, str]],
+    modern_module: str,
+    modern_symbol: str,
+    *,
+    allow_astral_extras: bool = False,
+) -> tuple[dict[str, str], set[str]]:
+    """Return ``({flag_name: modern_name}, {none_guard_modern_names})`` for paired import fallbacks."""
+    flags: dict[str, str] = {}
+    none_guards: set[str] = set()
+    if "*" in bindings or "ImportError" in bindings or "ModuleNotFoundError" in bindings:
+        return flags, none_guards
     for block in tree.body:
         if (
-            not isinstance(block, ast.Try) or block.orelse or block.finalbody
+            not isinstance(block, ast.Try)
+            or block.orelse
+            or block.finalbody
             or len(block.handlers) != 1
         ):
             continue
         handler = block.handlers[0]
-        if not isinstance(handler.type, ast.Name) or handler.type.id != "ImportError":
+        if not (
+            (isinstance(handler.type, ast.Name) and handler.type.id in {"ImportError", "ModuleNotFoundError"})
+            or (
+                isinstance(handler.type, ast.Tuple)
+                and bool(handler.type.elts)
+                and all(
+                    isinstance(elt, ast.Name) and elt.id in {"ImportError", "ModuleNotFoundError"}
+                    for elt in handler.type.elts
+                )
+            )
+        ):
             continue
-        modern = flag = None
+        if (
+            len(block.body) == 1
+            and len(handler.body) == 1
+            and (modern := _imported_name(block.body[0], modern_module, modern_symbol))
+            and isinstance(block.body[0], ast.ImportFrom)
+            and len(block.body[0].names) == 1
+            and (pair := _simple_assign(handler.body[0]))
+            and isinstance(pair[1], ast.Constant)
+            and pair[1].value is None
+        ):
+            mod_name = modern.asname or modern.name
+            target = (
+                handler.body[0].targets[0]
+                if isinstance(handler.body[0], ast.Assign)
+                else handler.body[0].target
+            )
+            if pair[0] == mod_name and set(bindings.get(mod_name, ())) == {modern, target}:
+                none_guards.add(mod_name)
+            continue
+
+        if len(block.body) < 2:
+            continue
+        modern = None
         for statement in block.body[:-1]:
-            new_import = _imported_name(statement, "homeassistant.helpers.sun", "get_astral_observer")
+            new_import = _imported_name(statement, modern_module, modern_symbol)
             if (
-                isinstance(statement, ast.ImportFrom) and new_import
-                and len(statement.names) == 1 and modern is None
+                isinstance(statement, ast.ImportFrom)
+                and new_import
+                and len(statement.names) == 1
+                and modern is None
             ):
                 modern = new_import
-            # HA's Astral dependency supplies these helpers. Arbitrary imports
-            # in the try could select the fallback even on a modern HA release.
             elif not (
-                isinstance(statement, ast.ImportFrom) and statement.level == 0
+                allow_astral_extras
+                and isinstance(statement, ast.ImportFrom)
+                and statement.level == 0
                 and statement.module == "astral.sun"
                 and {item.name for item in statement.names} <= {"azimuth", "elevation"}
             ):
                 break
         else:
             tail = block.body[-1]
+            flag_pair = _simple_assign(tail)
             if (
-                modern and isinstance(tail, ast.Assign) and len(tail.targets) == 1
-                and isinstance(tail.targets[0], ast.Name)
-                and isinstance(tail.value, ast.Constant) and tail.value.value is True
+                modern
+                and flag_pair
+                and isinstance(flag_pair[1], ast.Constant)
+                and flag_pair[1].value is True
             ):
-                flag = tail.targets[0]
-        if flag is None or modern is None or len(handler.body) < 2:
-            continue
-        old = _imported_name(handler.body[0], "homeassistant.helpers.sun", "get_astral_location")
-        fallback = handler.body[1]
-        if not (
-            old and isinstance(fallback, ast.Assign) and len(fallback.targets) == 1
-            and isinstance(fallback.targets[0], ast.Name) and fallback.targets[0].id == flag.id
-            and isinstance(fallback.value, ast.Constant) and fallback.value.value is False
-        ):
-            continue
-        new_name, old_name = modern.asname or modern.name, old.asname or old.name
-        if (
-            set(bindings.get(flag.id, ())) == {flag, fallback.targets[0]}
-            and bindings.get(new_name) == [modern] and bindings.get(old_name) == [old]
-        ):
-            result[flag.id] = (new_name, old_name)
-    return result
+                flag_name = flag_pair[0]
+                flag_target = tail.targets[0] if isinstance(tail, ast.Assign) else tail.target
+                fallback_stmt = next(
+                    (
+                        stmt
+                        for stmt in handler.body
+                        if (p := _simple_assign(stmt)) and p[0] == flag_name
+                    ),
+                    None,
+                )
+                fallback_pair = _simple_assign(fallback_stmt) if fallback_stmt else None
+                if (
+                    fallback_stmt is not None
+                    and fallback_pair is not None
+                    and isinstance(fallback_pair[1], ast.Constant)
+                    and fallback_pair[1].value is False
+                ):
+                    # Any other statement in handler.body must only be an ImportFrom.
+                    if all(
+                        stmt is fallback_stmt or isinstance(stmt, ast.ImportFrom)
+                        for stmt in handler.body
+                    ):
+                        fb_target = (
+                            fallback_stmt.targets[0]
+                            if isinstance(fallback_stmt, ast.Assign)
+                            else fallback_stmt.target
+                        )
+                        new_name = modern.asname or modern.name
+                        if (
+                            set(bindings.get(flag_name, ())) == {flag_target, fb_target}
+                            and _identical_alias_target(new_name, bindings, parents)
+                            == f"{modern_module}.{modern_symbol}"
+                        ):
+                            flags[flag_name] = new_name
+    return flags, none_guards
 
 
 def _fallback_branches(
@@ -2809,24 +3264,39 @@ def _fallback_branches(
                 for guard in guards:
                     if (
                         isinstance(guard, ast.If) and not guard.orelse
-                        and isinstance(guard.body[-1], ast.Return)
+                        and _always_returns(guard.body)
                         and (not immediate or len(guard.body) == 1)
-                        and not (
-                            isinstance(guard.test, ast.UnaryOp) and isinstance(guard.test.op, ast.Not)
-                        )
                     ):
-                        yield guard.test, current if immediate else parent.body[
-                            parent.body.index(guard) + 1:index + 1
-                        ], guard.body
+                        old_slice: ast.AST | list[ast.stmt] = (
+                            current if immediate else parent.body[parent.body.index(guard) + 1 : index + 1]
+                        )
+                        for term in _polarity_terms(guard.test, positive=True):
+                            yield term, old_slice, guard.body
             return
+        if isinstance(parent, ast.BoolOp) and isinstance(parent.op, ast.And):
+            for idx, val in enumerate(parent.values):
+                if val is current and idx > 0:
+                    for prev in parent.values[:idx]:
+                        for term in _polarity_terms(prev, positive=False):
+                            yield term, parent.values[idx:], []
+                    break
         if isinstance(parent, (ast.If, ast.IfExp)):
-            test = parent.test
-            if field == "body" and isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
-                yield test.operand, parent.body, parent.orelse
-            elif field == "orelse" and not (
-                isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not)
-            ):
-                yield test, parent.orelse, parent.body
+            if field == "body":
+                modern: ast.AST | list[ast.stmt] = parent.orelse
+                if (
+                    not modern
+                    and isinstance(parent, ast.If)
+                    and parent in parents
+                    and _always_returns(parent.body)
+                ):
+                    outer, outer_field = parents[parent]
+                    if isinstance(outer, (ast.FunctionDef, ast.AsyncFunctionDef)) and outer_field == "body":
+                        modern = outer.body[outer.body.index(parent) + 1 :]
+                for term in _polarity_terms(parent.test, positive=False):
+                    yield term, parent.body, modern
+            elif field == "orelse":
+                for term in _polarity_terms(parent.test, positive=True):
+                    yield term, parent.orelse, parent.body
         current = parent
 
 
@@ -2851,17 +3321,34 @@ _REGISTRY_TYPES = {
     "registry_factory": "async_get",
     "registry_types": ["DeviceRegistry"],
     "entry_types": ["DeviceEntry", "DeletedDeviceEntry", "ChildDeviceEntry"],
-    "entry_methods": ["async_get", "async_get_device", "async_get_device_by_identifier",
-                      "async_get_device_by_connection", "async_get_or_create"],
-    "entry_functions": ["async_entries_for_config_entry", "async_entries_for_area",
-                        "async_entries_for_label", "async_entries_for_parent_device"],
+    "entry_methods": [
+        "async_get",
+        "async_get_child_device_by_identifier",
+        "async_get_device",
+        "async_get_device_by_connection",
+        "async_get_device_by_identifier",
+        "async_get_or_create",
+        "async_get_or_create_child",
+        "async_update_child_device",
+        "async_update_device",
+    ],
+    "entry_functions": [
+        "async_child_entries_for_config_entry",
+        "async_entries_for_area",
+        "async_entries_for_config_entry",
+        "async_entries_for_label",
+        "async_entries_for_parent_device",
+    ],
     "entry_containers": ["devices", "deleted_devices"],
     "entry_params": {"async_remove_config_entry_device": 3},
 }
 _TRACKER_MODULE = "homeassistant.components.device_tracker"
 _CONCENTRATION_MEMBERS = {
+    "CONCENTRATION_GRAMS_PER_CUBIC_METER": "UnitOfDensity.GRAMS_PER_CUBIC_METER",
+    "CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER": "UnitOfDensity.MILLIGRAMS_PER_CUBIC_METER",
     "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER": "UnitOfDensity.MICROGRAMS_PER_CUBIC_METER",
     "CONCENTRATION_PARTS_PER_MILLION": "UnitOfRatio.PARTS_PER_MILLION",
+    "CONCENTRATION_PARTS_PER_BILLION": "UnitOfRatio.PARTS_PER_BILLION",
 }
 _REGISTRY_FEATURES = {
     # (known Core capability, fallback receiver type). A name or comment
@@ -2890,9 +3377,27 @@ def _module_location(path: str) -> tuple[tuple[str, ...], str]:
     return package, module
 
 
-def _inline_version_kind(node: ast.expr, resolve: Callable[[ast.expr], str | None]) -> str | None:
+def _unwrap_builtin_call(node: ast.expr, builtin_name: str, allow: bool) -> ast.expr:
+    if (
+        allow
+        and isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == builtin_name
+        and len(node.args) == 1
+        and not node.keywords
+    ):
+        return node.args[0]
+    return node
+
+
+def _inline_version_kind(
+    node: ast.expr,
+    resolve: Callable[[ast.expr], str | None],
+    *,
+    allow_int: bool = True,
+) -> str | None:
     if isinstance(node, ast.Tuple) and len(node.elts) == 2 and [
-        resolve(part) for part in node.elts
+        resolve(_unwrap_builtin_call(part, "int", allow_int)) for part in node.elts
     ] == ["homeassistant.const.MAJOR_VERSION", "homeassistant.const.MINOR_VERSION"]:
         return "tuple"
     if (
@@ -2901,6 +3406,39 @@ def _inline_version_kind(node: ast.expr, resolve: Callable[[ast.expr], str | Non
         and resolve(node.args[0]) == "homeassistant.const.__version__"
     ):
         return "awesome"
+    return None
+
+
+def _alias_target(alias: ast.alias, parent: ast.AST | None) -> str | None:
+    if isinstance(parent, ast.Import):
+        return alias.name if alias.asname else alias.name.split(".")[0]
+    if isinstance(parent, ast.ImportFrom):
+        module = ("." * parent.level) + (parent.module or "")
+        return f"{module}.{alias.name}" if module else alias.name
+    return None
+
+
+def _identical_alias_target(
+    name: str,
+    bindings: dict[str, list[ast.AST]],
+    parents: dict[ast.AST, tuple[ast.AST, str]] | None = None,
+) -> str | None:
+    bound = bindings.get(name, [])
+    if not bound or not all(isinstance(item, ast.alias) for item in bound):
+        return None
+    if len(bound) == 1:
+        if parents is None:
+            return bound[0].asname or bound[0].name
+        return _alias_target(bound[0], parents.get(bound[0], (None, ""))[0])
+    if parents is None:
+        return None
+    targets = {
+        _alias_target(item, parents.get(item, (None, ""))[0])
+        for item in bound
+        if isinstance(item, ast.alias)
+    }
+    if len(targets) == 1:
+        return next(iter(targets))
     return None
 
 
@@ -2913,6 +3451,7 @@ def _extract_version_symbols(
     _, module = _module_location(path)
     if not module:
         return {}
+    allow_int = "int" not in bindings
 
     def stable(node: ast.expr) -> str | None:
         if not (name := _dotted(node)):
@@ -2926,7 +3465,7 @@ def _extract_version_symbols(
     for stmt in tree.body:
         pair = _simple_assign(stmt)
         if pair and len(bindings.get(pair[0], ())) == 1:
-            if kind := _inline_version_kind(pair[1], stable):
+            if kind := _inline_version_kind(pair[1], stable, allow_int=allow_int):
                 found[f"{module}.{pair[0]}"] = kind
     return found
 
@@ -2950,13 +3489,12 @@ class _MatchEvidence:
         }
         self.types: dict[ast.AST, tuple[set[str], set[str]]] | None = None
         self.type_imports: dict[str, str] = {}
-        self.astral_flags: dict[str, tuple[str, str]] | None = None
+        self.paired_flags: dict[str, tuple[dict[str, str], set[str]]] = {}
 
     def _stable_import(self, node: ast.expr) -> str | None:
         if "*" in self.bindings or not (name := _dotted(node)):
             return None
-        bindings = self.bindings.get(name.split(".")[0], [])
-        if len(bindings) == 1 and isinstance(bindings[0], ast.alias):
+        if _identical_alias_target(name.split(".")[0], self.bindings, self.parents) is not None:
             return resolve_imported_name(node, self.imports)
         return None
 
@@ -2967,44 +3505,86 @@ class _MatchEvidence:
             if self.module and f"{self.module}.{node.id}" in self.version_symbols:
                 return f"{self.module}.{node.id}"
         head, dot, tail = name.partition(".")
-        bindings = self.bindings.get(head, [])
-        if len(bindings) == 1 and isinstance(bindings[0], ast.alias):
-            stmt, _ = self.parents.get(bindings[0], (None, ""))
+        if _identical_alias_target(head, self.bindings, self.parents) is None:
+            return None
+        binding = self.bindings[head][0]
+        if isinstance(binding, ast.alias):
+            stmt, _ = self.parents.get(binding, (None, ""))
             if isinstance(stmt, ast.ImportFrom) and stmt.level:
                 if stmt.level > len(self.package):
                     return None
                 prefix = ".".join(self.package[: len(self.package) - stmt.level + 1])
                 base = f"{prefix}.{stmt.module}" if stmt.module else prefix
-                full = f"{base}.{bindings[0].name}"
+                full = f"{base}.{binding.name}"
                 return f"{full}.{tail}" if dot else full
             return resolve_imported_name(node, self.imports)
         return None
 
     def _version_kind(self, node: ast.expr) -> str | None:
-        if kind := _inline_version_kind(node, self._stable_import):
+        allow_int = "int" not in self.bindings and "*" not in self.bindings
+        if kind := _inline_version_kind(node, self._stable_import, allow_int=allow_int):
             return kind
         symbol = self._resolve_symbol(node)
         return self.version_symbols.get(symbol) if symbol else None
 
+    def _static_bool(self, expr: ast.expr) -> bool | None:
+        if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, ast.Not):
+            inner = self._static_bool(expr.operand)
+            return (not inner) if inner is not None else None
+        if isinstance(expr, ast.Constant) and isinstance(expr.value, bool):
+            return expr.value
+        if self._stable_import(expr) == "typing.TYPE_CHECKING":
+            return False
+        if isinstance(expr, ast.BoolOp):
+            vals = [self._static_bool(val) for val in expr.values]
+            if isinstance(expr.op, ast.And):
+                if False in vals:
+                    return False
+                if all(val is True for val in vals):
+                    return True
+            elif isinstance(expr.op, ast.Or):
+                if True in vals:
+                    return True
+                if all(val is False for val in vals):
+                    return False
+        return None
+
+    def _inactive_guard(self, test: ast.expr, field: str, rule: Rule | None) -> bool:
+        value = self._static_bool(test)
+        if value is not None and value != (field == "body"):
+            return True
+        stripped = test
+        negate = False
+        while isinstance(stripped, ast.UnaryOp) and isinstance(stripped.op, ast.Not):
+            stripped, negate = stripped.operand, not negate
+        # Only prune older-version branches. A future branch that
+        # still uses a deprecated API is not a compatibility fallback.
+        return bool(rule and self._older_version_branch(stripped, field, negate, rule.breaks_in))
+
     def inactive(self, node: ast.AST, rule: Rule | None = None) -> bool:
+        if (
+            rule
+            and rule.id == "core-call-async-get-chat-session"
+            and isinstance(node, ast.Call)
+            and any(kw.arg in {"context", None} for kw in node.keywords)
+        ):
+            return True
         current = node
         while current in self.parents:
             parent, field = self.parents[current]
             if isinstance(parent, (ast.If, ast.IfExp)) and field in {"body", "orelse"}:
-                test = parent.test
-                negate = False
-                while isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
-                    test, negate = test.operand, not negate
-                value = (
-                    test.value if isinstance(test, ast.Constant) and isinstance(test.value, bool)
-                    else False if self._stable_import(test) == "typing.TYPE_CHECKING" else None
-                )
-                if value is not None and (value != negate) != (field == "body"):
+                if self._inactive_guard(parent.test, field, rule):
                     return True
-                # Only prune older-version branches. A future branch that
-                # still uses a deprecated API is not a compatibility fallback.
-                if rule and self._older_version_branch(test, field, negate, rule.breaks_in):
-                    return True
+            elif isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)) and field == "body":
+                index = parent.body.index(current)
+                for guard in parent.body[:index]:
+                    if (
+                        isinstance(guard, ast.If)
+                        and not guard.orelse
+                        and _always_returns(guard.body)
+                        and self._inactive_guard(guard.test, "orelse", rule)
+                    ):
+                        return True
             current = parent
         if rule and isinstance(node, (ast.Import, ast.ImportFrom)):
             if (rule.match or {}).get("skip_import_error_guard") and self._import_error_guarded(node):
@@ -3054,30 +3634,301 @@ class _MatchEvidence:
             current = parent
         return False
 
-    def paired_fallback(self, rule: Rule, call: ast.AST) -> bool:
-        if not isinstance(call, ast.Call) or "*" in self.bindings:
+    def _is_tracker_import(
+        self, base: ast.expr, allowed_names: Collection[str]
+    ) -> bool:
+        if resolved := self._stable_import(base):
+            return (
+                resolved.startswith(f"{_TRACKER_MODULE}.")
+                and resolved.rsplit(".", 1)[-1] in allowed_names
+            )
+        if "*" in self.bindings or not isinstance(base, ast.Name):
             return False
-        via_device = rule.id == "device-info-via-device"
-        if via_device:
-            if "hasattr" in self.bindings:
-                return False
-        elif rule.id != "core-call-get-astral-location":
+        bindings = self.bindings.get(base.id, [])
+        if not bindings or not all(isinstance(item, ast.alias) for item in bindings):
             return False
-        elif self.astral_flags is None:
-            self.astral_flags = _astral_fallback_flags(self.tree, self.bindings)
+        allowed_modules = {
+            _TRACKER_MODULE,
+            f"{_TRACKER_MODULE}.entity",
+            f"{_TRACKER_MODULE}.config_entry",
+        }
+        return all(
+            isinstance(item, ast.alias)
+            and isinstance(stmt := self.parents.get(item, (None, ""))[0], ast.ImportFrom)
+            and not stmt.level
+            and stmt.module in allowed_modules
+            and item.name in allowed_names
+            for item in bindings
+        )
 
-        for test, fallback, modern in _fallback_branches(call, self.parents):
-            if via_device and _via_device_fallback(call, test, fallback, modern):
-                receiver = call.func.value
-                if self._unrebound_name(call, receiver.id) and self._receiver(call, receiver, "registry"):
-                    return True
-            if isinstance(test, ast.Name) and self.astral_flags and test.id in self.astral_flags:
-                new_name, old_name = self.astral_flags[test.id]
-                if isinstance(call.func, ast.Name) and call.func.id == old_name and any(
-                    isinstance(node.func, ast.Name) and node.func.id == new_name
+    def _via_device_annotations_fallback(
+        self,
+        call: ast.Call,
+        test: ast.expr,
+        modern_branch: ast.AST | list[ast.stmt],
+    ) -> bool:
+        device_info_targets = {
+            f"{_REGISTRY_MODULE}.DeviceInfo",
+            "homeassistant.helpers.entity.DeviceInfo",
+        }
+        if self._stable_import(call.func) not in device_info_targets:
+            return False
+        expr = self._previous_binding(test, test)
+        if not (
+            isinstance(expr, ast.Compare)
+            and len(expr.ops) == 1
+            and isinstance(expr.ops[0], ast.In)
+            and isinstance(expr.left, ast.Constant)
+            and expr.left.value == "via_device_id"
+        ):
+            return False
+        right = expr.comparators[0]
+        cls_expr: ast.expr | None = None
+        if isinstance(right, ast.Attribute) and right.attr == "__annotations__":
+            cls_expr = right.value
+        elif (
+            isinstance(right, ast.Call)
+            and isinstance(right.func, ast.Name)
+            and right.func.id == "getattr"
+            and "getattr" not in self.bindings
+            and len(right.args) in (2, 3)
+            and not right.keywords
+            and isinstance(right.args[1], ast.Constant)
+            and right.args[1].value == "__annotations__"
+        ):
+            cls_expr = right.args[0]
+        if cls_expr is None or self._stable_import(cls_expr) not in device_info_targets:
+            return False
+        return any(
+            self._stable_import(node.func) in device_info_targets
+            and _has_keyword(node, "via_device_id")
+            and not any(kw.arg in {None, "via_device"} for kw in node.keywords)
+            for node in _modern_calls(modern_branch)
+        )
+
+    def _tracker_in_zones_fallback(self, node: ast.AST) -> bool:
+        if "hasattr" in self.bindings:
+            return False
+        for test, _old, modern in _fallback_branches(node, self.parents, immediate=False):
+            expr = self._previous_binding(test, test)
+            guard = self._hasattr_guard(expr)
+            if not guard or guard[1] != "in_zones":
+                continue
+            if not self._is_tracker_import(guard[0], {"TrackerEntity", "BaseTrackerEntity"}):
+                continue
+            roots = modern if isinstance(modern, list) else [modern]
+            for root in roots:
+                for sub in ast.walk(root):
+                    if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        if sub.name == "in_zones" and decorated_as_property(sub):
+                            return True
+                    elif isinstance(sub, ast.Assign):
+                        if any(
+                            _assign_target_name(t, allow_bare=True) == "_attr_in_zones"
+                            for t in sub.targets
+                        ):
+                            return True
+                    elif isinstance(sub, ast.AnnAssign):
+                        if _assign_target_name(sub.target, allow_bare=True) == "_attr_in_zones":
+                            return True
+        return False
+
+    def _inline_import_call_fallback(
+        self,
+        call: ast.Call,
+        modern_module: str,
+        modern_symbol: str,
+    ) -> bool:
+        if (
+            "ImportError" in self.bindings
+            or "ModuleNotFoundError" in self.bindings
+        ):
+            return False
+        current: ast.AST = call
+        handler: ast.ExceptHandler | None = None
+        wrapper_def: ast.FunctionDef | ast.AsyncFunctionDef | None = None
+        while current in self.parents:
+            parent, field = self.parents[current]
+            if isinstance(parent, ast.ExceptHandler) and field == "body":
+                handler = parent
+                break
+            if isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if wrapper_def is None:
+                    wrapper_def = parent
+                else:
+                    return False
+            elif isinstance(parent, (ast.ClassDef, ast.Lambda)):
+                return False
+            current = parent
+        if handler is None or not self._is_import_error_handler(handler):
+            return False
+        block, _ = self.parents.get(handler, (None, ""))
+        if (
+            not isinstance(block, ast.Try)
+            or block.orelse
+            or block.finalbody
+            or len(block.body) != 1
+            or not isinstance(block.body[0], ast.ImportFrom)
+            or len(block.body[0].names) != 1
+        ):
+            return False
+        modern = _imported_name(block.body[0], modern_module, modern_symbol)
+        if modern is None:
+            return False
+        modern_name = modern.asname or modern.name
+        if wrapper_def is not None:
+            return (
+                wrapper_def in handler.body
+                and wrapper_def.name == modern_name
+            )
+        if not _always_returns(handler.body):
+            return False
+        outer, outer_field = self.parents.get(block, (None, ""))
+        if outer is None or not outer_field:
+            return False
+        suite = getattr(outer, outer_field, None)
+        if not isinstance(suite, list) or block not in suite:
+            return False
+        after = suite[suite.index(block) + 1 :]
+        return any(
+            isinstance(c.func, ast.Name) and c.func.id == modern_name
+            for c in _modern_calls(after)
+        )
+
+    def _paired_call_fallback(self, rule: Rule, call: ast.Call) -> bool:
+        modern_module, modern_symbol = _PAIRED_CALL_REPLACEMENTS[rule.id]
+        if self._inline_import_call_fallback(call, modern_module, modern_symbol):
+            return True
+        if rule.id not in self.paired_flags:
+            self.paired_flags[rule.id] = _import_fallback_guards(
+                self.tree,
+                self.bindings,
+                self.parents,
+                modern_module,
+                modern_symbol,
+                allow_astral_extras=(rule.id == "core-call-get-astral-location"),
+            )
+        flags, none_guards = self.paired_flags[rule.id]
+        for test, _old, modern in _fallback_branches(call, self.parents, immediate=False):
+            if isinstance(test, ast.Name):
+                if test.id in flags:
+                    modern_name = flags[test.id]
+                    if any(
+                        isinstance(node.func, ast.Name) and node.func.id == modern_name
+                        for node in _modern_calls(modern)
+                    ):
+                        return True
+                if test.id in none_guards:
+                    if any(
+                        isinstance(node.func, ast.Name) and node.func.id == test.id
+                        for node in _modern_calls(modern)
+                    ):
+                        return True
+            if (
+                isinstance(test, ast.Compare)
+                and len(test.ops) == 1
+                and isinstance(test.ops[0], ast.IsNot)
+                and isinstance(test.comparators[0], ast.Constant)
+                and test.comparators[0].value is None
+                and isinstance(test.left, ast.Name)
+                and test.left.id in none_guards
+                and any(
+                    isinstance(node.func, ast.Name) and node.func.id == test.left.id
+                    for node in _modern_calls(modern)
+                )
+            ):
+                return True
+            feat = self._positive_feature(test, getattr_names={modern_symbol})
+            if not feat or feat[1] != modern_symbol:
+                continue
+            if self._stable_import(feat[0]) != modern_module:
+                continue
+            if isinstance(test, ast.NamedExpr) and isinstance(test.target, ast.Name):
+                var_name = test.target.id
+                if self._unrebound_name(call, var_name) and any(
+                    isinstance(node.func, ast.Name) and node.func.id == var_name
                     for node in _modern_calls(modern)
                 ):
                     return True
+            elif (
+                isinstance(test, ast.Compare)
+                and isinstance(test.ops[0], ast.IsNot)
+                and isinstance(test.left, ast.Name)
+                and self._unrebound_name(call, test.left.id)
+            ):
+                var_name = test.left.id
+                if any(
+                    isinstance(node.func, ast.Name) and node.func.id == var_name
+                    for node in _modern_calls(modern)
+                ):
+                    return True
+            elif (
+                isinstance(test, ast.Compare)
+                and isinstance(test.ops[0], ast.IsNot)
+                and isinstance(test.left, ast.NamedExpr)
+                and isinstance(test.left.target, ast.Name)
+                and self._unrebound_name(call, test.left.target.id)
+            ):
+                var_name = test.left.target.id
+                if any(
+                    isinstance(node.func, ast.Name) and node.func.id == var_name
+                    for node in _modern_calls(modern)
+                ):
+                    return True
+            elif isinstance(test, ast.Name) and self._unrebound_name(call, test.id):
+                if any(
+                    isinstance(node.func, ast.Name) and node.func.id == test.id
+                    for node in _modern_calls(modern)
+                ):
+                    return True
+            elif any(
+                self._stable_import(node.func) == f"{modern_module}.{modern_symbol}"
+                for node in _modern_calls(modern)
+            ):
+                return True
+        return False
+
+    def _chat_session_signature_fallback(self, call: ast.Call) -> bool:
+        for test, _old, modern in _fallback_branches(call, self.parents, immediate=False):
+            feat = self._positive_feature(test)
+            if not feat or feat[1] != "context":
+                continue
+            if (
+                self._stable_import(feat[0])
+                == "homeassistant.helpers.chat_session.async_get_chat_session"
+                and any(
+                    _called_name(node) == "async_get_chat_session"
+                    and any(kw.arg in {"context", None} for kw in node.keywords)
+                    for node in _modern_calls(modern)
+                )
+            ):
+                return True
+        return False
+
+    def paired_fallback(self, rule: Rule, call: ast.AST) -> bool:
+        if "*" in self.bindings:
+            return False
+        if rule.id == "device-tracker-location-name":
+            return self._tracker_in_zones_fallback(call)
+        if not isinstance(call, ast.Call):
+            return False
+        if rule.id.startswith("core-call-async-get-chat-session"):
+            return self._chat_session_signature_fallback(call)
+        if rule.id in _PAIRED_CALL_REPLACEMENTS:
+            return self._paired_call_fallback(rule, call)
+        if rule.id != "device-info-via-device":
+            return False
+
+        for test, fallback, modern in _fallback_branches(call, self.parents):
+            if (
+                "hasattr" not in self.bindings
+                and _via_device_fallback(call, test, fallback, modern)
+            ):
+                receiver = call.func.value
+                if self._unrebound_name(call, receiver.id) and self._receiver(call, receiver, "registry"):
+                    return True
+            if self._via_device_annotations_fallback(call, test, modern):
+                return True
         return False
 
     def _older_version_branch(self, test: ast.expr, field: str, negate: bool, deadline: str) -> bool:
@@ -3094,28 +3945,42 @@ class _MatchEvidence:
         op = test.ops[0]
         if not isinstance(op, (ast.Lt, ast.LtE, ast.Gt, ast.GtE)):
             return False
+        kind = self._version_kind(left)
+        threshold_expr = right
+        if kind is None:
+            kind = self._version_kind(right)
+            if kind is None:
+                return False
+            flipped = {ast.Lt: ast.Gt, ast.LtE: ast.GtE, ast.Gt: ast.Lt, ast.GtE: ast.LtE}
+            op = flipped[type(op)]()
+            threshold_expr = left
         older = isinstance(op, (ast.Lt, ast.LtE)) != negate
         if older != (field == "body"):
             return False
         strict_lt = isinstance(op, (ast.Lt, ast.GtE))
-        kind = self._version_kind(left)
-        if kind == "tuple" and isinstance(right, ast.Tuple):
-            parts = [part.value for part in right.elts if isinstance(part, ast.Constant)]
-            if not (len(parts) == len(right.elts) == 2 and all(type(part) is int for part in parts)):
+        if kind == "tuple" and isinstance(threshold_expr, ast.Tuple):
+            parts = [part.value for part in threshold_expr.elts if isinstance(part, ast.Constant)]
+            if not (
+                len(parts) == len(threshold_expr.elts) in (2, 3)
+                and all(type(part) is int for part in parts)
+            ):
                 return False
             limit = parse_version(deadline)[:2]
+            if len(parts) == 3:
+                return tuple(parts[:2]) < limit
             return tuple(parts) <= limit if strict_lt else tuple(parts) < limit
         if kind == "awesome":
             threshold = None
             if (
-                isinstance(right, ast.Call)
-                and self._stable_import(right.func) == "awesomeversion.AwesomeVersion"
-                and len(right.args) == 1 and not right.keywords
-                and isinstance(right.args[0], ast.Constant) and isinstance(right.args[0].value, str)
+                isinstance(threshold_expr, ast.Call)
+                and self._stable_import(threshold_expr.func) == "awesomeversion.AwesomeVersion"
+                and len(threshold_expr.args) == 1 and not threshold_expr.keywords
+                and isinstance(threshold_expr.args[0], ast.Constant)
+                and isinstance(threshold_expr.args[0].value, str)
             ):
-                threshold = right.args[0].value
-            elif isinstance(right, ast.Constant) and isinstance(right.value, str):
-                threshold = right.value
+                threshold = threshold_expr.args[0].value
+            elif isinstance(threshold_expr, ast.Constant) and isinstance(threshold_expr.value, str):
+                threshold = threshold_expr.value
             if threshold and VERSION_RE.fullmatch(threshold) is not None:
                 limit = parse_version(deadline)
                 return parse_version(threshold) <= limit if strict_lt else parse_version(threshold) < limit
@@ -3126,12 +3991,23 @@ class _MatchEvidence:
         if not isinstance(handler, ast.ExceptHandler) or field != "body":
             return False
         block, _ = self.parents[handler]
-        if (
-            not isinstance(block, ast.Try)
-            or not isinstance(handler.type, ast.Name) or handler.type.id != "ImportError"
-            or "ImportError" in self.bindings or "*" in self.bindings
-        ):
+        if not isinstance(block, ast.Try) or "*" in self.bindings:
             return False
+        caught: list[str] = []
+        if isinstance(handler.type, ast.Name):
+            caught = [handler.type.id]
+        elif isinstance(handler.type, ast.Tuple) and handler.type.elts:
+            if not all(isinstance(elt, ast.Name) for elt in handler.type.elts):
+                return False
+            caught = [elt.id for elt in handler.type.elts if isinstance(elt, ast.Name)]
+        if not caught or any(name in self.bindings for name in caught):
+            return False
+        if not (set(caught) & {"ImportError", "ModuleNotFoundError"}):
+            return False
+        if not (set(caught) <= {"ImportError", "ModuleNotFoundError", "AttributeError"}):
+            return False
+        has_attr_error = "AttributeError" in caught
+
         modern = block.body[0]
         if not (isinstance(modern, ast.ImportFrom) and not modern.level):
             return False
@@ -3140,19 +4016,83 @@ class _MatchEvidence:
             and {alias.name for alias in modern.names} <= {"UnitOfDensity", "UnitOfRatio"}
         ):
             enums = {alias.asname or alias.name: alias.name for alias in modern.names}
-            assignments = {}
+            assignments: dict[str, str] = {}
+            seq_assignments: dict[str, list[str]] = {}
             for stmt in (*block.body[1:], *block.orelse):
                 pair = _simple_assign(stmt)
-                if not (
-                    pair and isinstance(pair[1], ast.Attribute)
-                    and isinstance(pair[1].value, ast.Name) and pair[1].value.id in enums
-                ):
+                if not pair:
                     return False
-                assignments[pair[0]] = f"{enums[pair[1].value.id]}.{pair[1].attr}"
+                if (
+                    isinstance(pair[1], ast.Attribute)
+                    and isinstance(pair[1].value, ast.Name)
+                    and pair[1].value.id in enums
+                ):
+                    assignments[pair[0]] = f"{enums[pair[1].value.id]}.{pair[1].attr}"
+                elif isinstance(pair[1], (ast.Tuple, ast.List)) and pair[1].elts and all(
+                    isinstance(elt, ast.Attribute)
+                    and isinstance(elt.value, ast.Name)
+                    and elt.value.id in enums
+                    for elt in pair[1].elts
+                ):
+                    seq_assignments[pair[0]] = [
+                        f"{enums[elt.value.id]}.{elt.attr}"
+                        for elt in pair[1].elts
+                        if isinstance(elt, ast.Attribute) and isinstance(elt.value, ast.Name)
+                    ]
+                else:
+                    return False
+
             aliases: dict[str, list[str]] = {}
+            seq_aliases: dict[str, list[str]] = {}
+            seq_load_ids: set[int] = set()
+            shim_map: dict[str, list[str]] = {}
+            shim_load_ids: set[int] = set()
+            only_modern_import = len(block.body) == 1 and not block.orelse
+
             for stmt in handler.body:
-                if (pair := _simple_assign(stmt)) and isinstance(pair[1], ast.Name):
-                    aliases.setdefault(pair[1].id, []).append(pair[0])
+                if (pair := _simple_assign(stmt)) is not None:
+                    if isinstance(pair[1], ast.Name):
+                        aliases.setdefault(pair[1].id, []).append(pair[0])
+                    elif (
+                        isinstance(pair[1], (ast.Tuple, ast.List))
+                        and pair[0] in seq_assignments
+                        and len(pair[1].elts) == len(seq_assignments[pair[0]])
+                        and all(isinstance(elt, ast.Name) for elt in pair[1].elts)
+                    ):
+                        for elt, modern_member in zip(pair[1].elts, seq_assignments[pair[0]], strict=False):
+                            if isinstance(elt, ast.Name):
+                                seq_aliases.setdefault(elt.id, []).append(modern_member)
+                                seq_load_ids.add(id(elt))
+                elif (
+                    only_modern_import
+                    and isinstance(stmt, ast.ClassDef)
+                    and not stmt.bases
+                    and not stmt.keywords
+                    and not stmt.decorator_list
+                    and stmt.name in enums
+                ):
+                    cls_body = (
+                        stmt.body[1:]
+                        if stmt.body and ast.get_docstring(stmt) is not None
+                        else stmt.body
+                    )
+                    for member_stmt in cls_body:
+                        if isinstance(member_stmt, ast.Pass):
+                            continue
+                        member_pair = _simple_assign(member_stmt)
+                        if member_pair and isinstance(member_pair[1], ast.Name):
+                            shim_map.setdefault(member_pair[1].id, []).append(
+                                f"{enums[stmt.name]}.{member_pair[0]}"
+                            )
+                            shim_load_ids.add(id(member_pair[1]))
+
+            def only_loaded_at(name: str, allowed_ids: set[int]) -> bool:
+                return all(
+                    id(n) in allowed_ids
+                    for n in ast.walk(self.tree)
+                    if isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Load)
+                )
+
             candidates = [old for old in node.names if old.name in rule.match["names"]]
             return bool(candidates) and all(
                 old.name in _CONCENTRATION_MEMBERS
@@ -3162,22 +4102,53 @@ class _MatchEvidence:
                         bound in aliases
                         and all(assignments.get(target) == _CONCENTRATION_MEMBERS[old.name] for target in aliases[bound])
                     )
+                    or (
+                        bound in seq_aliases
+                        and self.bindings.get(bound) == [old]
+                        and all(target == _CONCENTRATION_MEMBERS[old.name] for target in seq_aliases[bound])
+                        and only_loaded_at(bound, seq_load_ids)
+                    )
+                    or (
+                        only_modern_import
+                        and bound in shim_map
+                        and self.bindings.get(bound) == [old]
+                        and all(target == _CONCENTRATION_MEMBERS[old.name] for target in shim_map[bound])
+                        and only_loaded_at(bound, shim_load_ids)
+                    )
                 )
                 for old in candidates
             )
-        if len(block.body) != 1:
+
+        if has_attr_error:
             return False
+
         if node.module == modern.module == "homeassistant.helpers.typing":
             if {alias.name for alias in modern.names} != {"Undefined"}:
                 return False
+            new_bound = modern.names[0].asname or modern.names[0].name
             candidates = [old for old in node.names if old.name in rule.match["names"]]
-            return bool(candidates) and all(
-                any(
-                    new.name == "Undefined" and (new.asname or new.name) == (old.asname or old.name)
-                    for new in modern.names
+            if len(block.body) == 1 and not block.orelse:
+                return bool(candidates) and all(
+                    new_bound == (old.asname or old.name) for old in candidates
                 )
+            assigned: set[str] = set()
+            for stmt in (*block.body[1:], *block.orelse):
+                pair = _simple_assign(stmt)
+                if not (pair and isinstance(pair[1], ast.Name) and pair[1].id == new_bound):
+                    return False
+                assigned.add(pair[0])
+            aliases_u: dict[str, list[str]] = {}
+            for stmt in handler.body:
+                if (pair := _simple_assign(stmt)) and isinstance(pair[1], ast.Name):
+                    aliases_u.setdefault(pair[1].id, []).append(pair[0])
+            return bool(candidates) and all(
+                (bound := (old.asname or old.name)) in assigned
+                or (bound in aliases_u and all(t in assigned for t in aliases_u[bound]))
                 for old in candidates
             )
+
+        if len(block.body) != 1:
+            return False
         if node.module == f"{_TRACKER_MODULE}.config_entry":
             allowed = {_TRACKER_MODULE, f"{_TRACKER_MODULE}.entity", f"{_TRACKER_MODULE}.const"}
             # Every imported name must be part of this migration. An unrelated
@@ -3197,24 +4168,33 @@ class _MatchEvidence:
             )
         return False
 
-    def _receiver(self, node: ast.AST, receiver: ast.expr, kind: str) -> bool:
-        # Type inference is flow-insensitive. A reassignment can turn a real
-        # registry into an unrelated object by the time this line runs.
-        target = receiver.target if isinstance(receiver, ast.NamedExpr) else receiver
-        if isinstance(target, ast.Name) and not self._unrebound_name(node, target.id):
-            return False
+    def _ensure_types(self) -> None:
         if self.types is None:
             if "*" not in self.bindings:
                 self.type_imports = {
                     key: value for key, value in self.imports.items()
-                    if (bindings := self.bindings.get(key.split(".")[0]))
-                    and len(bindings) == 1 and isinstance(bindings[0], ast.alias)
+                    if _identical_alias_target(key.split(".")[0], self.bindings, self.parents) is not None
                 }
             self.types = {
                 n: (registry, entry) for n, registry, entry in
                 _walk_typed_scopes(_REGISTRY_TYPES, self.tree, self.type_imports)
             }
-        registry, entries = self.types.get(node, (set(), set()))
+
+    def _receiver(
+        self,
+        node: ast.AST,
+        receiver: ast.expr,
+        kind: str,
+        *,
+        exclude: ast.AST | None = None,
+    ) -> bool:
+        # Type inference is flow-insensitive. A reassignment can turn a real
+        # registry into an unrelated object by the time this line runs.
+        target = receiver.target if isinstance(receiver, ast.NamedExpr) else receiver
+        if isinstance(target, ast.Name) and not self._unrebound_name(node, target.id, exclude=exclude):
+            return False
+        self._ensure_types()
+        registry, entries = (self.types or {}).get(node, (set(), set()))
         if kind == "registry":
             return _dotted(receiver) in registry or (
                 isinstance(receiver, ast.Call) and _is_factory_call(
@@ -3227,21 +4207,18 @@ class _MatchEvidence:
         )
 
     def _previous_binding(self, test: ast.AST, expr: ast.expr) -> ast.expr:
-        if not isinstance(expr, ast.Name) or len(self.bindings.get(expr.id, ())) != 1:
+        if not isinstance(expr, ast.Name) or not self._unrebound_name(test, expr.id):
             return expr
-        guard, _ = self.parents[test]
-        while not isinstance(guard, (ast.If, ast.IfExp)) and guard in self.parents:
-            guard, _ = self.parents[guard]
-        if not isinstance(guard, ast.If):
-            return expr
-        parent, field = self.parents[guard]
-        suite = getattr(parent, field)
-        index = suite.index(guard)
-        if index and isinstance(previous := suite[index - 1], ast.Assign) and (
-            len(previous.targets) == 1 and isinstance(previous.targets[0], ast.Name)
-            and previous.targets[0].id == expr.id
-        ):
-            return previous.value
+        current: ast.AST = test
+        while current in self.parents:
+            parent, field = self.parents[current]
+            suite = getattr(parent, field, None)
+            if isinstance(suite, list) and current in suite:
+                index = suite.index(current)
+                for prev in reversed(suite[:index]):
+                    if (pair := _simple_assign(prev)) and pair[0] == expr.id:
+                        return pair[1]
+            current = parent
         return expr
 
     def _hasattr_guard(self, test: ast.expr) -> tuple[ast.expr, str] | None:
@@ -3249,39 +4226,106 @@ class _MatchEvidence:
                 and not test.keywords and "*" not in self.bindings):
             return None
         args = test.args
+        allow_type = "type" not in self.bindings
         if test.func.id != "hasattr":
             # A wrapper with no executable code beyond returning hasattr.
             definitions = self.bindings.get(test.func.id, ())
-            if len(definitions) != 1 or definitions[0] not in self.tree.body:
+            if len(definitions) != 1:
                 return None
             definition = definitions[0]
-            if not isinstance(definition, ast.FunctionDef) or definition.decorator_list or len(args) != 1:
+            def_parent = self.parents.get(definition, (None, ""))[0]
+            if not (
+                isinstance(definition, ast.FunctionDef)
+                and not definition.decorator_list
+                and isinstance(def_parent, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef))
+            ):
                 return None
             body = definition.body[1:] if ast.get_docstring(definition) else definition.body
             if not (
-                len(definition.args.args) == len(_all_args(definition)) == 1
-                and len(body) == 1 and isinstance(body[0], ast.Return)
+                len(body) == 1 and isinstance(body[0], ast.Return)
                 and isinstance(body[0].value, ast.Call)
             ):
                 return None
-            test = body[0].value
+            inner = body[0].value
             if not (
-                isinstance(test.func, ast.Name) and test.func.id == "hasattr"
-                and len(test.args) == 2 and not test.keywords
-                and isinstance(test.args[0], ast.Name)
-                and test.args[0].id == definition.args.args[0].arg
+                isinstance(inner.func, ast.Name) and inner.func.id == "hasattr"
+                and len(inner.args) == 2 and not inner.keywords
             ):
                 return None
-            args = [args[0], test.args[1]]
-        if "hasattr" in self.bindings or len(args) != 2 or not isinstance(args[1], ast.Constant):
+            param_count = len(definition.args.args)
+            if param_count != len(_all_args(definition)) or len(args) != param_count:
+                return None
+            obj_arg = _unwrap_builtin_call(inner.args[0], "type", allow_type)
+            if not (isinstance(obj_arg, ast.Name) and obj_arg.id == definition.args.args[0].arg):
+                return None
+            if param_count == 1:
+                args = [args[0], inner.args[1]]
+            elif (
+                param_count == 2
+                and isinstance(inner.args[1], ast.Name)
+                and inner.args[1].id == definition.args.args[1].arg
+            ):
+                args = [args[0], args[1]]
+            else:
+                return None
+        if (
+            "hasattr" in self.bindings
+            or len(args) != 2
+            or not (isinstance(args[1], ast.Constant) and isinstance(args[1].value, str))
+        ):
             return None
-        return args[0], args[1].value
+        return _unwrap_builtin_call(args[0], "type", allow_type), args[1].value
 
-    def _positive_feature(self, test: ast.expr) -> tuple[ast.expr, str] | None:
+    def _signature_or_fields_feature(
+        self, test: ast.AST, attr_name_const: ast.Constant, target_expr: ast.expr
+    ) -> tuple[ast.expr, str] | None:
+        if not isinstance(attr_name_const.value, str):
+            return None
+        expr = self._previous_binding(test, target_expr)
+        if isinstance(expr, ast.Attribute) and expr.attr == "parameters" and (
+            isinstance(call := expr.value, ast.Call)
+            and self._stable_import(call.func) == "inspect.signature"
+            and len(call.args) == 1 and not call.keywords
+        ):
+            target = call.args[0]
+            if isinstance(target, ast.Attribute) and target.attr == "async_update_device":
+                return target.value, attr_name_const.value
+            if (
+                self._stable_import(target)
+                == "homeassistant.helpers.chat_session.async_get_chat_session"
+            ):
+                return target, attr_name_const.value
+        if (
+            isinstance(expr, ast.Call)
+            and self._stable_import(expr.func) in {"attr.fields_dict", "attrs.fields_dict"}
+            and len(expr.args) == 1 and not expr.keywords
+        ):
+            return expr.args[0], attr_name_const.value
+        return None
+
+    def _positive_feature(
+        self,
+        test: ast.expr,
+        *,
+        getattr_names: Collection[str] | None = None,
+    ) -> tuple[ast.expr, str] | None:
         if result := self._hasattr_guard(test):
             return result
         if isinstance(test, ast.NamedExpr):
-            return self._lookup_getattr(test.value)
+            return self._lookup_getattr(test.value, getattr_names)
+        if isinstance(test, ast.Name):
+            bound = self._previous_binding(test, test)
+            if bound is not test:
+                if res := self._lookup_getattr(bound, getattr_names):
+                    return res
+                if (
+                    isinstance(bound, ast.Compare)
+                    and len(bound.ops) == 1
+                    and isinstance(bound.ops[0], ast.In)
+                    and isinstance(bound.left, ast.Constant)
+                ):
+                    return self._signature_or_fields_feature(test, bound.left, bound.comparators[0])
+            return None
         if not (isinstance(test, ast.Compare) and len(test.ops) == 1):
             return None
         right = test.comparators[0]
@@ -3289,32 +4333,35 @@ class _MatchEvidence:
             # A method is non-null on Core. The same inference is not valid for
             # data attributes whose values can legitimately be None.
             expr = test.left.value if isinstance(test.left, ast.NamedExpr) else self._previous_binding(test, test.left)
-            return self._lookup_getattr(expr)
+            return self._lookup_getattr(expr, getattr_names)
         if isinstance(test.ops[0], ast.In) and isinstance(test.left, ast.Constant):
-            expr = self._previous_binding(test, right)
-            if isinstance(expr, ast.Attribute) and expr.attr == "parameters" and (
-                isinstance(call := expr.value, ast.Call)
-                and self._stable_import(call.func) == "inspect.signature"
-                and len(call.args) == 1 and not call.keywords
-                and isinstance(method := call.args[0], ast.Attribute)
-                and method.attr == "async_update_device"
-            ):
-                return method.value, test.left.value
+            return self._signature_or_fields_feature(test, test.left, right)
         return None
 
-    def _lookup_getattr(self, expr: ast.expr) -> tuple[ast.expr, str] | None:
+    def _lookup_getattr(
+        self,
+        expr: ast.expr,
+        allowed: Collection[str] | None = None,
+    ) -> tuple[ast.expr, str] | None:
+        valid = allowed if allowed is not None else {
+            "async_get_device_by_identifier",
+            "async_get_devices",
+            "async_get_device_by_connection",
+        }
         if (
             isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name)
             and expr.func.id == "getattr" and "getattr" not in self.bindings
             and "*" not in self.bindings and len(expr.args) == 3 and not expr.keywords
             and isinstance(expr.args[1], ast.Constant)
-            and expr.args[1].value in {"async_get_device_by_identifier", "async_get_devices"}
+            and expr.args[1].value in valid
             and isinstance(expr.args[2], ast.Constant) and expr.args[2].value is None
         ):
             return expr.args[0], expr.args[1].value
         return None
 
-    def _unrebound_name(self, use: ast.AST, name: str) -> bool:
+    def _unrebound_name(
+        self, use: ast.AST, name: str, *, exclude: ast.AST | None = None
+    ) -> bool:
         if name in self.external_bindings:
             return False
         owners = set()
@@ -3325,6 +4372,8 @@ class _MatchEvidence:
                 owners.add(current)
         bindings = 0
         for binding in self.bindings.get(name, ()):
+            if binding is exclude:
+                continue
             current = binding
             while current in self.parents:
                 current = self.parents[current][0]
@@ -3333,52 +4382,288 @@ class _MatchEvidence:
                     break
         return bindings == 1
 
+    def _own_assign_target(self, node: ast.AST) -> ast.Name | None:
+        parent, field = self.parents.get(node, (None, ""))
+        if field == "value":
+            if isinstance(parent, ast.Assign) and len(parent.targets) == 1 and isinstance(parent.targets[0], ast.Name):
+                return parent.targets[0]
+            if isinstance(parent, ast.AnnAssign) and isinstance(parent.target, ast.Name):
+                return parent.target
+        return None
+
+    def _entry_update_target(self, name: str, node: ast.AST) -> ast.AST | None:
+        """If ``name`` is also bound only by ``name = reg.async_update_device(name.id, ...)``,
+        return that target node so the post-call rebinding does not invalidate pre-call guards."""
+        if own := self._own_assign_target(node):
+            if own.id == name:
+                return own
+        bindings = self.bindings.get(name, ())
+        if len(bindings) != 2:
+            return None
+        for binding in bindings:
+            if not isinstance(binding, ast.Name):
+                continue
+            stmt, field = self.parents.get(binding, (None, ""))
+            if (
+                isinstance(stmt, ast.Assign)
+                and field == "targets"
+                and isinstance(stmt.value, ast.Call)
+                and _called_name(stmt.value) == "async_update_device"
+                and stmt.value.args
+                and _dotted(stmt.value.args[0]) == f"{name}.id"
+            ):
+                return binding
+        return None
+
+    def _shadow_store_async_get_device(self, node: ast.AST) -> bool:
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "async_get_device"
+        ):
+            return False
+        recv = node.func.value
+        if not (
+            (isinstance(recv, ast.Attribute) and recv.attr in {"store", "_store"})
+            or (isinstance(recv, ast.Name) and recv.id in {"store", "_store"})
+        ):
+            return False
+        self._ensure_types()
+        if self._receiver(node, recv, "registry"):
+            return False
+        registry_in_scope = (self.types or {}).get(node, (set(), set()))[0]
+        if registry_in_scope:
+            return False
+        if len(node.args) != 1 or node.keywords:
+            return False
+        arg = node.args[0]
+        if isinstance(arg, (ast.Set, ast.Tuple, ast.SetComp, ast.Starred)):
+            return False
+        if (
+            isinstance(arg, ast.Call)
+            and isinstance(arg.func, ast.Name)
+            and arg.func.id in {"set", "frozenset", "tuple"}
+        ):
+            return False
+        if isinstance(arg, ast.Name) and arg.id in {"identifiers", "connections"}:
+            return False
+        return True
+
+    def _try_compat_fallback(self, rule: Rule, node: ast.AST) -> bool:
+        if rule.id not in {
+            "device-registry-config-entry-mutation-params",
+            "device-entry-config-entries",
+            "device-entry-primary-config-entry",
+        }:
+            return False
+        current: ast.AST = node
+        handler: ast.ExceptHandler | None = None
+        while current in self.parents:
+            parent, field = self.parents[current]
+            if isinstance(parent, _FALLBACK_SCOPES):
+                return False
+            if isinstance(parent, ast.ExceptHandler) and field == "body":
+                handler = parent
+                break
+            current = parent
+        if handler is None or handler.type is None:
+            return False
+        block, _ = self.parents.get(handler, (None, ""))
+        if not isinstance(block, ast.Try) or len(block.body) != 1:
+            return False
+
+        caught: list[str] = []
+        if isinstance(handler.type, ast.Name):
+            caught = [handler.type.id]
+        elif isinstance(handler.type, ast.Tuple) and all(
+            isinstance(elt, ast.Name) for elt in handler.type.elts
+        ):
+            caught = [elt.id for elt in handler.type.elts if isinstance(elt, ast.Name)]
+        if not caught or any(name in self.bindings for name in caught):
+            return False
+
+        stmt = block.body[0]
+        if (
+            rule.id == "device-registry-config-entry-mutation-params"
+            and set(caught) == {"TypeError"}
+            and isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+        ):
+            modern_call = (
+                stmt.value
+                if isinstance(stmt, (ast.Expr, ast.Return))
+                else (p[1] if (p := _simple_assign(stmt)) else None)
+            )
+            if not (
+                isinstance(modern_call, ast.Call)
+                and isinstance(modern_call.func, ast.Attribute)
+                and modern_call.func.attr == "async_update_device"
+                and any(kw.arg in {"new_config_entry_id", "new_config_subentry_id"} for kw in modern_call.keywords)
+                and not any(
+                    kw.arg in {None, "add_config_entry_id", "add_config_subentry_id", "remove_config_entry_id", "remove_config_subentry_id"}
+                    for kw in modern_call.keywords
+                )
+                and not any(
+                    isinstance(sub, ast.Call)
+                    for arg in (*modern_call.args, *(kw.value for kw in modern_call.keywords))
+                    for sub in ast.walk(arg)
+                )
+            ):
+                return False
+            same_name = (
+                isinstance(node.func.value, ast.Name)
+                and isinstance(modern_call.func.value, ast.Name)
+                and node.func.value.id == modern_call.func.value.id
+                and self._unrebound_name(node, node.func.value.id)
+            )
+            return same_name or (
+                self._receiver(node, node.func.value, "registry")
+                and self._receiver(modern_call, modern_call.func.value, "registry")
+            )
+
+        if set(caught) == {"AttributeError"}:
+            attr_expr = (
+                stmt.value
+                if isinstance(stmt, ast.Expr)
+                else (p[1] if (p := _simple_assign(stmt)) else None)
+            )
+            if not (
+                isinstance(attr_expr, ast.Attribute)
+                and attr_expr.attr in {"config_entry_id", "config_subentry_id"}
+                and isinstance(attr_expr.ctx, ast.Load)
+                and isinstance(attr_expr.value, ast.Name)
+                and self._unrebound_name(node, attr_expr.value.id)
+            ):
+                return False
+            obj_name = attr_expr.value.id
+            if isinstance(node, ast.Attribute) and _dotted(node.value) == obj_name:
+                return self._receiver(block, attr_expr.value, "entry")
+            if (
+                rule.id == "device-registry-config-entry-mutation-params"
+                and isinstance(node, ast.Call)
+                and node.args
+                and _dotted(node.args[0]) == f"{obj_name}.id"
+            ):
+                return self._receiver(block, attr_expr.value, "entry")
+        return False
+
     def registry_fallback(self, rule: Rule, node: ast.AST) -> bool:
-        if rule.id not in _REGISTRY_FEATURES or "*" in self.bindings:
+        if "*" in self.bindings:
+            return False
+        if rule.id == "device-registry-async-get-device" and self._shadow_store_async_get_device(node):
+            return True
+        if self._try_compat_fallback(rule, node):
+            return True
+        if rule.id not in _REGISTRY_FEATURES:
             return False
         feature, kind = _REGISTRY_FEATURES[rule.id]
+        if rule.id == "device-entry-primary-config-entry":
+            if isinstance(node, ast.Attribute) and node.attr == "config_entries_subentries":
+                features = {
+                    "config_entry_id",
+                    "config_subentry_id",
+                    "new_config_entry_id",
+                    "new_config_subentry_id",
+                }
+            else:
+                features = {"config_entry_id", "new_config_entry_id"}
+        elif feature == "new_config_entry_id":
+            features = {"new_config_entry_id", "new_config_subentry_id", "config_entry_id", "config_subentry_id"}
+        elif feature == "async_get_device_by_identifier":
+            features = {
+                "async_get_device_by_identifier",
+                "async_get_devices",
+                "async_get_device_by_connection",
+            }
+        else:
+            features = {feature}
+
         for test, old, modern in _fallback_branches(node, self.parents, immediate=False):
             result = self._positive_feature(test)
-            features = {feature}
-            if feature == "new_config_entry_id":
-                features.add("config_entry_id")
-            elif feature == "async_get_device_by_identifier":
-                features.add("async_get_devices")
             if not result or result[1] not in features:
                 continue
             target, capability = result
-            if capability == "new_config_entry_id" and not (
-                isinstance(test, ast.Compare) and isinstance(test.ops[0], ast.In)
+            if capability in {"new_config_entry_id", "new_config_subentry_id"} and not (
+                isinstance(self._previous_binding(test, test), ast.Compare)
+                and isinstance(self._previous_binding(test, test).ops[0], ast.In)
             ):
                 continue
-            if not isinstance(target, ast.Name) or not self._unrebound_name(node, target.id) or any(
-                target.id in _branch_bindings(branch) for branch in (old, modern)
-            ):
-                continue
-            guard_kind = "entry" if capability == "config_entry_id" else "registry"
-            if not self._receiver(node, target, guard_kind):
-                continue
+            guard_kind = "entry" if capability in {"config_entry_id", "config_subentry_id"} else "registry"
+            class_target = self._stable_import(target)
+            is_registry_class = guard_kind == "registry" and class_target == f"{_REGISTRY_MODULE}.DeviceRegistry"
+            is_entry_class = guard_kind == "entry" and class_target == f"{_REGISTRY_MODULE}.DeviceEntry"
+            if not (is_registry_class or is_entry_class):
+                exclude = (
+                    self._entry_update_target(target.id, node)
+                    if isinstance(target, ast.Name)
+                    else None
+                )
+                if not isinstance(target, ast.Name) or not self._unrebound_name(node, target.id, exclude=exclude) or any(
+                    target.id in _branch_bindings(branch, exclude=exclude) for branch in (old, modern)
+                ):
+                    continue
+                if not self._receiver(node, target, guard_kind, exclude=exclude):
+                    continue
+
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                 receiver = node.func.value
-                if not (
-                    isinstance(receiver, ast.Name) and self._unrebound_name(node, receiver.id)
+                chained_factory = isinstance(receiver, ast.Call) and self._receiver(node, receiver, kind)
+                named_receiver = (
+                    isinstance(receiver, ast.Name)
+                    and self._unrebound_name(node, receiver.id)
                     and self._receiver(node, receiver, kind)
-                ):
+                )
+                if not (chained_factory or named_receiver):
                     continue
-                if guard_kind == kind and receiver.id != target.id:
-                    continue
-                if guard_kind != kind and not (
-                    node.args and _dotted(node.args[0]) == f"{target.id}.id"
-                    and any(
-                        _dotted(call.func) == _dotted(node.func)
+                if guard_kind == kind and not is_registry_class:
+                    if isinstance(receiver, ast.Name) and isinstance(target, ast.Name) and receiver.id != target.id:
+                        continue
+                elif guard_kind != kind:
+                    if not (
+                        isinstance(target, ast.Name)
+                        and node.args
+                        and _dotted(node.args[0]) == f"{target.id}.id"
+                        and any(
+                            (
+                                _dotted(call.func) == _dotted(node.func)
+                                and any(k.arg in {"new_config_entry_id", "new_config_subentry_id"} for k in call.keywords)
+                            )
+                            or (
+                                _called_name(call) == "async_remove_device"
+                                and isinstance(call.func, ast.Attribute)
+                                and self._receiver(call, call.func.value, "registry")
+                            )
+                            for call in _modern_calls(modern)
+                        )
+                    ):
+                        continue
+                elif is_registry_class:
+                    if not any(
+                        _called_name(call) == _called_name(node)
                         and any(k.arg in {"new_config_entry_id", "new_config_subentry_id"} for k in call.keywords)
                         for call in _modern_calls(modern)
+                    ):
+                        continue
+                return True
+            if isinstance(node, ast.Attribute):
+                if is_registry_class or is_entry_class:
+                    has_modern_migration = any(
+                        isinstance(sub, ast.Attribute) and sub.attr in {"config_entry_id", "config_subentry_id"}
+                        or (
+                            isinstance(sub, ast.Call)
+                            and (
+                                any(k.arg in {"new_config_entry_id", "new_config_subentry_id"} for k in sub.keywords)
+                                or _called_name(sub) == "async_remove_device"
+                            )
+                        )
+                        or (isinstance(sub, ast.Constant) and sub.value in {"config_entry_id", "config_subentry_id"})
+                        for root in (modern if isinstance(modern, list) else [modern])
+                        for sub in ast.walk(root)
                     )
-                ):
-                    continue
-                return True
-            if isinstance(node, ast.Attribute) and _dotted(node.value) == target.id:
-                return True
+                    if has_modern_migration and self._receiver(node, node.value, "entry"):
+                        return True
+                elif isinstance(target, ast.Name) and _dotted(node.value) == target.id:
+                    return True
         return False
 
     def uncertainty(self, rule: Rule, node: ast.AST, symbol: str) -> str:
@@ -3439,9 +4724,7 @@ class _MatchEvidence:
                         if isinstance(base, ast.Name) and base.id in classes:
                             candidates.append(classes[base.id])
                     if not any(
-                        (resolved := self._stable_import(base))
-                        and resolved.startswith(f"{_TRACKER_MODULE}.")
-                        and resolved.rsplit(".", 1)[-1] in matcher["in_class_base"]
+                        self._is_tracker_import(base, matcher["in_class_base"])
                         for cls in candidates for base in cls.bases
                     ):
                         return "Home Assistant tracker base class not established"

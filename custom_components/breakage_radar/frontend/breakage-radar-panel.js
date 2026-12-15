@@ -470,7 +470,7 @@ class BreakageRadarPanel extends HTMLElement {
     const preview = payload?.upgrade_preview || {};
     const previewStatus = preview.status || (payload?.is_scanning ? "scanning" : "incomplete");
     const verdictLabel = PREVIEW_LABELS[previewStatus] || previewStatus;
-    const targetRelease = preview.target_release || report.earliest_release || "Not set";
+    const targetRelease = preview.target_release || "Not set";
     const details = Array.isArray(report.details) ? report.details : [];
     const releases = Array.from(
       new Set(details.map((item) => String(item.breaks_in || "")).filter(Boolean)),

@@ -1001,3 +1001,37 @@ def test_scanner_handles_readable_card_with_long_templates_and_flags_bundles(tmp
         res = bundle_results[name]
         assert res["status"] == "unknown"
         assert res["skipped_minified"] == 1
+
+
+def test_scanner_avoids_false_file_hash_conflict_on_unminified_modules_and_handles_uppercase_ext(
+    tmp_path,
+):
+    import gzip
+
+    from custom_components.breakage_radar.scanner import scan_cards
+
+    community = tmp_path / "www" / "community"
+    src_card = community / "modular-card"
+    (src_card / "src" / "a").mkdir(parents=True)
+    (src_card / "src" / "b").mkdir(parents=True)
+    (src_card / "src" / "a" / "index.js").write_text("export const a = 1;\n", encoding="utf-8")
+    (src_card / "src" / "b" / "index.js").write_text("export const b = 2;\n", encoding="utf-8")
+
+    upper_card = community / "upper-card"
+    upper_card.mkdir(parents=True)
+    (upper_card / "Card.JS").write_bytes(b"export const u = 1;\n")
+    (upper_card / "Card.JS.GZ").write_bytes(gzip.compress(b"export const u = 1;\n"))
+
+    rules = [{"id": "js-test", "breaks_in": "2027.8", "match": {"type": "js", "token": "config_entries"}}]
+    cards = scan_cards(str(community), rules, current_version="2026.9")["cards"]
+
+    mod_res = cards["modular-card"]
+    assert mod_res["status"] == "clean"
+    assert mod_res["files_scanned"] == 2
+    assert not mod_res.get("file_hash_conflict")
+
+    up_res = cards["upper-card"]
+    assert up_res["status"] == "clean"
+    assert up_res["files_scanned"] == 2
+    assert not up_res.get("file_hash_conflict")
+    assert "card.js" in up_res["file_hashes"]

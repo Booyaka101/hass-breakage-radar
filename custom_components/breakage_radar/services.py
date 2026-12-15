@@ -71,6 +71,51 @@ def _timestamp_iso(value: Any) -> str | None:
     return str(value) if isinstance(value, str) and value else None
 
 
+def _build_coverage_gaps(
+    preview: Mapping[str, Any],
+    report: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    """Build per-component coverage gap rows from ``preview['unchecked_details']``."""
+    scan_coverage = report.get("scan_coverage") or {}
+    gaps: list[dict[str, Any]] = []
+    for raw_row in preview.get("unchecked_details") or ():
+        if not isinstance(raw_row, Mapping):
+            continue
+        raw_kind = str(raw_row.get("kind") or "")
+        kind = (
+            "card"
+            if raw_kind in ("card", "cards")
+            else "integration"
+            if raw_kind in ("integration", "integrations")
+            else raw_kind
+        )
+        bucket = "cards" if kind == "card" else "integrations"
+        name = str(raw_row.get("name") or "")
+        comp = ((scan_coverage.get(bucket) or {}).get("components") or {}).get(name)
+        gap: dict[str, Any] = {
+            "kind": kind,
+            "name": name,
+            "state": str(raw_row.get("state") or "not_checked"),
+            "reason": str(raw_row.get("reason") or ""),
+            "index_match": str(raw_row.get("index_match") or "none"),
+        }
+        if "has_local_source" in raw_row:
+            gap["has_local_source"] = bool(raw_row["has_local_source"])
+        if isinstance(comp, Mapping):
+            for metric in (
+                "files_scanned",
+                "source_files",
+                "skipped_minified",
+                "skipped_files",
+                "unparsed_files",
+            ):
+                val = comp.get(metric)
+                if isinstance(val, int) and not isinstance(val, bool):
+                    gap[metric] = val
+        gaps.append(gap)
+    return gaps
+
+
 def build_scan_response(report: Mapping[str, Any], coordinator: Any) -> dict[str, Any]:
     """Build the structured ``scan`` service response from a completed report."""
     preview = report.get("upgrade_preview") or {}
@@ -89,6 +134,7 @@ def build_scan_response(report: Mapping[str, Any], coordinator: Any) -> dict[str
         "coverage_state": str(preview.get("coverage_state") or ""),
         "coverage_summary": format_coverage_summary(preview),
         "coverage_counts": dict(preview.get("coverage_counts") or {}),
+        "coverage_gaps": _build_coverage_gaps(preview, report),
         "full_local_scan": bool(preview.get("full_local_scan", False)),
         "affected_count": int(report.get("affected_count") or 0),
         "broken_now": dict(report.get("broken_now") or {}),
@@ -108,30 +154,52 @@ def build_domain_check_response(report: Mapping[str, Any], domain: str) -> dict[
     scan_coverage = report.get("scan_coverage") or {}
     int_components = (scan_coverage.get("integrations") or {}).get("components") or {}
     card_components = (scan_coverage.get("cards") or {}).get("components") or {}
-    findings = [
+    all_findings = [
         dict(detail)
         for detail in (report.get("details") or ())
         if isinstance(detail, Mapping) and detail.get("domain") == domain
     ]
 
-    is_integration = domain in installed_versions or domain in int_components
+    is_integration = (
+        domain in installed_versions
+        or domain in int_components
+        or domain in (report.get("affected_domains") or ())
+        or domain in (report.get("clean_domains") or ())
+        or domain in (report.get("not_in_index") or ())
+        or any(d.get("kind", "integration") != "card" for d in all_findings)
+    )
     is_card = (
         domain in card_components
         or domain in (report.get("affected_cards") or ())
         or domain in (report.get("clean_cards") or ())
         or domain in (report.get("cards_not_analysed") or ())
-        or any(d.get("kind") == "card" for d in findings)
+        or any(d.get("kind") == "card" for d in all_findings)
     )
     kind = "card" if is_card and not is_integration else "integration" if is_integration else "unknown"
+    findings = (
+        [
+            d
+            for d in all_findings
+            if ("card" if d.get("kind") == "card" else "integration") == kind
+        ]
+        if kind != "unknown"
+        else all_findings
+    )
     coverage_bucket = "cards" if kind == "card" else "integrations"
     component_cov = dict(
         ((scan_coverage.get(coverage_bucket) or {}).get("components") or {}).get(domain) or {}
     )
-    if reason := (
-        component_cov.get("reason")
-        or (report.get("not_in_index_reasons") or {}).get(domain)
-        or (report.get("cards_not_analysed_reasons") or {}).get(domain)
-    ):
+    if kind == "card":
+        reason = component_cov.get("reason") or (report.get("cards_not_analysed_reasons") or {}).get(domain)
+    elif kind == "integration":
+        reason = component_cov.get("reason") or (report.get("not_in_index_reasons") or {}).get(domain)
+    else:
+        reason = (
+            component_cov.get("reason")
+            or (report.get("not_in_index_reasons") or {}).get(domain)
+            or (report.get("cards_not_analysed_reasons") or {}).get(domain)
+        )
+    if reason:
         component_cov.setdefault("reason", reason)
 
     snoozed_until = (report.get("snoozed_domains") or {}).get(domain)
@@ -139,16 +207,25 @@ def build_domain_check_response(report: Mapping[str, Any], domain: str) -> dict[
         status = "ignored"
     elif snoozed_until:
         status = "snoozed"
-    elif domain in (report.get("broken_now") or {}) or domain in (report.get("broken_now_cards") or {}):
-        status = "broken_now"
-    elif domain in (report.get("imminent") or {}) or domain in (report.get("imminent_cards") or {}):
-        status = "imminent"
-    elif domain in (report.get("affected_domains") or ()) or domain in (report.get("affected_cards") or ()):
-        status = "affected"
-    elif domain in (report.get("clean_domains") or ()) or domain in (report.get("clean_cards") or ()):
-        status = "clean"
-    elif domain in (report.get("not_in_index") or ()) or domain in (report.get("cards_not_analysed") or ()):
-        status = "unknown"
+    elif kind in ("card", "integration"):
+        status_buckets = (
+            ("broken_now_cards", "imminent_cards", "affected_cards", "clean_cards", "cards_not_analysed")
+            if kind == "card"
+            else ("broken_now", "imminent", "affected_domains", "clean_domains", "not_in_index")
+        )
+        matched = next(
+            (
+                label
+                for label, key in zip(
+                    ("broken_now", "imminent", "affected", "clean", "unknown"),
+                    status_buckets,
+                    strict=True,
+                )
+                if domain in (report.get(key) or ())
+            ),
+            None,
+        )
+        status = matched or ("unconfirmed" if findings else "unknown")
     elif findings:
         status = "unconfirmed"
     else:

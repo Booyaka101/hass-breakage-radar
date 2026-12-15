@@ -923,3 +923,40 @@ def test_discover_cards_skips_readable_asset_only_community_dirs_and_fails_close
     assert scan["cards"]["referenced-empty"]["reason"] == "no card source files found"
     assert scan["cards"]["unreadable-card"]["status"] == "unknown"
     assert scan["cards"]["unreadable-card"]["reason"] == "directory could not be fully read"
+
+
+def test_discover_cards_ignores_non_js_lovelace_resources(tmp_path):
+    www = tmp_path / "www"
+    community = www / "community"
+    (community / "asset-only-dir").mkdir(parents=True)
+    (community / "asset-only-dir" / "bg.png").write_bytes(b"png")
+    (www / "images").mkdir(parents=True)
+    (www / "images" / "photo.png").write_bytes(b"png")
+
+    storage = tmp_path / ".storage"
+    storage.mkdir()
+    resources_path = storage / "lovelace_resources"
+    resources_path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "data": {
+                    "items": [
+                        {"type": "module", "url": "/hacsfiles/asset-only-dir/bg.png"},
+                        {"type": "module", "url": "/local/images/photo.png"},
+                        {"type": "module", "url": "/local/data.json"},
+                        {"type": "module", "url": "/local/types.d.ts"},
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    inventory = discover_card_inventory(
+        str(community),
+        www_dir=str(www),
+        lovelace_resources_path=str(resources_path),
+    )
+    assert inventory["cards"] == []
+    assert inventory["locations"] == {}

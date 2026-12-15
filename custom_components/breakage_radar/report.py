@@ -185,9 +185,9 @@ def _scan_coverage(
                 },
                 **({"status": "unknown", "reason": outdated[name]} if outdated and name in outdated else {}),
                 "index_match": (
-                    "ambiguous" if name.lower() in ambiguous_matches
+                    hash_statuses[name] if name in hash_statuses
+                    else "ambiguous" if name.lower() in ambiguous_matches
                     else "zero_files" if name.lower() in zero_file_matches
-                    else hash_statuses[name] if name in hash_statuses
                     else "name_only" if name.lower() in index_matches
                     else "unverified" if name.lower() in unverified_matches
                     else "none"
@@ -277,11 +277,13 @@ def build_report(
         else {}
     )
     resolved_card_matches: set[str] = set()
+    mismatched_repo_cards: set[str] = set()
     zero_file_cards = (_index_names(index, "zero_file_card_scans") & index_clean_cards) - affected_by_card.keys()
     unverified_cards = _index_names(index, "unverified_minified_cards")
     raw_card_hashes = index.get("card_hashes")
     card_hashes_by_repo: dict[str, dict[str, Any]] = {}
     hashes_by_basename: dict[str, list[dict[str, Any]]] = {}
+    hash_repos_by_basename: dict[str, set[str]] = {}
     if isinstance(raw_card_hashes, dict):
         for repo_key, info in raw_card_hashes.items():
             if not isinstance(repo_key, str) or not isinstance(info, dict):
@@ -303,6 +305,7 @@ def build_report(
             card_hashes_by_repo[repo_lower] = norm_info
             base = repo_lower.rsplit("/", 1)[-1]
             hashes_by_basename.setdefault(base, []).append(norm_info)
+            hash_repos_by_basename.setdefault(base, set()).add(repo_lower)
     card_hashes_by_name = {
         base: items[0]
         for base, items in hashes_by_basename.items()
@@ -639,10 +642,32 @@ def build_report(
                 resolved_card_matches.add(card_key)
             elif card_key in ambiguous_cards:
                 entry = None
-                if repo_full_name in ambiguous_clean_cards.get(card_key, ()):
+                if (
+                    repo_full_name in ambiguous_clean_cards.get(card_key, ())
+                    or repo_full_name in card_hashes_by_repo
+                ):
                     resolved_card_matches.add(card_key)
             else:
-                entry = affected_by_card.get(card_key)
+                cand = affected_by_card.get(card_key)
+                cand_repo = str((cand or {}).get("full_name") or "").lower()
+                known_other_repo = (
+                    (cand is not None and bool(cand_repo) and cand_repo != repo_full_name)
+                    or (
+                        card_key in hash_repos_by_basename
+                        and repo_full_name not in hash_repos_by_basename[card_key]
+                    )
+                    or (
+                        card_key in ambiguous_clean_cards
+                        and repo_full_name not in ambiguous_clean_cards[card_key]
+                    )
+                )
+                if known_other_repo:
+                    entry = None
+                    mismatched_repo_cards.add(card_key)
+                else:
+                    entry = cand
+                    if cand is not None:
+                        resolved_card_matches.add(card_key)
         else:
             entry = affected_by_card.get(card_key)
         index_findings = [
@@ -672,7 +697,7 @@ def build_report(
             reason = card_scan_reason or (local or {}).get("reason")
             if not reason and (
                 entry is not None
-                or card_key in index_clean_cards
+                or (card_key in index_clean_cards and card_key not in mismatched_repo_cards)
                 or card_key in resolved_card_matches
             ):
                 reason = "The public index has no findings; installed source was not verified"
@@ -682,9 +707,19 @@ def build_report(
         if local and not card_scan_reason:
             if local.get("remote_hash_mismatch") or local.get("file_hash_conflict"):
                 card_hash_statuses[card] = "hash_mismatch"
+                if repo_full_name and card_key in ambiguous_cards:
+                    resolved_card_matches.add(card_key)
             elif (
-                local.get("status") in ("unknown", "partial")
-                and (card_key in index_clean_cards or card_key in resolved_card_matches or entry is not None)
+                (
+                    local.get("status") in ("unknown", "partial")
+                    or (local.get("status") == "affected" and has_coverage_gaps(local))
+                )
+                and (
+                    (card_key in index_clean_cards and card_key not in mismatched_repo_cards)
+                    or card_key in resolved_card_matches
+                    or repo_full_name in card_hashes_by_repo
+                    or entry is not None
+                )
             ):
                 hash_info = (
                     card_hashes_by_repo.get(repo_full_name)
@@ -703,8 +738,8 @@ def build_report(
                 )
                 local_version = str((repo_info or {}).get("version") or "").strip().lstrip("vV")
                 entry_version = str((hash_info or {}).get("version") or "").strip().lstrip("vV")
-                version_compatible = not (
-                    local_version and entry_version and local_version != entry_version
+                version_compatible = bool(local_version) and (
+                    not entry_version or local_version == entry_version
                 )
                 if hash_info and version_compatible and (minified_hashes or local_hashes):
                     pub_files = hash_info["files"]
@@ -746,6 +781,8 @@ def build_report(
                             card_hash_statuses[card] = "hash_mismatch"
                     elif overlap_mismatch or min_overlap_mismatch or not has_partial_match:
                         card_hash_statuses[card] = "hash_mismatch"
+                    if card in card_hash_statuses and repo_full_name and card_key in ambiguous_cards:
+                        resolved_card_matches.add(card_key)
 
     details.sort(
         key=lambda d: (bool(d.get("uncertainty")), parse_version(d["breaks_in"]), d["domain"], d["file"], d["line"])
@@ -855,11 +892,11 @@ def build_report(
             ),
             "cards": _scan_coverage(
                 local_card_scan, "cards", installed_cards,
-                affected_by_card.keys() | index_clean_cards | resolved_card_matches,
+                ((affected_by_card.keys() | index_clean_cards) - mismatched_repo_cards) | resolved_card_matches,
                 ambiguous_cards - resolved_card_matches,
-                zero_file_cards,
+                zero_file_cards - mismatched_repo_cards,
                 outdated=outdated_cards,
-                unverified_matches=unverified_cards - affected_by_card.keys() - index_clean_cards - resolved_card_matches - zero_file_cards,
+                unverified_matches=unverified_cards - affected_by_card.keys() - index_clean_cards - resolved_card_matches - zero_file_cards - mismatched_repo_cards,
                 hash_statuses=card_hash_statuses,
             ),
         },

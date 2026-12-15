@@ -971,3 +971,81 @@ def test_ws_payload_falls_back_to_coordinator_timestamps():
     assert payload["last_scan"] == scan_dt.isoformat()
     assert payload["last_complete_check"] == scan_dt.isoformat()
     assert payload["full_local_scan"] is True
+
+
+def test_panel_button_unique_id_lookup_target_release_and_sensor_sort(repo_root):
+    from custom_components.breakage_radar.panel import _resolve_scan_button_entity_id
+    from custom_components.breakage_radar.sensor import _checklist_attributes
+
+    seen_lookups = []
+
+    class _FakeER:
+        def async_get_entity_id(self, domain, platform, unique_id):
+            seen_lookups.append((domain, platform, unique_id))
+            if unique_id == f"{DOMAIN}_entry-9_scan_now":
+                return "button.custom_renamed_scan"
+            return None
+
+    orig_get = er.async_get
+    try:
+        er.async_get = lambda _hass: _FakeER()
+        resolved = _resolve_scan_button_entity_id(SimpleNamespace(), "entry-9")
+    finally:
+        er.async_get = orig_get
+    assert resolved == "button.custom_renamed_scan"
+    assert seen_lookups == [("button", DOMAIN, f"{DOMAIN}_entry-9_scan_now")]
+
+    attrs = _checklist_attributes(
+        {
+            "target_release": "2027.8",
+            "coverage_state": "limited",
+            "next_step": "review_unchecked_files",
+            "unchecked_details": [
+                {"kind": "cards", "name": "z-plain", "has_local_source": True, "index_match": "none"},
+                {"kind": "cards", "name": "a-hashed", "has_local_source": True, "index_match": "hash_match"},
+            ],
+        }
+    )
+    assert attrs["plan_test"].startswith("a-hashed")
+
+    js_path = repo_root / "custom_components" / "breakage_radar" / "frontend" / "breakage-radar-panel.js"
+    driver = """
+const fs = require("fs");
+let registeredCtor = null;
+global.HTMLElement = class {
+  attachShadow() {
+    this.shadowRoot = {
+      innerHTML: "",
+      getElementById() { return null; },
+      querySelectorAll() { return []; },
+    };
+    return this.shadowRoot;
+  }
+};
+global.customElements = {
+  get() { return undefined; },
+  define(_name, ctor) { registeredCtor = ctor; },
+};
+eval(fs.readFileSync(process.env.PANEL_JS, "utf8"));
+const el = new registeredCtor();
+el._payload = {
+  configured: true,
+  has_report: true,
+  is_scanning: false,
+  last_update_success: true,
+  report: { earliest_release: "2027.6", details: [] },
+  upgrade_preview: { target_release: "", status: "incomplete", coverage_state: "limited" },
+};
+el._render();
+process.stdout.write(el.shadowRoot.innerHTML);
+"""
+    proc = subprocess.run(
+        ["node", "-e", driver],
+        env={**os.environ, "PANEL_JS": str(js_path)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "Target release: <strong>Not set</strong>" in proc.stdout
+    assert "Target release: <strong>2027.6</strong>" not in proc.stdout

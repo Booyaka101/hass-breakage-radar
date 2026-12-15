@@ -412,7 +412,7 @@
     },
     "scan": {
       "name": "Run scan and return result",
-      "description": "Start a Breakage Radar scan (or join one already running), wait for completion, and return the summary.",
+      "description": "Start a Breakage Radar scan (or join one already running), wait for completion, and return the summary, blockers, and coverage_gaps.",
       "fields": {
         "target": {
           "name": "Target release",

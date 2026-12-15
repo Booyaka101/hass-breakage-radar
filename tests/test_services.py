@@ -383,3 +383,170 @@ def test_scan_service_validation_timeout_and_unavailable(tmp_path):
     assert failed["status"] == "index_unavailable"
     assert failed["last_update_success"] is False
     assert failed["last_error"] == "HTTP 503"
+    assert failed["coverage_gaps"] == []
+
+
+def test_build_scan_response_includes_coverage_gaps_and_metrics(repo_root):
+    from custom_components.breakage_radar.services import build_scan_response
+
+    base = repo_root / "custom_components" / "breakage_radar"
+    assert (base / "strings.json").read_bytes() == (base / "translations" / "en.json").read_bytes()
+    services_yaml = yaml.safe_load((base / "services.yaml").read_text(encoding="utf-8"))
+    assert "response" not in services_yaml["scan"]
+
+    report = {
+        "affected_count": 0,
+        "broken_now": {},
+        "broken_now_cards": {},
+        "imminent": {},
+        "imminent_cards": {},
+        "scan_coverage": {
+            "integrations": {
+                "components": {
+                    "unparsed_int": {
+                        "files_scanned": 0,
+                        "source_files": 2,
+                        "skipped_minified": 0,
+                        "skipped_files": 1,
+                        "unparsed_files": 1,
+                    }
+                }
+            },
+            "cards": {
+                "components": {
+                    "partial-card": {
+                        "files_scanned": 2,
+                        "source_files": 3,
+                        "skipped_minified": 1,
+                        "skipped_files": 0,
+                        "unparsed_files": 0,
+                    }
+                }
+            },
+        },
+        "upgrade_preview": {
+            "status": "no_blockers_limited",
+            "target_release": "2027.8",
+            "blocker_count": 0,
+            "blockers": [],
+            "next_step": "review_unchecked_files",
+            "coverage_state": "limited",
+            "coverage_counts": {
+                "locally_checked": 4,
+                "partial_local": 1,
+                "public_index_only": 0,
+                "not_checked": 2,
+            },
+            "full_local_scan": False,
+            "unchecked_details": [
+                {
+                    "kind": "integrations",
+                    "name": "unparsed_int",
+                    "state": "not_checked",
+                    "reason": "1 of 2 files could not be parsed",
+                    "index_match": "none",
+                },
+                {
+                    "kind": "integrations",
+                    "name": "missing_comp",
+                    "state": "not_checked",
+                    "reason": "Installed inventory changed or could not be confirmed",
+                    "index_match": "none",
+                },
+                {
+                    "kind": "cards",
+                    "name": "partial-card",
+                    "state": "partial_local",
+                    "reason": "2/3 files checked. Minified bundles skipped",
+                    "index_match": "hash_match",
+                    "has_local_source": True,
+                },
+            ],
+        },
+    }
+    resp = build_scan_response(report, SimpleNamespace(last_update_success=True, last_error=None))
+    assert resp["coverage_gaps"] == [
+        {
+            "kind": "integration",
+            "name": "unparsed_int",
+            "state": "not_checked",
+            "reason": "1 of 2 files could not be parsed",
+            "index_match": "none",
+            "files_scanned": 0,
+            "source_files": 2,
+            "skipped_minified": 0,
+            "skipped_files": 1,
+            "unparsed_files": 1,
+        },
+        {
+            "kind": "integration",
+            "name": "missing_comp",
+            "state": "not_checked",
+            "reason": "Installed inventory changed or could not be confirmed",
+            "index_match": "none",
+        },
+        {
+            "kind": "card",
+            "name": "partial-card",
+            "state": "partial_local",
+            "reason": "2/3 files checked. Minified bundles skipped",
+            "index_match": "hash_match",
+            "has_local_source": True,
+            "files_scanned": 2,
+            "source_files": 3,
+            "skipped_minified": 1,
+            "skipped_files": 0,
+            "unparsed_files": 0,
+        },
+    ]
+
+
+def test_check_domain_scopes_by_kind_and_avoids_false_not_installed():
+    from custom_components.breakage_radar.services import build_domain_check_response
+
+    report = {
+        "installed_versions": {"my_widget": "1.0.0", "windowed_int": "2.0.0"},
+        "clean_domains": ["my_widget"],
+        "affected_domains": [],
+        "not_in_index": [],
+        "broken_now": {},
+        "imminent": {},
+        "affected_cards": ["my_widget"],
+        "broken_now_cards": {"my_widget": "2027.5"},
+        "imminent_cards": {},
+        "clean_cards": [],
+        "cards_not_analysed": [],
+        "details": [
+            {
+                "domain": "my_widget",
+                "kind": "card",
+                "rule_id": "js-rule",
+                "breaks_in": "2027.5",
+                "file": "www/community/my_widget/card.js",
+                "line": 10,
+            }
+        ],
+        "scan_coverage": {
+            "integrations": {
+                "components": {
+                    "my_widget": {"status": "clean", "files_scanned": 2},
+                    "windowed_int": {"status": "affected", "files_scanned": 1},
+                }
+            },
+            "cards": {
+                "components": {
+                    "my_widget": {"status": "affected", "files_scanned": 1},
+                }
+            },
+        },
+    }
+    res = build_domain_check_response(report, "my_widget")
+    assert res["kind"] == "integration"
+    assert res["status"] == "clean"
+    assert res["findings"] == []
+    assert res["coverage"]["files_scanned"] == 2
+
+    windowed = build_domain_check_response(report, "windowed_int")
+    assert windowed["kind"] == "integration"
+    assert windowed["status"] == "unknown"
+    assert windowed["installed_version"] == "2.0.0"
