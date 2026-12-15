@@ -4,6 +4,12 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.30.0b3 - 2026-12-15
+
+- **Supported device registry lookups (`custom_components/breakage_radar/impact.py`)**: Replace `device_registry.devices.values()` and `DeviceEntry.config_entries` with `dr.async_entries_for_config_entry` and `device_reg.async_get` when available, falling back safely to `Iterable` iteration and `DeviceEntry.config_entry_id` without triggering Home Assistant `2027.9` or `2027.10` deprecation warnings. (#135, #137)
+- **Import fallback `else:` guards & upstream report ranking (`tools/rules_engine.py`, `custom_components/breakage_radar/rules_engine.py`, `tools/upstream.py`)**: Bump `ENGINE_VERSION` to `27` so `_modern_import_first()` recognizes `UnitOfDensity`/`UnitOfRatio` assignments placed in the `else:` branch of `try ... except ImportError` blocks (fixing false positives in `greghesp/ha-bambulab` 3.0.0), and improve upstream issue tie-breaking so dismissed footnote mentions or reports naming a different symbol in their title do not outrank matching issue reports. (#136, #137)
+- **Extra leftover card bundles (`custom_components/breakage_radar/scanner.py`, `coordinator.py`, `report.py`, `preview.py`, `README.md`)**: Match and count verified GitHub release card bundles separately from leftover unverified `.js`/`.js.gz` files (`4/8 files checked` instead of `0/8` or false `hash_mismatch`), name the extra leftover bundles clearly in coverage details while staying fail-closed, and document cleanup steps in `README.md`. (#134, #137)
+
 ## 1.30.0b2 - 2026-12-15
 
 - **Integration file cap, pre-mid-2025 asset hash fallback, & `CONFIG_SCHEMA` (`custom_components/breakage_radar/__init__.py`, `scanner.py`, `remote_cards.py`, `coordinator.py`, `tools/check_local.py`, `tools/scan.py`)**: Raise `scan_installed` / `MAX_FILES` from `600` to `2000` so large integrations such as `frenck/spook` 6.0.0 scan completely, add bounded GitHub release download-and-hash fallback when release assets carry `"digest": null` (restoring hash verification for older card releases such as `mini-graph-card` `v0.13.0` and `uptime-card` `v0.16.0`), report GitHub release API rate limits clearly without overwriting skip reasons, bump remote provenance caches (`provenance_v3`), and set `CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)`. (#116, #126, #132, #133)

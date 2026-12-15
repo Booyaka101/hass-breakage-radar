@@ -179,6 +179,7 @@ def _scan_coverage(
                     for field in (
                         "verification_source", "remote_repo", "remote_ref",
                         "largest_skipped_file", "largest_skipped_bytes",
+                        "extra_unverified_files", "extra_unverified_count",
                     )
                     if results.get(name, {}).get(field) is not None
                 },
@@ -720,19 +721,30 @@ def build_report(
                         for fname, digest in norm_local.items()
                         if fname in pub_files
                     )
-                    if (local.get("files_scanned") or 0) == 0:
-                        required = norm_min or norm_local
-                        all_match = not overlap_mismatch and all(
-                            pub_files.get(fname) == digest
-                            for fname, digest in required.items()
-                        )
-                        card_hash_statuses[card] = (
-                            "hash_match" if all_match else "hash_mismatch"
-                        )
-                    elif overlap_mismatch or any(
-                        pub_files.get(fname) != digest
+                    min_overlap_mismatch = any(
+                        pub_files[fname] != digest
                         for fname, digest in norm_min.items()
-                    ):
+                        if fname in pub_files
+                    )
+                    required = norm_min or norm_local
+                    has_partial_match = any(
+                        pub_files.get(fname) == digest
+                        for fname, digest in required.items()
+                    )
+                    if (local.get("files_scanned") or 0) == 0:
+                        all_match = (
+                            bool(required)
+                            and not overlap_mismatch
+                            and all(
+                                pub_files.get(fname) == digest
+                                for fname, digest in required.items()
+                            )
+                        )
+                        if all_match:
+                            card_hash_statuses[card] = "hash_match"
+                        elif overlap_mismatch or not has_partial_match:
+                            card_hash_statuses[card] = "hash_mismatch"
+                    elif overlap_mismatch or min_overlap_mismatch or not has_partial_match:
                         card_hash_statuses[card] = "hash_mismatch"
 
     details.sort(

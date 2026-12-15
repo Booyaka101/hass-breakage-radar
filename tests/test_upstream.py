@@ -992,3 +992,75 @@ def test_an_archived_repository_does_not_keep_republishing_its_report(monkeypatc
 )
 def test_the_search_term_is_the_override_or_the_reduced_symbol(rule, expected):
     assert rule_search_term(rule) == expected
+
+
+def test_footnote_dismissal_naming_another_symbol_does_not_beat_real_report(monkeypatch):
+    """#136: #2427 mentioning CONCENTRATION_* in an 'already fixed' footnote must not beat #2308."""
+    wrong_issue = {
+        "number": 2427,
+        "html_url": "https://github.com/greghesp/ha-bambulab/issues/2427",
+        "state": "closed",
+        "title": '[Bug] Deprecated DeviceInfo["via_device_id"] assignment in coordinator.py (breaks in HA 2027.12)',
+        "body": (
+            'DeviceInfo["via_device_id"] warning.\n'
+            "The CONCENTRATION_MICROGRAMS_PER_CUBIC_METER warning from the same log is already fixed by #2309."
+        ),
+    }
+    right_issue = {
+        "number": 2308,
+        "html_url": "https://github.com/greghesp/ha-bambulab/issues/2308",
+        "state": "closed",
+        "title": "[Bug] Deprecated PM2.5 concentration constant warns on Home Assistant startup",
+        "body": (
+            "Loading the integration emits a deprecation warning because definitions.py imports "
+            "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER unconditionally.\n"
+            "The deprecated constant CONCENTRATION_MICROGRAMS_PER_CUBIC_METER was used from bambu_lab."
+        ),
+    }
+    monkeypatch.setattr(
+        "tools.upstream._api",
+        lambda path, **kwargs: {"items": [wrong_issue, right_issue]},
+    )
+    found = find_report(
+        "greghesp/ha-bambulab",
+        "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
+        current_version=NOW,
+        token="x",
+    )
+    assert found is not None
+    assert found["number"] == 2308
+
+    # Dismissed footnote alone returns None instead of linking an unrelated issue.
+    monkeypatch.setattr(
+        "tools.upstream._api",
+        lambda path, **kwargs: {"items": [wrong_issue]},
+    )
+    assert (
+        find_report(
+            "greghesp/ha-bambulab",
+            "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
+            current_version=NOW,
+            token="x",
+        )
+        is None
+    )
+
+    # Even if wrong_issue is open and has no dismissal sentence, right_issue wins
+    # because wrong_issue's title names a different symbol.
+    open_wrong = {
+        **wrong_issue,
+        "state": "open",
+        "body": "Mentions CONCENTRATION_MICROGRAMS_PER_CUBIC_METER in passing.",
+    }
+    monkeypatch.setattr(
+        "tools.upstream._api",
+        lambda path, **kwargs: {"items": [open_wrong, right_issue]},
+    )
+    found_sym = find_report(
+        "greghesp/ha-bambulab",
+        "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
+        current_version=NOW,
+        token="x",
+    )
+    assert found_sym is not None
+    assert found_sym["number"] == 2308

@@ -233,11 +233,27 @@ def unchecked_details(
                     largest_bytes = int(item.get("largest_skipped_bytes") or 0)
                     size_info = f", {_format_bytes(largest_bytes)}" if largest_bytes else ""
                     size_skip_label = f"{size_skip_label} (largest: {largest_name}{size_info})"
+                minified_skip_label = "minified bundles skipped"
+                if item.get("skipped_minified") and item.get("extra_unverified_files"):
+                    extra_names = [str(f) for f in item["extra_unverified_files"]]
+                    listed = ", ".join(extra_names[:3]) + (
+                        f" (+{len(extra_names) - 3} more)" if len(extra_names) > 3 else ""
+                    )
+                    extra_count = int(
+                        item.get("extra_unverified_count")
+                        or item.get("skipped_minified")
+                        or len(extra_names)
+                    )
+                    plural = "" if extra_count == 1 else "s"
+                    minified_skip_label = (
+                        f"{extra_count} extra minified bundle{plural} not in the GitHub release "
+                        f"({listed}); remove leftover files or reinstall the card"
+                    )
                 gaps = [
                     label for field, label in (
                         ("unreadable_directories", "unreadable directories"),
                         ("unparsed_files", "unreadable or unparseable files"),
-                        ("skipped_minified", "minified bundles skipped"),
+                        ("skipped_minified", minified_skip_label),
                         ("skipped_compressed", "compressed bundles skipped"),
                         ("file_count_skips", "file-count limit reached"),
                         ("file_size_skips", size_skip_label),

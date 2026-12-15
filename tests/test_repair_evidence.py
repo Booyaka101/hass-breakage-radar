@@ -345,6 +345,28 @@ def test_annotated_concentration_and_undefined_import_fallbacks(shipped_matchabl
         shipped_matchable_rules,
     )
 
+    bambu_source = dedent("""\
+        try:
+            from homeassistant.const import UnitOfDensity
+        except ImportError:
+            from homeassistant.const import (
+                CONCENTRATION_MICROGRAMS_PER_CUBIC_METER as _MICROGRAMS_PER_CUBIC_METER,
+            )
+        else:
+            _MICROGRAMS_PER_CUBIC_METER = UnitOfDensity.MICROGRAMS_PER_CUBIC_METER
+    """)
+    assert not match_source("custom_components/bambu_lab/definitions.py", bambu_source, shipped_matchable_rules)
+    assert match_source(
+        "custom_components/bambu_lab/definitions.py",
+        bambu_source.replace("UnitOfDensity.MICROGRAMS_PER_CUBIC_METER", "UnitOfDensity.GRAMS_PER_CUBIC_METER"),
+        shipped_matchable_rules,
+    )
+    assert match_source(
+        "custom_components/bambu_lab/definitions.py",
+        bambu_source + "    print('extra')\n",
+        shipped_matchable_rules,
+    )
+
 
 @pytest.mark.parametrize(("guard", "const_source", "expected_hits"), [
     (
