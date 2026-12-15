@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated_utc": "2026-12-14T03:56:09Z",
+ "generated_utc": "2026-12-15T04:03:23Z",
  "core_version": "2027.1",
  "pending_floor": "2027.1",
  "pending_floor_source": "pypi",
@@ -40,7 +40,7 @@
    "symbol": "async_add_job",
    "message": "calls `async_add_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/03/13/deprecate_add_run_job/ for replacement options",
    "breaks_in": "2025.4",
-   "source": "homeassistant/core.py:711",
+   "source": "homeassistant/core.py:712",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": true,
@@ -55,7 +55,7 @@
    },
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L711"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L712"
   },
   {
    "id": "core-call-async-run-job",
@@ -63,7 +63,7 @@
    "symbol": "async_run_job",
    "message": "calls `async_run_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/03/13/deprecate_add_run_job/ for replacement options",
    "breaks_in": "2025.4",
-   "source": "homeassistant/core.py:1041",
+   "source": "homeassistant/core.py:1042",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": true,
@@ -78,7 +78,7 @@
    },
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L1041"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L1042"
   },
   {
    "id": "core-issue-tplink-siren-2025.4",
@@ -100,7 +100,7 @@
    "symbol": "async_add_hass_job",
    "message": "calls `async_add_hass_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/04/07/deprecate_add_hass_job/ for replacement options",
    "breaks_in": "2025.5",
-   "source": "homeassistant/core.py:767",
+   "source": "homeassistant/core.py:768",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": true,
@@ -115,7 +115,7 @@
    },
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L767"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L768"
   },
   {
    "id": "core-issue-homeassistant-config-entries-py-configentries-async-update-issues-2025.11",

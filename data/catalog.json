@@ -1,17 +1,19 @@
 {
   "schema": 2,
-  "generated_utc": "2026-12-14T03:30:45Z",
+  "generated_utc": "2026-12-15T03:27:33Z",
   "source": "https://data-v2.hacs.xyz/integration/data.json",
   "sources": {
     "integration": "https://data-v2.hacs.xyz/integration/data.json",
     "plugin": "https://data-v2.hacs.xyz/plugin/data.json"
   },
   "counts": {
-    "total": 7670,
+    "total": 7691,
+    "hacs": 7690,
+    "extra": 1,
     "integration": 6298,
-    "plugin": 1372,
+    "plugin": 1393,
     "with_domain": 6298,
-    "with_last_version": 7594
+    "with_last_version": 7615
   },
   "excluded": [
     {
@@ -746,10 +748,10 @@
       "full_name": "aarikmudgal/ha-speedport-smart",
       "category": "integration",
       "domain": "speedport_smart",
-      "last_version": "v0.3.4",
+      "last_version": "v0.3.5",
       "stargazers_count": 0,
-      "open_issues": 4,
-      "last_updated": "2026-12-11T14:30:12Z",
+      "open_issues": 1,
+      "last_updated": "2026-12-14T06:37:38Z",
       "repo_id": "1352570820"
     },
     {
@@ -1376,10 +1378,10 @@
       "full_name": "ADNPolymerase/ha-appliance-card",
       "category": "plugin",
       "domain": null,
-      "last_version": "v5.34.0",
+      "last_version": "v5.35.0",
       "stargazers_count": 94,
       "open_issues": 2,
-      "last_updated": "2026-12-13T19:45:20Z",
+      "last_updated": "2026-12-14T06:30:40Z",
       "repo_id": "1290713493"
     },
     {
@@ -1467,7 +1469,7 @@
       "category": "plugin",
       "domain": null,
       "last_version": "v0.8.0",
-      "stargazers_count": 6,
+      "stargazers_count": 8,
       "open_issues": 0,
       "last_updated": "2026-11-22T21:16:17Z",
       "repo_id": "1437655884"
@@ -1918,7 +1920,7 @@
       "domain": "ha_somfy",
       "last_version": "v0.4.6",
       "stargazers_count": 0,
-      "open_issues": 4,
+      "open_issues": 0,
       "last_updated": "2026-09-03T16:59:23Z",
       "repo_id": "1494197520"
     },
@@ -2867,9 +2869,9 @@
       "category": "plugin",
       "domain": null,
       "last_version": "v7.0.0",
-      "stargazers_count": 1365,
-      "open_issues": 12,
-      "last_updated": "2026-12-12T23:29:53Z",
+      "stargazers_count": 1410,
+      "open_issues": 14,
+      "last_updated": "2026-12-14T12:26:15Z",
       "repo_id": "939311749"
     },
     {
@@ -4308,18 +4310,18 @@
       "domain": "eversource_rates",
       "last_version": "v0.5.1",
       "stargazers_count": 1,
-      "open_issues": 2,
-      "last_updated": "2026-12-07T00:33:44Z",
+      "open_issues": 3,
+      "last_updated": "2026-12-12T22:41:45Z",
       "repo_id": "1358430476"
     },
     {
       "full_name": "andrewtryder/ha-herohealth",
       "category": "integration",
       "domain": "hero_health",
-      "last_version": "v0.6.5",
+      "last_version": "v0.7.0",
       "stargazers_count": 1,
-      "open_issues": 2,
-      "last_updated": "2026-12-07T01:34:47Z",
+      "open_issues": 0,
+      "last_updated": "2026-12-14T01:27:22Z",
       "repo_id": "1356040295"
     },
     {
@@ -4431,6 +4433,16 @@
       "open_issues": 46,
       "last_updated": "2024-03-12T16:37:52Z",
       "repo_id": "325097827"
+    },
+    {
+      "full_name": "Andware/elpris-card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v1.5.1",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-13T20:30:03Z",
+      "repo_id": "1481216839"
     },
     {
       "full_name": "andyblac/Advanced-History-Integration",
@@ -4968,8 +4980,8 @@
       "domain": "polar",
       "last_version": "2.4.0",
       "stargazers_count": 24,
-      "open_issues": 0,
-      "last_updated": "2026-12-01T22:07:49Z",
+      "open_issues": 1,
+      "last_updated": "2026-12-08T21:45:04Z",
       "repo_id": "580152298"
     },
     {
@@ -4979,7 +4991,7 @@
       "last_version": "3.29.0",
       "stargazers_count": 57,
       "open_issues": 1,
-      "last_updated": "2026-12-03T02:26:20Z",
+      "last_updated": "2026-12-09T19:33:39Z",
       "repo_id": "482473793"
     },
     {
@@ -5297,7 +5309,7 @@
       "category": "plugin",
       "domain": null,
       "last_version": "v.1.1.0",
-      "stargazers_count": 3,
+      "stargazers_count": 4,
       "open_issues": 0,
       "last_updated": "2026-11-28T21:04:04Z",
       "repo_id": "1447588765"
@@ -6636,10 +6648,10 @@
       "full_name": "barneyonline/ha-enphase-energy",
       "category": "integration",
       "domain": "enphase_ev",
-      "last_version": "v5.8.0",
+      "last_version": "v5.8.1",
       "stargazers_count": 40,
       "open_issues": 3,
-      "last_updated": "2026-12-13T01:34:19Z",
+      "last_updated": "2026-12-14T06:50:38Z",
       "repo_id": "1052048747"
     },
     {
@@ -6819,7 +6831,7 @@
       "last_version": "v1.10.32",
       "stargazers_count": 4,
       "open_issues": 0,
-      "last_updated": "2026-12-13T12:08:34Z",
+      "last_updated": "2026-12-14T08:16:12Z",
       "repo_id": "1378673390"
     },
     {
@@ -7716,10 +7728,10 @@
       "full_name": "bertel2020/HA-Proxon_FWT",
       "category": "integration",
       "domain": "proxon_modbus",
-      "last_version": "v2.6.6",
-      "stargazers_count": 0,
+      "last_version": "v2.6.7",
+      "stargazers_count": 1,
       "open_issues": 0,
-      "last_updated": "2026-12-10T20:33:25Z",
+      "last_updated": "2026-12-14T07:56:54Z",
       "repo_id": "1358072856"
     },
     {
@@ -7947,7 +7959,7 @@
       "category": "integration",
       "domain": "adaptive_plant",
       "last_version": "v1.2.5",
-      "stargazers_count": 112,
+      "stargazers_count": 114,
       "open_issues": 1,
       "last_updated": "2026-11-22T20:41:35Z",
       "repo_id": "1175699737"
@@ -9096,20 +9108,20 @@
       "full_name": "botts7/dreame-scheduler",
       "category": "integration",
       "domain": "dreame_scheduler",
-      "last_version": "v0.6.7",
+      "last_version": "v0.6.8",
       "stargazers_count": 26,
       "open_issues": 0,
-      "last_updated": "2026-12-06T01:42:06Z",
+      "last_updated": "2026-12-14T07:44:38Z",
       "repo_id": "1296408972"
     },
     {
       "full_name": "botts7/ha-insights",
       "category": "integration",
       "domain": "ha_insights",
-      "last_version": "v1.25.2",
+      "last_version": "v1.25.3",
       "stargazers_count": 5,
       "open_issues": 1,
-      "last_updated": "2026-12-04T08:20:34Z",
+      "last_updated": "2026-12-14T07:45:51Z",
       "repo_id": "1232972324"
     },
     {
@@ -9606,10 +9618,10 @@
       "full_name": "briis/weatherflow_forecast",
       "category": "integration",
       "domain": "weatherflow_forecast",
-      "last_version": "v1.1.2",
+      "last_version": "v1.1.3",
       "stargazers_count": 94,
-      "open_issues": 2,
-      "last_updated": "2026-12-07T18:32:38Z",
+      "open_issues": 0,
+      "last_updated": "2026-12-14T05:59:57Z",
       "repo_id": "692701325"
     },
     {
@@ -9726,10 +9738,10 @@
       "full_name": "BTNBx/xPower-Flow-Card",
       "category": "plugin",
       "domain": null,
-      "last_version": "v1.3.85",
+      "last_version": "v1.3.86",
       "stargazers_count": 20,
       "open_issues": 0,
-      "last_updated": "2026-12-03T16:26:23Z",
+      "last_updated": "2026-12-14T00:38:33Z",
       "repo_id": "1228234056"
     },
     {
@@ -9876,10 +9888,10 @@
       "full_name": "bvdcode/home-assistant-myq",
       "category": "integration",
       "domain": "myq",
-      "last_version": "v0.2.24",
-      "stargazers_count": 56,
+      "last_version": "v0.2.25",
+      "stargazers_count": 59,
       "open_issues": 2,
-      "last_updated": "2026-12-02T03:42:57Z",
+      "last_updated": "2026-12-14T08:09:40Z",
       "repo_id": "1324268836"
     },
     {
@@ -10188,8 +10200,8 @@
       "domain": "utility_meter_next_gen",
       "last_version": "v2026.12.0",
       "stargazers_count": 22,
-      "open_issues": 5,
-      "last_updated": "2026-12-07T01:35:37Z",
+      "open_issues": 9,
+      "last_updated": "2026-12-13T02:28:47Z",
       "repo_id": "1002241350"
     },
     {
@@ -11079,7 +11091,7 @@
       "last_version": "v2.2.6",
       "stargazers_count": 1,
       "open_issues": 0,
-      "last_updated": "2026-12-07T08:22:21Z",
+      "last_updated": "2026-12-09T07:49:05Z",
       "repo_id": "1402203487"
     },
     {
@@ -11089,8 +11101,18 @@
       "last_version": "v1.20.6",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-07T08:21:59Z",
+      "last_updated": "2026-12-09T07:49:15Z",
       "repo_id": "1402225076"
+    },
+    {
+      "full_name": "cerealkiller57540/neon-header-card-v2",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v4.4.6",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-14T09:45:08Z",
+      "repo_id": "1403095477"
     },
     {
       "full_name": "cerealkiller57540/neon-markdown-card",
@@ -11099,7 +11121,7 @@
       "last_version": "v5.3.2",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-07T08:40:42Z",
+      "last_updated": "2026-12-09T07:48:45Z",
       "repo_id": "1402216681"
     },
     {
@@ -11366,10 +11388,10 @@
       "full_name": "charly166/ha-seriesdb",
       "category": "integration",
       "domain": "ha_seriesdb",
-      "last_version": "v2.5.27",
+      "last_version": "v2.5.28",
       "stargazers_count": 7,
-      "open_issues": 5,
-      "last_updated": "2026-12-11T10:26:47Z",
+      "open_issues": 0,
+      "last_updated": "2026-12-14T08:19:06Z",
       "repo_id": "1362614373"
     },
     {
@@ -12388,8 +12410,8 @@
       "domain": "hass_dyson",
       "last_version": "v0.40.1",
       "stargazers_count": 138,
-      "open_issues": 11,
-      "last_updated": "2026-12-13T02:31:26Z",
+      "open_issues": 10,
+      "last_updated": "2026-12-14T01:34:13Z",
       "repo_id": "1043356454"
     },
     {
@@ -12616,10 +12638,10 @@
       "full_name": "code-imstillalive/nimbus",
       "category": "integration",
       "domain": "nimbus_load",
-      "last_version": "v0.137.0",
+      "last_version": "v0.138.0",
       "stargazers_count": 4,
       "open_issues": 13,
-      "last_updated": "2026-12-13T04:05:57Z",
+      "last_updated": "2026-12-14T02:18:59Z",
       "repo_id": "1332936635"
     },
     {
@@ -13029,7 +13051,7 @@
       "last_version": "v2026.12.0",
       "stargazers_count": 4,
       "open_issues": 4,
-      "last_updated": "2026-12-11T16:12:35Z",
+      "last_updated": "2026-12-14T04:34:26Z",
       "repo_id": "996848599"
     },
     {
@@ -13308,7 +13330,7 @@
       "domain": "ha_strava",
       "last_version": "4.6.10",
       "stargazers_count": 147,
-      "open_issues": 6,
+      "open_issues": 7,
       "last_updated": "2026-11-22T22:26:18Z",
       "repo_id": "494322135"
     },
@@ -13557,7 +13579,7 @@
       "category": "integration",
       "domain": "gree_local",
       "last_version": "v1.1.0",
-      "stargazers_count": 0,
+      "stargazers_count": 2,
       "open_issues": 0,
       "last_updated": "2026-11-06T20:31:33Z",
       "repo_id": "1448658702"
@@ -13677,7 +13699,7 @@
       "category": "plugin",
       "domain": null,
       "last_version": "v7.1.1",
-      "stargazers_count": 2544,
+      "stargazers_count": 2547,
       "open_issues": 7,
       "last_updated": "2026-12-04T16:00:37Z",
       "repo_id": "146194325"
@@ -14359,7 +14381,7 @@
       "last_version": "v1.3.0",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-07T05:02:28Z",
+      "last_updated": "2026-12-08T07:03:46Z",
       "repo_id": "1455782901"
     },
     {
@@ -14686,10 +14708,10 @@
       "full_name": "dabo53ck/letzfuel-ha-luxembourg-fuel-monitor",
       "category": "integration",
       "domain": "letzfuel_ha",
-      "last_version": "v0.3.1",
+      "last_version": "v0.3.2",
       "stargazers_count": 4,
-      "open_issues": 6,
-      "last_updated": "2026-12-13T11:33:52Z",
+      "open_issues": 0,
+      "last_updated": "2026-12-14T07:07:32Z",
       "repo_id": "1353429147"
     },
     {
@@ -15959,7 +15981,7 @@
       "last_version": "v0.1.3",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-11-29T22:54:06Z",
+      "last_updated": "2026-12-07T14:46:44Z",
       "repo_id": "1469368233"
     },
     {
@@ -16038,8 +16060,8 @@
       "domain": "kitaplus",
       "last_version": "v0.6.0",
       "stargazers_count": 2,
-      "open_issues": 4,
-      "last_updated": "2026-12-07T08:14:19Z",
+      "open_issues": 5,
+      "last_updated": "2026-12-10T22:23:50Z",
       "repo_id": "1438332260"
     },
     {
@@ -16326,10 +16348,10 @@
       "full_name": "decibel95/liquid-climate",
       "category": "plugin",
       "domain": null,
-      "last_version": "v0.14.0",
+      "last_version": "v0.15.0",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-07T22:57:59Z",
+      "last_updated": "2026-12-14T05:59:49Z",
       "repo_id": "1458761572"
     },
     {
@@ -16717,7 +16739,7 @@
       "category": "integration",
       "domain": "apex",
       "last_version": "v1.9.1",
-      "stargazers_count": 4,
+      "stargazers_count": 5,
       "open_issues": 0,
       "last_updated": "2026-11-23T04:58:12Z",
       "repo_id": "1125697417"
@@ -17369,7 +17391,7 @@
       "last_version": "v2.261.0",
       "stargazers_count": 16,
       "open_issues": 2,
-      "last_updated": "2026-12-13T06:34:27Z",
+      "last_updated": "2026-12-14T08:20:42Z",
       "repo_id": "1400201233"
     },
     {
@@ -18027,7 +18049,7 @@
       "category": "integration",
       "domain": "kumo",
       "last_version": "v1.0.2",
-      "stargazers_count": 143,
+      "stargazers_count": 144,
       "open_issues": 36,
       "last_updated": "2026-12-07T01:33:59Z",
       "repo_id": "177469955"
@@ -18243,6 +18265,16 @@
       "repo_id": "157674859"
     },
     {
+      "full_name": "dnlbbrg/grafit-cards",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v0.2.0",
+      "stargazers_count": 19,
+      "open_issues": 0,
+      "last_updated": "2026-12-13T14:00:04Z",
+      "repo_id": "1475670658"
+    },
+    {
       "full_name": "DocBigs-Lab/Energy-Waterfall-Card",
       "category": "plugin",
       "domain": null,
@@ -18398,8 +18430,8 @@
       "domain": null,
       "last_version": "v4.4.1",
       "stargazers_count": 29,
-      "open_issues": 4,
-      "last_updated": "2026-12-05T12:22:18Z",
+      "open_issues": 8,
+      "last_updated": "2026-12-12T12:22:16Z",
       "repo_id": "1075670340"
     },
     {
@@ -18679,7 +18711,7 @@
       "last_version": "v1.1.1",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-11-29T23:54:05Z",
+      "last_updated": "2026-12-13T05:29:16Z",
       "repo_id": "1459448127"
     },
     {
@@ -18701,6 +18733,16 @@
       "open_issues": 7,
       "last_updated": "2026-11-27T13:45:16Z",
       "repo_id": "229014136"
+    },
+    {
+      "full_name": "dougbaptista/ha_doug_sidebar",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v1.1.0",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-06T14:59:51Z",
+      "repo_id": "1485388032"
     },
     {
       "full_name": "dougbaptista/ha_proximo_jogo",
@@ -20839,7 +20881,7 @@
       "last_version": "v2.0.2",
       "stargazers_count": 2,
       "open_issues": 0,
-      "last_updated": "2026-12-01T14:35:00Z",
+      "last_updated": "2026-12-08T09:28:47Z",
       "repo_id": "844420064"
     },
     {
@@ -20926,10 +20968,10 @@
       "full_name": "emarrero-personal/HAMediaConnect",
       "category": "integration",
       "domain": "hamediaconnect",
-      "last_version": "v1.0.8",
+      "last_version": "v1.0.9",
       "stargazers_count": 1,
-      "open_issues": 9,
-      "last_updated": "2026-12-10T23:14:18Z",
+      "open_issues": 5,
+      "last_updated": "2026-12-14T04:54:48Z",
       "repo_id": "1443567301"
     },
     {
@@ -21586,20 +21628,20 @@
       "full_name": "Eugen417/HA-GigaChat-generative_ai_conversation",
       "category": "integration",
       "domain": "gigachat_generative_ai_conversation",
-      "last_version": "1.3.0",
+      "last_version": "1.3.1",
       "stargazers_count": 2,
       "open_issues": 0,
-      "last_updated": "2026-12-11T12:23:25Z",
+      "last_updated": "2026-12-14T07:21:41Z",
       "repo_id": "1441133364"
     },
     {
       "full_name": "Eugen417/HA-Yandex-generative_ai_conversation",
       "category": "integration",
       "domain": "yandex_generative_ai_conversation",
-      "last_version": "v1.4.0",
+      "last_version": "v1.4.1",
       "stargazers_count": 10,
       "open_issues": 0,
-      "last_updated": "2026-12-04T06:29:06Z",
+      "last_updated": "2026-12-14T07:21:41Z",
       "repo_id": "1437174676"
     },
     {
@@ -23576,10 +23618,10 @@
       "full_name": "forreggbor/ha-GlowStat",
       "category": "plugin",
       "domain": null,
-      "last_version": "v0.6.2",
+      "last_version": "v0.9.0",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-07T09:48:03Z",
+      "last_updated": "2026-12-14T10:27:55Z",
       "repo_id": "1465478268"
     },
     {
@@ -23987,9 +24029,9 @@
       "category": "plugin",
       "domain": null,
       "last_version": "v2.1.8",
-      "stargazers_count": 15,
+      "stargazers_count": 16,
       "open_issues": 1,
-      "last_updated": "2026-12-07T04:56:37Z",
+      "last_updated": "2026-12-08T21:42:48Z",
       "repo_id": "1005187620"
     },
     {
@@ -24493,6 +24535,16 @@
       "repo_id": "1310867630"
     },
     {
+      "full_name": "gabrio79/lovelace-komfovent-c5-card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v1.1.1",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-12T11:39:16Z",
+      "repo_id": "1479976764"
+    },
+    {
       "full_name": "gaco79/gcclock-words",
       "category": "plugin",
       "domain": null,
@@ -24686,10 +24738,10 @@
       "full_name": "gaszu/deye-ems",
       "category": "integration",
       "domain": "deye_ems",
-      "last_version": "v3.2.5",
+      "last_version": "v3.2.6",
       "stargazers_count": 1,
       "open_issues": 0,
-      "last_updated": "2026-12-13T19:11:16Z",
+      "last_updated": "2026-12-14T01:20:20Z",
       "repo_id": "1451991710"
     },
     {
@@ -24809,7 +24861,7 @@
       "last_version": "v0.38.332",
       "stargazers_count": 312,
       "open_issues": 4,
-      "last_updated": "2026-12-13T22:14:57Z",
+      "last_updated": "2026-12-14T07:03:18Z",
       "repo_id": "1150153711"
     },
     {
@@ -25327,7 +25379,7 @@
       "category": "integration",
       "domain": "dars_remote_id",
       "last_version": "v0.11.0",
-      "stargazers_count": 13,
+      "stargazers_count": 14,
       "open_issues": 2,
       "last_updated": "2026-11-21T11:56:09Z",
       "repo_id": "1357968742"
@@ -25441,6 +25493,16 @@
       "open_issues": 5,
       "last_updated": "2026-12-10T05:56:44Z",
       "repo_id": "326352749"
+    },
+    {
+      "full_name": "giampierobono/bober-terminal-cards",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v1.2.0",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-14T10:40:30Z",
+      "repo_id": "1478236606"
     },
     {
       "full_name": "gibz104/ha-sproutlink",
@@ -25621,6 +25683,16 @@
       "open_issues": 0,
       "last_updated": "2026-07-31T14:47:42Z",
       "repo_id": "1067817636"
+    },
+    {
+      "full_name": "giovesoft/electrolux-appliance-card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v1.4.13",
+      "stargazers_count": 1,
+      "open_issues": 0,
+      "last_updated": "2026-12-09T09:33:37Z",
+      "repo_id": "1484787726"
     },
     {
       "full_name": "git4sim/HA-Toniebox",
@@ -26177,9 +26249,9 @@
       "category": "integration",
       "domain": "bambu_lab",
       "last_version": "v3.0.0",
-      "stargazers_count": 2527,
-      "open_issues": 29,
-      "last_updated": "2026-12-14T00:06:42Z",
+      "stargazers_count": 2528,
+      "open_issues": 24,
+      "last_updated": "2026-12-14T03:15:42Z",
       "repo_id": "588734673"
     },
     {
@@ -27069,7 +27141,7 @@
       "last_version": "v0.4.4",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-14T00:06:00Z",
+      "last_updated": "2026-12-14T01:51:14Z",
       "repo_id": "1399345447"
     },
     {
@@ -27079,7 +27151,7 @@
       "last_version": "v0.4.0",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-14T00:08:23Z",
+      "last_updated": "2026-12-14T01:48:51Z",
       "repo_id": "1399353497"
     },
     {
@@ -27549,7 +27621,7 @@
       "last_version": "2.0.2",
       "stargazers_count": 2,
       "open_issues": 2,
-      "last_updated": "2026-12-05T07:18:46Z",
+      "last_updated": "2026-12-11T20:22:36Z",
       "repo_id": "1350398403"
     },
     {
@@ -28216,10 +28288,10 @@
       "full_name": "HallyAus/OVO_Aus_api",
       "category": "integration",
       "domain": "ovo_energy_au",
-      "last_version": "v4.12.0",
+      "last_version": "v4.13.2",
       "stargazers_count": 28,
       "open_issues": 3,
-      "last_updated": "2026-12-06T22:06:02Z",
+      "last_updated": "2026-12-14T05:13:22Z",
       "repo_id": "1137905255"
     },
     {
@@ -28588,8 +28660,8 @@
       "domain": "gree_custom",
       "last_version": "5.0.11",
       "stargazers_count": 543,
-      "open_issues": 29,
-      "last_updated": "2026-12-05T15:15:11Z",
+      "open_issues": 30,
+      "last_updated": "2026-12-14T02:37:02Z",
       "repo_id": "140618233"
     },
     {
@@ -28676,10 +28748,10 @@
       "full_name": "hazymorning/origami_weather",
       "category": "plugin",
       "domain": null,
-      "last_version": "V1.7.1",
+      "last_version": "V1.7.2",
       "stargazers_count": 108,
       "open_issues": 0,
-      "last_updated": "2026-12-10T00:59:13Z",
+      "last_updated": "2026-12-14T11:39:00Z",
       "repo_id": "1305769924"
     },
     {
@@ -29607,9 +29679,9 @@
       "category": "integration",
       "domain": "ha_mcp_tools",
       "last_version": "v9.5.0",
-      "stargazers_count": 8430,
-      "open_issues": 24,
-      "last_updated": "2026-12-13T23:07:39Z",
+      "stargazers_count": 8435,
+      "open_issues": 25,
+      "last_updated": "2026-12-14T08:00:00Z",
       "repo_id": "1056618941"
     },
     {
@@ -29668,8 +29740,8 @@
       "domain": null,
       "last_version": "2.6.0",
       "stargazers_count": 258,
-      "open_issues": 6,
-      "last_updated": "2026-12-07T03:48:03Z",
+      "open_issues": 7,
+      "last_updated": "2026-12-14T03:48:10Z",
       "repo_id": "919209567"
     },
     {
@@ -30478,8 +30550,8 @@
       "domain": "renogy",
       "last_version": "v0.13.0",
       "stargazers_count": 47,
-      "open_issues": 15,
-      "last_updated": "2026-12-05T20:12:16Z",
+      "open_issues": 9,
+      "last_updated": "2026-12-14T03:21:32Z",
       "repo_id": "948065459"
     },
     {
@@ -30947,9 +31019,9 @@
       "category": "integration",
       "domain": "maintenance_supporter",
       "last_version": "v2.126.1",
-      "stargazers_count": 154,
-      "open_issues": 8,
-      "last_updated": "2026-12-07T07:32:41Z",
+      "stargazers_count": 156,
+      "open_issues": 9,
+      "last_updated": "2026-12-12T02:51:49Z",
       "repo_id": "984329998"
     },
     {
@@ -31198,7 +31270,7 @@
       "domain": null,
       "last_version": "v1.12.4",
       "stargazers_count": 1,
-      "open_issues": 1,
+      "open_issues": 2,
       "last_updated": "2026-11-29T21:15:54Z",
       "repo_id": "1426010325"
     },
@@ -31916,10 +31988,10 @@
       "full_name": "iwinties/herald",
       "category": "integration",
       "domain": "herald",
-      "last_version": "v0.7.8",
+      "last_version": "v0.8.0",
       "stargazers_count": 28,
       "open_issues": 2,
-      "last_updated": "2026-12-13T01:32:03Z",
+      "last_updated": "2026-12-14T04:50:23Z",
       "repo_id": "1473819019"
     },
     {
@@ -32296,10 +32368,10 @@
       "full_name": "Jameshooper/Eberspacher",
       "category": "integration",
       "domain": "eberspaecher",
-      "last_version": "v0.10.0",
+      "last_version": "v0.10.1",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-06T14:14:04Z",
+      "last_updated": "2026-12-14T07:26:00Z",
       "repo_id": "1437325826"
     },
     {
@@ -33080,7 +33152,8 @@
       "stargazers_count": 0,
       "open_issues": 0,
       "last_updated": "",
-      "repo_id": ""
+      "repo_id": "",
+      "source": "extra"
     },
     {
       "full_name": "jdeixi/ha-byd-hvs-hvm-logger",
@@ -34303,6 +34376,16 @@
       "repo_id": "1363234055"
     },
     {
+      "full_name": "jjprz/tile-slider-card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v1.15.1",
+      "stargazers_count": 2,
+      "open_issues": 0,
+      "last_updated": "2026-12-14T11:13:24Z",
+      "repo_id": "1242882402"
+    },
+    {
       "full_name": "jjsmackay/hass-yolo-updater",
       "category": "integration",
       "domain": "yolo_updater",
@@ -34768,8 +34851,8 @@
       "domain": "pumpsteer",
       "last_version": "v2.3.0",
       "stargazers_count": 41,
-      "open_issues": 2,
-      "last_updated": "2026-12-11T13:21:14Z",
+      "open_issues": 4,
+      "last_updated": "2026-12-14T08:18:11Z",
       "repo_id": "1004846870"
     },
     {
@@ -34777,7 +34860,7 @@
       "category": "integration",
       "domain": "deco_panel",
       "last_version": "v1.1.0",
-      "stargazers_count": 2,
+      "stargazers_count": 3,
       "open_issues": 0,
       "last_updated": "2026-11-22T23:18:42Z",
       "repo_id": "1289505119"
@@ -35056,10 +35139,10 @@
       "full_name": "johnnyh1975/ha_sophos_fw",
       "category": "integration",
       "domain": "sophos_firewall",
-      "last_version": "v1.3.0",
+      "last_version": "v1.4.0",
       "stargazers_count": 3,
-      "open_issues": 9,
-      "last_updated": "2026-12-12T05:19:23Z",
+      "open_issues": 14,
+      "last_updated": "2026-12-14T07:15:19Z",
       "repo_id": "1241645925"
     },
     {
@@ -35991,6 +36074,16 @@
       "open_issues": 0,
       "last_updated": "2026-11-27T12:57:31Z",
       "repo_id": "1371429131"
+    },
+    {
+      "full_name": "jpettitt/geo-clock-card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v0.5.0",
+      "stargazers_count": 10,
+      "open_issues": 2,
+      "last_updated": "2026-12-14T01:19:50Z",
+      "repo_id": "1231618518"
     },
     {
       "full_name": "jpettitt/weather-radar-card",
@@ -37017,7 +37110,7 @@
       "category": "plugin",
       "domain": null,
       "last_version": "v1.4.1",
-      "stargazers_count": 3,
+      "stargazers_count": 4,
       "open_issues": 0,
       "last_updated": "2026-11-21T09:42:08Z",
       "repo_id": "1397360149"
@@ -37778,8 +37871,8 @@
       "domain": "opus_greennet",
       "last_version": "v1.2.0",
       "stargazers_count": 9,
-      "open_issues": 8,
-      "last_updated": "2026-12-14T00:25:46Z",
+      "open_issues": 7,
+      "last_updated": "2026-12-14T07:25:30Z",
       "repo_id": "1102681289"
     },
     {
@@ -38367,9 +38460,9 @@
       "category": "integration",
       "domain": "abbfreeathome_ci",
       "last_version": "1.21.0",
-      "stargazers_count": 58,
-      "open_issues": 0,
-      "last_updated": "2026-12-07T08:04:15Z",
+      "stargazers_count": 57,
+      "open_issues": 1,
+      "last_updated": "2026-12-13T15:42:41Z",
       "repo_id": "865372617"
     },
     {
@@ -39078,7 +39171,7 @@
       "domain": "orvibo_cloud",
       "last_version": "v1.4.2",
       "stargazers_count": 0,
-      "open_issues": 1,
+      "open_issues": 2,
       "last_updated": "2026-11-16T19:04:24Z",
       "repo_id": "1420963159"
     },
@@ -39466,10 +39559,10 @@
       "full_name": "KroFR/ha-server-health-card",
       "category": "plugin",
       "domain": null,
-      "last_version": "2026.12.4",
+      "last_version": "2026.12.5",
       "stargazers_count": 1,
       "open_issues": 1,
-      "last_updated": "2026-12-11T18:21:59Z",
+      "last_updated": "2026-12-14T11:22:13Z",
       "repo_id": "1464736843"
     },
     {
@@ -39566,10 +39659,10 @@
       "full_name": "krystianokris/aura-domu",
       "category": "plugin",
       "domain": null,
-      "last_version": "v0.19.49",
-      "stargazers_count": 156,
-      "open_issues": 18,
-      "last_updated": "2026-12-13T22:47:23Z",
+      "last_version": "v0.19.50",
+      "stargazers_count": 159,
+      "open_issues": 20,
+      "last_updated": "2026-12-14T05:08:30Z",
       "repo_id": "1474903650"
     },
     {
@@ -40383,6 +40476,16 @@
       "repo_id": "512965887"
     },
     {
+      "full_name": "LeonCB/badge-navigator",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "2026.11.1",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-11-07T13:02:36Z",
+      "repo_id": "1322837453"
+    },
+    {
       "full_name": "leonidostrovski/groups-visualizer",
       "category": "plugin",
       "domain": null,
@@ -40668,7 +40771,7 @@
       "domain": "vivosun_growhub",
       "last_version": "0.6.0",
       "stargazers_count": 31,
-      "open_issues": 11,
+      "open_issues": 14,
       "last_updated": "2026-11-30T00:59:30Z",
       "repo_id": "1174428145"
     },
@@ -41933,16 +42036,6 @@
       "repo_id": "1450208362"
     },
     {
-      "full_name": "luigi-regolo/luma-control-card",
-      "category": "plugin",
-      "domain": null,
-      "last_version": "2.2",
-      "stargazers_count": 3,
-      "open_issues": 0,
-      "last_updated": "2026-11-23T06:55:33Z",
-      "repo_id": "1431272082"
-    },
-    {
       "full_name": "luigi-regolo/presence-lens-card",
       "category": "plugin",
       "domain": null,
@@ -42326,10 +42419,10 @@
       "full_name": "m4dm4xcy/ha-thermowatt-smart",
       "category": "integration",
       "domain": "thermowatt_smart",
-      "last_version": "v0.10.3",
+      "last_version": "v0.10.4",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-13T14:20:41Z",
+      "last_updated": "2026-12-14T06:03:14Z",
       "repo_id": "1468808716"
     },
     {
@@ -42537,8 +42630,8 @@
       "category": "integration",
       "domain": "ha_network_map",
       "last_version": "v5.4.2",
-      "stargazers_count": 8,
-      "open_issues": 1,
+      "stargazers_count": 9,
+      "open_issues": 0,
       "last_updated": "2026-12-07T04:03:12Z",
       "repo_id": "1181460270"
     },
@@ -43658,8 +43751,8 @@
       "domain": null,
       "last_version": "v1.1.1",
       "stargazers_count": 0,
-      "open_issues": 0,
-      "last_updated": "2026-12-06T18:08:00Z",
+      "open_issues": 2,
+      "last_updated": "2026-12-12T01:32:16Z",
       "repo_id": "1274731237"
     },
     {
@@ -43796,10 +43889,10 @@
       "full_name": "MarcusTaz/ha_kia_hyundai_USA",
       "category": "integration",
       "domain": "ha_kia_hyundai",
-      "last_version": "v3.3.10",
+      "last_version": "v3.3.11",
       "stargazers_count": 48,
       "open_issues": 5,
-      "last_updated": "2026-12-14T00:25:40Z",
+      "last_updated": "2026-12-14T00:32:43Z",
       "repo_id": "1133233889"
     },
     {
@@ -45046,10 +45139,10 @@
       "full_name": "matata86/printhub",
       "category": "integration",
       "domain": "filament_stock",
-      "last_version": "v0.13.4",
+      "last_version": "v0.13.9",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-10T20:45:14Z",
+      "last_updated": "2026-12-14T08:04:33Z",
       "repo_id": "1457601524"
     },
     {
@@ -45398,8 +45491,8 @@
       "domain": "domusos",
       "last_version": "v1.6.0",
       "stargazers_count": 61,
-      "open_issues": 1,
-      "last_updated": "2026-12-10T20:25:39Z",
+      "open_issues": 2,
+      "last_updated": "2026-12-14T05:25:23Z",
       "repo_id": "1345968765"
     },
     {
@@ -45488,8 +45581,8 @@
       "domain": "houseplan",
       "last_version": "v2.1.2",
       "stargazers_count": 114,
-      "open_issues": 1,
-      "last_updated": "2026-12-12T12:52:50Z",
+      "open_issues": 10,
+      "last_updated": "2026-12-14T00:44:48Z",
       "repo_id": "1290210112"
     },
     {
@@ -46667,9 +46760,9 @@
       "category": "integration",
       "domain": "beatify",
       "last_version": "v5.1.2",
-      "stargazers_count": 241,
+      "stargazers_count": 242,
       "open_issues": 0,
-      "last_updated": "2026-12-13T16:00:46Z",
+      "last_updated": "2026-12-14T07:00:15Z",
       "repo_id": "1118848394"
     },
     {
@@ -46706,10 +46799,10 @@
       "full_name": "Michael-Civitillo/trimlight-edge-ha",
       "category": "integration",
       "domain": "trimlight",
-      "last_version": "v1.5.0",
+      "last_version": "v1.6.0",
       "stargazers_count": 9,
       "open_issues": 2,
-      "last_updated": "2026-12-14T00:31:05Z",
+      "last_updated": "2026-12-14T02:51:44Z",
       "repo_id": "1189105044"
     },
     {
@@ -46827,7 +46920,7 @@
       "category": "plugin",
       "domain": null,
       "last_version": "v0.34.0",
-      "stargazers_count": 70,
+      "stargazers_count": 71,
       "open_issues": 0,
       "last_updated": "2026-11-16T01:10:47Z",
       "repo_id": "1036183647"
@@ -48136,10 +48229,10 @@
       "full_name": "Moballo-LLC/airbnk-ble",
       "category": "integration",
       "domain": "airbnk_ble",
-      "last_version": "v2.2.5",
+      "last_version": "v2.2.6",
       "stargazers_count": 6,
       "open_issues": 0,
-      "last_updated": "2026-12-11T21:28:11Z",
+      "last_updated": "2026-12-14T01:36:20Z",
       "repo_id": "1219240771"
     },
     {
@@ -48639,7 +48732,7 @@
       "last_version": "v0.6.81",
       "stargazers_count": 15,
       "open_issues": 0,
-      "last_updated": "2026-12-13T18:30:16Z",
+      "last_updated": "2026-12-14T04:21:47Z",
       "repo_id": "1460881545"
     },
     {
@@ -48656,10 +48749,10 @@
       "full_name": "mouxritsa/hestia-flow-card",
       "category": "plugin",
       "domain": null,
-      "last_version": "v0.0.4",
-      "stargazers_count": 0,
+      "last_version": "v1.0.0",
+      "stargazers_count": 2,
       "open_issues": 0,
-      "last_updated": "2026-12-07T11:11:21Z",
+      "last_updated": "2026-12-14T11:46:43Z",
       "repo_id": "1456881486"
     },
     {
@@ -48889,7 +48982,7 @@
       "last_version": "v1.9.0",
       "stargazers_count": 362,
       "open_issues": 3,
-      "last_updated": "2026-12-03T15:54:38Z",
+      "last_updated": "2026-12-08T20:08:59Z",
       "repo_id": "272094506"
     },
     {
@@ -49016,10 +49109,10 @@
       "full_name": "mrtnbt/daily-energy-dashboard-card",
       "category": "plugin",
       "domain": null,
-      "last_version": "v1.1.0",
+      "last_version": "v1.2.0",
       "stargazers_count": 1,
       "open_issues": 0,
-      "last_updated": "2026-12-11T09:16:30Z",
+      "last_updated": "2026-12-14T08:38:40Z",
       "repo_id": "1473030775"
     },
     {
@@ -49146,10 +49239,10 @@
       "full_name": "msucimaker3112/energy-cockpit",
       "category": "plugin",
       "domain": null,
-      "last_version": "v0.51.3",
-      "stargazers_count": 228,
-      "open_issues": 23,
-      "last_updated": "2026-12-13T15:07:31Z",
+      "last_version": "v0.51.4",
+      "stargazers_count": 259,
+      "open_issues": 25,
+      "last_updated": "2026-12-14T11:09:30Z",
       "repo_id": "1414455300"
     },
     {
@@ -49388,8 +49481,8 @@
       "domain": "sleep_rings",
       "last_version": "v1.3.1",
       "stargazers_count": 7,
-      "open_issues": 1,
-      "last_updated": "2026-12-04T18:05:18Z",
+      "open_issues": 3,
+      "last_updated": "2026-12-11T18:05:19Z",
       "repo_id": "1465964193"
     },
     {
@@ -50573,6 +50666,16 @@
       "repo_id": "1475156163"
     },
     {
+      "full_name": "neural-tinker/prism-metrics",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v1.1.3",
+      "stargazers_count": 1,
+      "open_issues": 0,
+      "last_updated": "2026-12-13T21:36:16Z",
+      "repo_id": "1480176931"
+    },
+    {
       "full_name": "neural-tinker/room-snap",
       "category": "plugin",
       "domain": null,
@@ -51437,7 +51540,7 @@
       "category": "plugin",
       "domain": null,
       "last_version": "v1.4.1",
-      "stargazers_count": 96,
+      "stargazers_count": 97,
       "open_issues": 27,
       "last_updated": "2026-12-07T10:20:14Z",
       "repo_id": "1037202197"
@@ -52446,10 +52549,10 @@
       "full_name": "olliemaller/ha-protege-wx",
       "category": "integration",
       "domain": "protege_wx",
-      "last_version": "v0.10.0",
+      "last_version": "v0.11.0",
       "stargazers_count": 0,
       "open_issues": 2,
-      "last_updated": "2026-12-13T03:36:01Z",
+      "last_updated": "2026-12-14T04:29:54Z",
       "repo_id": "1433081474"
     },
     {
@@ -52568,7 +52671,7 @@
       "domain": "hapcan",
       "last_version": "v0.3.0",
       "stargazers_count": 0,
-      "open_issues": 2,
+      "open_issues": 3,
       "last_updated": "2026-11-15T19:16:05Z",
       "repo_id": "1133789831"
     },
@@ -52787,9 +52890,9 @@
       "category": "integration",
       "domain": "subzero",
       "last_version": "v0.9.4",
-      "stargazers_count": 10,
-      "open_issues": 0,
-      "last_updated": "2026-12-07T22:18:28Z",
+      "stargazers_count": 9,
+      "open_issues": 1,
+      "last_updated": "2026-12-14T03:02:15Z",
       "repo_id": "1357952425"
     },
     {
@@ -52801,6 +52904,16 @@
       "open_issues": 0,
       "last_updated": "2026-10-07T07:17:51Z",
       "repo_id": "1217258699"
+    },
+    {
+      "full_name": "orohde/messkonzept8-card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "2026.12.09",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-14T10:41:06Z",
+      "repo_id": "1483528447"
     },
     {
       "full_name": "osipovartem/ha-yandex-music",
@@ -53456,10 +53569,10 @@
       "full_name": "panel-assistant/ha-integration",
       "category": "integration",
       "domain": "panel_assistant",
-      "last_version": "1.0.8",
-      "stargazers_count": 1099,
-      "open_issues": 11,
-      "last_updated": "2026-12-12T00:20:27Z",
+      "last_version": "1.0.9",
+      "stargazers_count": 1152,
+      "open_issues": 10,
+      "last_updated": "2026-12-14T01:57:43Z",
       "repo_id": "1354504334"
     },
     {
@@ -53998,8 +54111,8 @@
       "domain": "ecodevices_rt2",
       "last_version": "v2.2.10",
       "stargazers_count": 11,
-      "open_issues": 10,
-      "last_updated": "2026-11-30T21:38:24Z",
+      "open_issues": 13,
+      "last_updated": "2026-12-11T09:12:06Z",
       "repo_id": "279538782"
     },
     {
@@ -55566,10 +55679,10 @@
       "full_name": "Pjarbit/ha-advanced-group-sensor",
       "category": "integration",
       "domain": "advanced_group_sensor",
-      "last_version": "v1.1.11",
+      "last_version": "v1.1.12",
       "stargazers_count": 3,
       "open_issues": 0,
-      "last_updated": "2026-12-14T00:29:43Z",
+      "last_updated": "2026-12-14T01:29:54Z",
       "repo_id": "1286113334"
     },
     {
@@ -56306,10 +56419,10 @@
       "full_name": "prestomation/ha-home-keeper",
       "category": "integration",
       "domain": "home_keeper",
-      "last_version": "v0.38.0",
+      "last_version": "v0.39.0",
       "stargazers_count": 146,
       "open_issues": 22,
-      "last_updated": "2026-12-14T00:23:34Z",
+      "last_updated": "2026-12-14T06:19:42Z",
       "repo_id": "1268667931"
     },
     {
@@ -56339,7 +56452,7 @@
       "last_version": "v0.4.0",
       "stargazers_count": 2,
       "open_issues": 0,
-      "last_updated": "2026-12-06T08:21:22Z",
+      "last_updated": "2026-12-13T10:12:42Z",
       "repo_id": "1404911647"
     },
     {
@@ -56358,8 +56471,8 @@
       "domain": "pawsistant",
       "last_version": "v2.25.1",
       "stargazers_count": 7,
-      "open_issues": 5,
-      "last_updated": "2026-12-07T03:05:10Z",
+      "open_issues": 2,
+      "last_updated": "2026-12-07T07:30:26Z",
       "repo_id": "1182840366"
     },
     {
@@ -56929,8 +57042,18 @@
       "last_version": "v0.3.13",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-05T00:25:25Z",
+      "last_updated": "2026-12-11T22:37:18Z",
       "repo_id": "1457301315"
+    },
+    {
+      "full_name": "PXLJAKE/ha-schedule-painter",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v0.3.0",
+      "stargazers_count": 1,
+      "open_issues": 0,
+      "last_updated": "2026-12-04T15:00:26Z",
+      "repo_id": "1482585685"
     },
     {
       "full_name": "PXLJAKE/ha-shape-zones",
@@ -57428,8 +57551,8 @@
       "domain": "dockhand",
       "last_version": "2.2.0",
       "stargazers_count": 58,
-      "open_issues": 8,
-      "last_updated": "2026-12-13T03:54:28Z",
+      "open_issues": 9,
+      "last_updated": "2026-12-14T04:27:47Z",
       "repo_id": "1176213494"
     },
     {
@@ -57438,8 +57561,8 @@
       "domain": null,
       "last_version": "2.2.0",
       "stargazers_count": 14,
-      "open_issues": 3,
-      "last_updated": "2026-12-08T04:08:34Z",
+      "open_issues": 4,
+      "last_updated": "2026-12-14T04:26:22Z",
       "repo_id": "1298830892"
     },
     {
@@ -57816,10 +57939,10 @@
       "full_name": "raymondjstone/HomePower",
       "category": "integration",
       "domain": "homepower",
-      "last_version": "v0.3.25",
+      "last_version": "v0.3.26",
       "stargazers_count": 2,
       "open_issues": 0,
-      "last_updated": "2026-12-13T18:42:45Z",
+      "last_updated": "2026-12-14T06:58:39Z",
       "repo_id": "1452829724"
     },
     {
@@ -58066,10 +58189,10 @@
       "full_name": "redchupa/kr_kidsnote_kit",
       "category": "integration",
       "domain": "kr_kidsnote_kit",
-      "last_version": "v1.0.14",
+      "last_version": "v1.0.16",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-12T05:27:58Z",
+      "last_updated": "2026-12-14T02:18:06Z",
       "repo_id": "1477297708"
     },
     {
@@ -59426,10 +59549,10 @@
       "full_name": "robbrad/UKBinCollectionData",
       "category": "integration",
       "domain": "uk_bin_collection",
-      "last_version": "0.174.1",
+      "last_version": "0.174.2",
       "stargazers_count": 378,
-      "open_issues": 13,
-      "last_updated": "2026-12-13T22:20:21Z",
+      "open_issues": 11,
+      "last_updated": "2026-12-14T06:54:53Z",
       "repo_id": "236071875"
     },
     {
@@ -60828,8 +60951,8 @@
       "domain": "ldata",
       "last_version": "v2.1.0",
       "stargazers_count": 67,
-      "open_issues": 11,
-      "last_updated": "2026-11-19T05:18:23Z",
+      "open_issues": 9,
+      "last_updated": "2026-12-10T01:55:55Z",
       "repo_id": "603834302"
     },
     {
@@ -61707,9 +61830,9 @@
       "category": "integration",
       "domain": "echonet_lite",
       "last_version": "v0.10.0",
-      "stargazers_count": 54,
-      "open_issues": 0,
-      "last_updated": "2026-12-05T07:14:34Z",
+      "stargazers_count": 56,
+      "open_issues": 1,
+      "last_updated": "2026-12-13T00:59:37Z",
       "repo_id": "1163138980"
     },
     {
@@ -63407,8 +63530,8 @@
       "category": "plugin",
       "domain": null,
       "last_version": "v2.0.1",
-      "stargazers_count": 1,
-      "open_issues": 1,
+      "stargazers_count": 2,
+      "open_issues": 0,
       "last_updated": "2026-12-07T10:02:41Z",
       "repo_id": "1471433026"
     },
@@ -63541,6 +63664,16 @@
       "open_issues": 0,
       "last_updated": "2026-11-02T14:49:17Z",
       "repo_id": "1432871646"
+    },
+    {
+      "full_name": "shenwii/android-tv-grid-remote",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "0.5.2",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-11T14:21:42Z",
+      "repo_id": "1473890349"
     },
     {
       "full_name": "shhhrodingercat/ecobot-ha",
@@ -63836,10 +63969,10 @@
       "full_name": "signalkraft/mypyllant-component",
       "category": "integration",
       "domain": "mypyllant",
-      "last_version": "v0.9.24",
-      "stargazers_count": 358,
+      "last_version": "v0.9.25",
+      "stargazers_count": 359,
       "open_issues": 150,
-      "last_updated": "2026-12-13T00:23:28Z",
+      "last_updated": "2026-12-14T06:48:28Z",
       "repo_id": "600885053"
     },
     {
@@ -64219,7 +64352,7 @@
       "last_version": "1.5.10",
       "stargazers_count": 6,
       "open_issues": 1,
-      "last_updated": "2026-12-14T00:13:33Z",
+      "last_updated": "2026-12-14T07:28:01Z",
       "repo_id": "1450662233"
     },
     {
@@ -64436,10 +64569,10 @@
       "full_name": "skyrotter/ha-appliance-electromenager-cards",
       "category": "plugin",
       "domain": null,
-      "last_version": "v1.290.0",
-      "stargazers_count": 275,
-      "open_issues": 31,
-      "last_updated": "2026-12-13T12:02:55Z",
+      "last_version": "v1.291.0",
+      "stargazers_count": 277,
+      "open_issues": 34,
+      "last_updated": "2026-12-14T06:09:49Z",
       "repo_id": "1417107361"
     },
     {
@@ -64667,8 +64800,8 @@
       "category": "integration",
       "domain": "omv",
       "last_version": "v2.10.3",
-      "stargazers_count": 51,
-      "open_issues": 3,
+      "stargazers_count": 50,
+      "open_issues": 6,
       "last_updated": "2026-11-29T21:52:33Z",
       "repo_id": "1181579332"
     },
@@ -65299,7 +65432,7 @@
       "last_version": "2026.14.1",
       "stargazers_count": 0,
       "open_issues": 0,
-      "last_updated": "2026-12-13T11:53:40Z",
+      "last_updated": "2026-12-14T07:43:46Z",
       "repo_id": "1334042602"
     },
     {
@@ -65358,7 +65491,7 @@
       "domain": "mysa_local",
       "last_version": "v0.9.2",
       "stargazers_count": 5,
-      "open_issues": 16,
+      "open_issues": 19,
       "last_updated": "2026-12-01T23:32:25Z",
       "repo_id": "1413969578"
     },
@@ -65396,10 +65529,10 @@
       "full_name": "solars-systems/tcl_heat_pump",
       "category": "integration",
       "domain": "tcl_heat_pump",
-      "last_version": "v1.0.20",
+      "last_version": "v1.0.21",
       "stargazers_count": 1,
       "open_issues": 2,
-      "last_updated": "2026-12-09T19:24:15Z",
+      "last_updated": "2026-12-14T07:30:24Z",
       "repo_id": "1467731971"
     },
     {
@@ -65739,7 +65872,7 @@
       "last_version": "v2.3.4",
       "stargazers_count": 53,
       "open_issues": 4,
-      "last_updated": "2026-12-13T22:56:05Z",
+      "last_updated": "2026-12-14T02:32:05Z",
       "repo_id": "553010184"
     },
     {
@@ -65956,10 +66089,10 @@
       "full_name": "spikey1965/ha-hon-appliance-card",
       "category": "plugin",
       "domain": null,
-      "last_version": "v2.5.0",
-      "stargazers_count": 34,
-      "open_issues": 1,
-      "last_updated": "2026-12-08T11:57:52Z",
+      "last_version": "v2.5.1",
+      "stargazers_count": 35,
+      "open_issues": 0,
+      "last_updated": "2026-12-14T09:36:53Z",
       "repo_id": "1417765608"
     },
     {
@@ -66853,6 +66986,16 @@
       "repo_id": "1107222372"
     },
     {
+      "full_name": "StodgyWaif/wled-effect-card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v1.2.6",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-04T05:30:36Z",
+      "repo_id": "1482951830"
+    },
+    {
       "full_name": "stoppegp/ha-dwd-precipitation-forecast",
       "category": "integration",
       "domain": "dwd_precipitation_forecast",
@@ -67147,9 +67290,9 @@
       "category": "plugin",
       "domain": null,
       "last_version": "v0.21.1",
-      "stargazers_count": 80,
+      "stargazers_count": 81,
       "open_issues": 40,
-      "last_updated": "2026-12-12T14:29:30Z",
+      "last_updated": "2026-12-14T12:08:37Z",
       "repo_id": "1425583257"
     },
     {
@@ -67246,10 +67389,10 @@
       "full_name": "sumgup0/FanimationHA-AC-BT",
       "category": "integration",
       "domain": "fanimation",
-      "last_version": "v2.0.1",
+      "last_version": "v2.1.0",
       "stargazers_count": 6,
       "open_issues": 0,
-      "last_updated": "2026-11-16T23:26:44Z",
+      "last_updated": "2026-12-14T01:48:48Z",
       "repo_id": "1170333665"
     },
     {
@@ -69293,6 +69436,16 @@
       "repo_id": "1135999440"
     },
     {
+      "full_name": "Thoky81/ha-venetian-blinds-card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v0.3.7",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-04T21:03:42Z",
+      "repo_id": "1221491213"
+    },
+    {
       "full_name": "tholgir/TodoIst-Task-List",
       "category": "plugin",
       "domain": null,
@@ -69398,8 +69551,8 @@
       "domain": null,
       "last_version": "v0.15.0",
       "stargazers_count": 9,
-      "open_issues": 0,
-      "last_updated": "2026-12-13T00:02:10Z",
+      "open_issues": 2,
+      "last_updated": "2026-12-14T12:23:05Z",
       "repo_id": "1358511748"
     },
     {
@@ -69428,7 +69581,7 @@
       "domain": "calendrier_tempo",
       "last_version": "v0.3.2",
       "stargazers_count": 3,
-      "open_issues": 1,
+      "open_issues": 2,
       "last_updated": "2026-12-07T08:11:56Z",
       "repo_id": "1405389062"
     },
@@ -70316,10 +70469,10 @@
       "full_name": "tinkerologie/ha-unraid",
       "category": "integration",
       "domain": "unraid",
-      "last_version": "v2026.12.0",
-      "stargazers_count": 266,
+      "last_version": "v2026.12.1",
+      "stargazers_count": 267,
       "open_issues": 5,
-      "last_updated": "2026-12-07T21:00:44Z",
+      "last_updated": "2026-12-14T05:18:19Z",
       "repo_id": "872726164"
     },
     {
@@ -70469,7 +70622,7 @@
       "last_version": "v1.2.1",
       "stargazers_count": 42,
       "open_issues": 3,
-      "last_updated": "2026-12-07T04:46:42Z",
+      "last_updated": "2026-12-07T15:42:27Z",
       "repo_id": "443140011"
     },
     {
@@ -70591,6 +70744,16 @@
       "open_issues": 0,
       "last_updated": "2026-12-07T21:30:51Z",
       "repo_id": "1211206704"
+    },
+    {
+      "full_name": "tobiasz/chart-grammar-card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v0.9.1",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-14T12:07:12Z",
+      "repo_id": "1485495209"
     },
     {
       "full_name": "toggm/askoheat",
@@ -70966,10 +71129,10 @@
       "full_name": "ToolAndDieGuy/functions-board",
       "category": "integration",
       "domain": "functions_board",
-      "last_version": "v0.30.0",
+      "last_version": "v0.32.0",
       "stargazers_count": 20,
-      "open_issues": 2,
-      "last_updated": "2026-12-13T23:48:01Z",
+      "open_issues": 1,
+      "last_updated": "2026-12-14T04:18:43Z",
       "repo_id": "1459172894"
     },
     {
@@ -71598,8 +71761,8 @@
       "domain": "dantherm",
       "last_version": "1.4.1",
       "stargazers_count": 33,
-      "open_issues": 6,
-      "last_updated": "2026-12-13T05:41:51Z",
+      "open_issues": 5,
+      "last_updated": "2026-12-14T05:59:35Z",
       "repo_id": "789397431"
     },
     {
@@ -71607,9 +71770,9 @@
       "category": "integration",
       "domain": "pluggit",
       "last_version": "1.4.1",
-      "stargazers_count": 28,
+      "stargazers_count": 29,
       "open_issues": 3,
-      "last_updated": "2026-10-29T09:22:23Z",
+      "last_updated": "2026-12-14T06:23:29Z",
       "repo_id": "842988630"
     },
     {
@@ -72969,7 +73132,7 @@
       "last_version": "v3.2.1",
       "stargazers_count": 1,
       "open_issues": 1,
-      "last_updated": "2026-12-05T10:11:43Z",
+      "last_updated": "2026-12-12T10:11:43Z",
       "repo_id": "1305059360"
     },
     {
@@ -73466,10 +73629,10 @@
       "full_name": "w-sguang/ha-xiaodi",
       "category": "integration",
       "domain": "xiaodi",
-      "last_version": "v0.2.1",
+      "last_version": "v0.2.2",
       "stargazers_count": 1,
       "open_issues": 0,
-      "last_updated": "2026-10-09T15:15:49Z",
+      "last_updated": "2026-12-14T05:41:33Z",
       "repo_id": "1408885919"
     },
     {
@@ -73487,8 +73650,8 @@
       "category": "plugin",
       "domain": null,
       "last_version": "v1.10.2",
-      "stargazers_count": 53,
-      "open_issues": 4,
+      "stargazers_count": 54,
+      "open_issues": 7,
       "last_updated": "2026-11-15T23:45:41Z",
       "repo_id": "1153019035"
     },
@@ -73537,7 +73700,7 @@
       "category": "integration",
       "domain": "waermewacht",
       "last_version": "v0.23.3",
-      "stargazers_count": 18,
+      "stargazers_count": 19,
       "open_issues": 10,
       "last_updated": "2026-12-01T08:35:40Z",
       "repo_id": "1435659948"
@@ -73671,6 +73834,16 @@
       "open_issues": 17,
       "last_updated": "2026-12-11T20:48:35Z",
       "repo_id": "1359416706"
+    },
+    {
+      "full_name": "wawyed/heat-pump-house-card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v1.1.3",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-13T11:53:21Z",
+      "repo_id": "1483481995"
     },
     {
       "full_name": "wbyoung/lampie",
@@ -74016,10 +74189,10 @@
       "full_name": "whyisthisbroken/atmo-weather-card",
       "category": "plugin",
       "domain": null,
-      "last_version": "2026.11.13",
+      "last_version": "2026.12",
       "stargazers_count": 42,
       "open_issues": 0,
-      "last_updated": "2026-11-24T18:38:37Z",
+      "last_updated": "2026-12-14T05:19:02Z",
       "repo_id": "1285747653"
     },
     {
@@ -74216,10 +74389,10 @@
       "full_name": "willsanderson/Hemma",
       "category": "integration",
       "domain": "hemma",
-      "last_version": "v2.6.5",
-      "stargazers_count": 304,
+      "last_version": "v2.6.7",
+      "stargazers_count": 306,
       "open_issues": 5,
-      "last_updated": "2026-12-12T18:45:16Z",
+      "last_updated": "2026-12-14T06:53:02Z",
       "repo_id": "1100856001"
     },
     {
@@ -74477,8 +74650,8 @@
       "category": "integration",
       "domain": "huawei_solar",
       "last_version": "2.3.4",
-      "stargazers_count": 957,
-      "open_issues": 5,
+      "stargazers_count": 959,
+      "open_issues": 8,
       "last_updated": "2026-12-01T13:51:29Z",
       "repo_id": "419381725"
     },
@@ -74621,6 +74794,16 @@
       "open_issues": 2,
       "last_updated": "2026-12-01T19:48:09Z",
       "repo_id": "1434615327"
+    },
+    {
+      "full_name": "wtmpx/ha-islamic-prayer-times-card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v1.2.0",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-14T09:53:08Z",
+      "repo_id": "1483602885"
     },
     {
       "full_name": "WulfgarW/ha_get_euda_data",
@@ -74877,9 +75060,9 @@
       "category": "plugin",
       "domain": null,
       "last_version": "v1.20.0",
-      "stargazers_count": 9,
-      "open_issues": 0,
-      "last_updated": "2026-12-07T11:01:04Z",
+      "stargazers_count": 10,
+      "open_issues": 4,
+      "last_updated": "2026-12-10T02:53:29Z",
       "repo_id": "1340271941"
     },
     {
@@ -75103,6 +75286,36 @@
       "repo_id": "299556199"
     },
     {
+      "full_name": "xT4nk/HA-floorplan-3D-card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v0.5.1",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-08T11:21:58Z",
+      "repo_id": "1445270377"
+    },
+    {
+      "full_name": "xT4nk/HA-TV-Remote-Card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v1.0.3",
+      "stargazers_count": 1,
+      "open_issues": 0,
+      "last_updated": "2026-12-05T12:59:42Z",
+      "repo_id": "1442061279"
+    },
+    {
+      "full_name": "xT4nk/HA-X20-Vacuum-Card",
+      "category": "plugin",
+      "domain": null,
+      "last_version": "v0.1.0",
+      "stargazers_count": 0,
+      "open_issues": 0,
+      "last_updated": "2026-12-05T13:17:17Z",
+      "repo_id": "1484581825"
+    },
+    {
       "full_name": "xthree/ha-silverblaze",
       "category": "integration",
       "domain": "silverblaze",
@@ -75226,10 +75439,10 @@
       "full_name": "yan14/ha-larder",
       "category": "integration",
       "domain": "larder",
-      "last_version": "v7.4.0",
+      "last_version": "v7.5.0",
       "stargazers_count": 4,
-      "open_issues": 35,
-      "last_updated": "2026-12-13T22:14:45Z",
+      "open_issues": 47,
+      "last_updated": "2026-12-14T07:22:16Z",
       "repo_id": "1451296714"
     },
     {
@@ -75746,10 +75959,10 @@
       "full_name": "yshaish1/glide-card",
       "category": "plugin",
       "domain": null,
-      "last_version": "v0.22.2",
+      "last_version": "v0.22.3",
       "stargazers_count": 1,
       "open_issues": 0,
-      "last_updated": "2026-12-03T07:56:24Z",
+      "last_updated": "2026-12-14T06:22:15Z",
       "repo_id": "1410753171"
     },
     {
@@ -76486,10 +76699,10 @@
       "full_name": "zubir2k/homeassistant-esolatgps",
       "category": "integration",
       "domain": "esolatgps",
-      "last_version": "v0.4.13",
+      "last_version": "v0.4.14",
       "stargazers_count": 14,
       "open_issues": 0,
-      "last_updated": "2026-12-09T03:55:05Z",
+      "last_updated": "2026-12-14T06:37:57Z",
       "repo_id": "886554259"
     },
     {

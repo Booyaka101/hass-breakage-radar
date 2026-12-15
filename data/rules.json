@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-14T03:30:44Z",
+  "generated_utc": "2026-12-15T03:27:32Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "c7da5a195d68ef0cdce2a4705ed8d69876d376b9b699ee391e91073cade20ecd",
+  "core_tarball_sha256": "62fc40040c9f15ac673791e040513d951e0aa2d0c8e6431fc1357315c430137d",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 619,
-    "future": 581,
-    "matchable_future": 497,
-    "core_files_scanned": 11303,
+    "total": 637,
+    "future": 599,
+    "matchable_future": 518,
+    "core_files_scanned": 11306,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
-    "retained": 14,
-    "from_core_ast": 569,
+    "retained": 15,
+    "from_core_ast": 587,
     "from_manual": 50,
     "from_blog": 0
   },
@@ -67,7 +67,7 @@
       "symbol": "async_add_job",
       "message": "calls `async_add_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/03/13/deprecate_add_run_job/ for replacement options",
       "breaks_in": "2025.4",
-      "source": "homeassistant/core.py:711",
+      "source": "homeassistant/core.py:712",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -82,7 +82,7 @@
       },
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L711"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L712"
     },
     {
       "id": "core-call-async-run-job",
@@ -90,7 +90,7 @@
       "symbol": "async_run_job",
       "message": "calls `async_run_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/03/13/deprecate_add_run_job/ for replacement options",
       "breaks_in": "2025.4",
-      "source": "homeassistant/core.py:1041",
+      "source": "homeassistant/core.py:1042",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -105,7 +105,7 @@
       },
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L1041"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L1042"
     },
     {
       "id": "core-issue-tplink-siren-2025.4",
@@ -127,7 +127,7 @@
       "symbol": "async_add_hass_job",
       "message": "calls `async_add_hass_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/04/07/deprecate_add_hass_job/ for replacement options",
       "breaks_in": "2025.5",
-      "source": "homeassistant/core.py:767",
+      "source": "homeassistant/core.py:768",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -142,7 +142,7 @@
       },
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L767"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L768"
     },
     {
       "id": "core-issue-homeassistant-config-entries-py-configentries-async-update-issues-2025.11",
@@ -798,7 +798,10 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/system_health/__init__.py#L62"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/system_health/__init__.py#L62",
+      "retained_since": "2027.1",
+      "retained_date": "2026-12-15",
+      "retain_reason": "core_deleted"
     },
     {
       "id": "core-issue-homeassistant-helpers-trigger-entity-trigger-py-deprecated-trigger-behavior-202",
@@ -813,62 +816,6 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/trigger/entity_trigger.py#L70"
-    },
-    {
-      "id": "core-issue-saj-deprecated-yaml-2027.1",
-      "kind": "issue",
-      "symbol": "deprecated_yaml",
-      "message": "`saj` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.1.",
-      "breaks_in": "2027.1",
-      "source": "homeassistant/components/saj/sensor.py:112",
-      "origin": "core-ast",
-      "confidence": "medium",
-      "matchable": false,
-      "expired": false,
-      "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/saj/sensor.py#L112"
-    },
-    {
-      "id": "core-issue-swisscom-deprecated-yaml-import-issue-credentials-required-2027.1",
-      "kind": "issue",
-      "symbol": "deprecated_yaml_import_issue_credentials_required",
-      "message": "`swisscom` raises the `deprecated_yaml_import_issue_credentials_required` repair issue, and the configuration it reports stops working in Home Assistant 2027.1.",
-      "breaks_in": "2027.1",
-      "source": "homeassistant/components/swisscom/device_tracker.py:41",
-      "origin": "core-ast",
-      "confidence": "medium",
-      "matchable": false,
-      "expired": false,
-      "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/swisscom/device_tracker.py#L41"
-    },
-    {
-      "id": "core-issue-unifi-direct-deprecated-yaml-2027.1",
-      "kind": "issue",
-      "symbol": "deprecated_yaml",
-      "message": "`unifi_direct` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.1.",
-      "breaks_in": "2027.1",
-      "source": "homeassistant/components/unifi_direct/device_tracker.py:71",
-      "origin": "core-ast",
-      "confidence": "medium",
-      "matchable": false,
-      "expired": false,
-      "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/unifi_direct/device_tracker.py#L71"
-    },
-    {
-      "id": "core-issue-unifi-direct-yaml-import-cannot-connect-2027.1",
-      "kind": "issue",
-      "symbol": "yaml_import_cannot_connect",
-      "message": "`unifi_direct` raises the `yaml_import_cannot_connect` repair issue, and the configuration it reports stops working in Home Assistant 2027.1.",
-      "breaks_in": "2027.1",
-      "source": "homeassistant/components/unifi_direct/device_tracker.py:58",
-      "origin": "core-ast",
-      "confidence": "medium",
-      "matchable": false,
-      "expired": false,
-      "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/unifi_direct/device_tracker.py#L58"
     },
     {
       "id": "core-package-constraints",
@@ -899,7 +846,7 @@
           "astral": "2.2",
           "async-interrupt": "1.2.2",
           "async-timeout": "4.0.3",
-          "async-upnp-client": "0.49.1",
+          "async-upnp-client": "0.49.2",
           "atomicwrites-homeassistant": "1.4.1",
           "attrs": "26.1.0",
           "audioop-lts": "0.2.2",
@@ -937,7 +884,7 @@
           "grpcio-status": "1.85.4",
           "h11": "0.16.0",
           "ha-ffmpeg": "3.2.2",
-          "habluetooth": "8.1.0",
+          "habluetooth": "9.0.0",
           "hass-nabucasa": "2.10.0",
           "hassil": "3.13.1",
           "home-assistant-bluetooth": "2.0.0",
@@ -1007,7 +954,7 @@
       "symbol": "async_generate_entity_id",
       "message": "calls `entity_registry.async_generate_entity_id`, which is deprecated and will be removed in Home Assistant 2027.2; use `entity_registry.async_get_available_entity_id` instead",
       "breaks_in": "2027.2",
-      "source": "homeassistant/helpers/entity_registry.py:1477",
+      "source": "homeassistant/helpers/entity_registry.py:1487",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -1022,7 +969,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity_registry.py#L1477"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity_registry.py#L1487"
     },
     {
       "id": "core-call-async-render-no-api-prompt",
@@ -1194,13 +1141,13 @@
       "symbol": "sets a `group` attribute on entity {...} which is not a `Group` instance",
       "message": "sets a `group` attribute on entity {...} which is not a `Group` instance",
       "breaks_in": "2027.2",
-      "source": "homeassistant/helpers/entity.py:1631",
+      "source": "homeassistant/helpers/entity.py:1642",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity.py#L1631"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity.py#L1642"
     },
     {
       "id": "core-prose-sets-an-invalid-entity-id-in-most-cases-entities-should-not-set-entit",
@@ -1533,12 +1480,156 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L262"
     },
     {
+      "id": "core-import-const-attr-attributes",
+      "kind": "import",
+      "symbol": "ATTR_ATTRIBUTES",
+      "message": "ATTR_ATTRIBUTES imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2027.5. Import it from attributes instead.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/device_tracker/const.py:107",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "attributes",
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "ATTR_ATTRIBUTES"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L107"
+    },
+    {
+      "id": "core-import-const-attr-battery",
+      "kind": "import",
+      "symbol": "ATTR_BATTERY",
+      "message": "ATTR_BATTERY imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2027.5. Import it from battery instead.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/device_tracker/const.py:108",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "battery",
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "ATTR_BATTERY"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L108"
+    },
+    {
+      "id": "core-import-const-attr-consider-home",
+      "kind": "import",
+      "symbol": "ATTR_CONSIDER_HOME",
+      "message": "ATTR_CONSIDER_HOME imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2027.5. Import it from consider_home instead.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/device_tracker/const.py:109",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "consider_home",
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "ATTR_CONSIDER_HOME"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L109"
+    },
+    {
+      "id": "core-import-const-attr-dev-id",
+      "kind": "import",
+      "symbol": "ATTR_DEV_ID",
+      "message": "ATTR_DEV_ID imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2027.5. Import it from dev_id instead.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/device_tracker/const.py:110",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "dev_id",
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "ATTR_DEV_ID"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L110"
+    },
+    {
+      "id": "core-import-const-attr-gps",
+      "kind": "import",
+      "symbol": "ATTR_GPS",
+      "message": "ATTR_GPS imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2027.5. Import it from gps instead.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/device_tracker/const.py:111",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "gps",
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "ATTR_GPS"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L111"
+    },
+    {
+      "id": "core-import-const-attr-location-name",
+      "kind": "import",
+      "symbol": "ATTR_LOCATION_NAME",
+      "message": "ATTR_LOCATION_NAME imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2027.5. Import it from location_name instead.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/device_tracker/const.py:112",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "location_name",
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "ATTR_LOCATION_NAME"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L112"
+    },
+    {
       "id": "core-import-const-attr-multi-press-count",
       "kind": "import",
       "symbol": "ATTR_MULTI_PRESS_COUNT",
       "message": "ATTR_MULTI_PRESS_COUNT imported from homeassistant.components.event.const is deprecated and is removed in Home Assistant 2027.5. Import it from multi_press_count instead.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/components/event/const.py:20",
+      "source": "homeassistant/components/event/const.py:18",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -1554,7 +1645,150 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/event/const.py#L20"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/event/const.py#L18"
+    },
+    {
+      "id": "core-import-const-conf-new-device-defaults",
+      "kind": "import",
+      "symbol": "CONF_NEW_DEVICE_DEFAULTS",
+      "message": "CONF_NEW_DEVICE_DEFAULTS imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2027.5. Import it from new_device_defaults instead.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/device_tracker/const.py:113",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "new_device_defaults",
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "CONF_NEW_DEVICE_DEFAULTS"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L113"
+    },
+    {
+      "id": "core-import-const-conf-scan-interval",
+      "kind": "import",
+      "symbol": "CONF_SCAN_INTERVAL",
+      "message": "CONF_SCAN_INTERVAL imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2027.5. Import it from interval_seconds instead.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/device_tracker/const.py:116",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "interval_seconds",
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "CONF_SCAN_INTERVAL"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L116"
+    },
+    {
+      "id": "core-import-const-conf-track-new",
+      "kind": "import",
+      "symbol": "CONF_TRACK_NEW",
+      "message": "CONF_TRACK_NEW imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2027.5. Import it from track_new_devices instead.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/device_tracker/const.py:119",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "track_new_devices",
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "CONF_TRACK_NEW"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L119"
+    },
+    {
+      "id": "core-import-const-default-track-new",
+      "kind": "import",
+      "symbol": "DEFAULT_TRACK_NEW",
+      "message": "DEFAULT_TRACK_NEW imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2027.5.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/device_tracker/const.py:120",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "DEFAULT_TRACK_NEW"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L120"
+    },
+    {
+      "id": "core-import-const-platform-type-entity",
+      "kind": "import",
+      "symbol": "PLATFORM_TYPE_ENTITY",
+      "message": "PLATFORM_TYPE_ENTITY imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2027.5. Import it from entity_platform instead.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/device_tracker/const.py:121",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "entity_platform",
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "PLATFORM_TYPE_ENTITY"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L121"
+    },
+    {
+      "id": "core-import-const-platform-type-legacy",
+      "kind": "import",
+      "symbol": "PLATFORM_TYPE_LEGACY",
+      "message": "PLATFORM_TYPE_LEGACY imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2027.5. Import it from legacy instead.",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/components/device_tracker/const.py:124",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "replacement": "legacy",
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "PLATFORM_TYPE_LEGACY"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L124"
     },
     {
       "id": "core-issue-device-tracker-deprecated-see-action-2027.5",
@@ -1562,13 +1796,13 @@
       "symbol": "deprecated_see_action",
       "message": "`device_tracker` raises the `deprecated_see_action` repair issue, and the configuration it reports stops working in Home Assistant 2027.5.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/components/device_tracker/legacy.py:238",
+      "source": "homeassistant/components/device_tracker/legacy.py:241",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/legacy.py#L238"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/legacy.py#L241"
     },
     {
       "id": "core-issue-mastodon-deprecated-media-path-2027.5",
@@ -2027,13 +2261,13 @@
       "symbol": "deprecated_yaml",
       "message": "`google_wifi` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.6.",
       "breaks_in": "2027.6",
-      "source": "homeassistant/components/google_wifi/sensor.py:153",
+      "source": "homeassistant/components/google_wifi/sensor.py:160",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/google_wifi/sensor.py#L153"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/google_wifi/sensor.py#L160"
     },
     {
       "id": "core-issue-hlk-sw16-deprecated-yaml-2027.6",
@@ -2336,18 +2570,32 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/sun.py#L60"
     },
     {
-      "id": "core-issue-ephember-deprecated-yaml-2027.7",
+      "id": "core-issue-blink-async-check-deprecated-camera-armed-2027.7",
       "kind": "issue",
-      "symbol": "deprecated_yaml",
-      "message": "`ephember` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "symbol": "_async_check_deprecated_camera_armed",
+      "message": "`blink` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
       "breaks_in": "2027.7",
-      "source": "homeassistant/components/ephember/climate.py:116",
+      "source": "homeassistant/components/blink/binary_sensor.py:89",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ephember/climate.py#L116"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/blink/binary_sensor.py#L89"
+    },
+    {
+      "id": "core-issue-ephember-deprecated-yaml-2027.7",
+      "kind": "issue",
+      "symbol": "deprecated_yaml",
+      "message": "`ephember` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/ephember/climate.py:120",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ephember/climate.py#L120"
     },
     {
       "id": "core-issue-izone-deprecated-yaml-2027.7",
@@ -2411,13 +2659,13 @@
       "symbol": "_async_check_deprecated_mains_disconnected_repair._async_do_check",
       "message": "`zwave_js` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
       "breaks_in": "2027.7",
-      "source": "homeassistant/components/zwave_js/binary_sensor.py:397",
+      "source": "homeassistant/components/zwave_js/binary_sensor.py:427",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L397"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L427"
     },
     {
       "id": "device-tracker-battery-level",
@@ -6050,6 +6298,52 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/media_player/const.py#L281"
     },
     {
+      "id": "core-import-const-attr-event-type",
+      "kind": "import",
+      "symbol": "ATTR_EVENT_TYPE",
+      "message": "ATTR_EVENT_TYPE imported from homeassistant.components.event.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/event/const.py:76",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.event.const"
+        ],
+        "names": [
+          "ATTR_EVENT_TYPE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/event/const.py#L76"
+    },
+    {
+      "id": "core-import-const-attr-event-types",
+      "kind": "import",
+      "symbol": "ATTR_EVENT_TYPES",
+      "message": "ATTR_EVENT_TYPES imported from homeassistant.components.event.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/event/const.py:79",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.event.const"
+        ],
+        "names": [
+          "ATTR_EVENT_TYPES"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/event/const.py#L79"
+    },
+    {
       "id": "core-import-const-attr-faces",
       "kind": "import",
       "symbol": "ATTR_FACES",
@@ -6260,6 +6554,29 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/remote/const.py#L91"
     },
     {
+      "id": "core-import-const-attr-host-name",
+      "kind": "import",
+      "symbol": "ATTR_HOST_NAME",
+      "message": "ATTR_HOST_NAME imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/device_tracker/const.py:89",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "ATTR_HOST_NAME"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L89"
+    },
+    {
       "id": "core-import-const-attr-hs-color",
       "kind": "import",
       "symbol": "ATTR_HS_COLOR",
@@ -6400,6 +6717,29 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/update/const.py#L95"
     },
     {
+      "id": "core-import-const-attr-in-zones",
+      "kind": "import",
+      "symbol": "ATTR_IN_ZONES",
+      "message": "ATTR_IN_ZONES imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/device_tracker/const.py:92",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "ATTR_IN_ZONES"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L92"
+    },
+    {
       "id": "core-import-const-attr-input-source",
       "kind": "import",
       "symbol": "ATTR_INPUT_SOURCE",
@@ -6494,6 +6834,29 @@
       "retained_since": "2027.1",
       "retained_date": "2026-12-12",
       "retain_reason": "core_deleted"
+    },
+    {
+      "id": "core-import-const-attr-ip",
+      "kind": "import",
+      "symbol": "ATTR_IP",
+      "message": "ATTR_IP imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/device_tracker/const.py:95",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "ATTR_IP"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L95"
     },
     {
       "id": "core-import-const-attr-is-closed",
@@ -6632,6 +6995,29 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/update/const.py#L98"
+    },
+    {
+      "id": "core-import-const-attr-mac",
+      "kind": "import",
+      "symbol": "ATTR_MAC",
+      "message": "ATTR_MAC imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/device_tracker/const.py:96",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "ATTR_MAC"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L96"
     },
     {
       "id": "core-import-const-attr-max",
@@ -7956,6 +8342,29 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/climate/const.py#L273"
     },
     {
+      "id": "core-import-const-attr-press-count",
+      "kind": "import",
+      "symbol": "ATTR_PRESS_COUNT",
+      "message": "ATTR_PRESS_COUNT imported from homeassistant.components.event.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/event/const.py:82",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.event.const"
+        ],
+        "names": [
+          "ATTR_PRESS_COUNT"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/event/const.py#L82"
+    },
+    {
       "id": "core-import-const-attr-profile",
       "kind": "import",
       "symbol": "ATTR_PROFILE",
@@ -8260,6 +8669,29 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/media_player/const.py#L392"
+    },
+    {
+      "id": "core-import-const-attr-source-type",
+      "kind": "import",
+      "symbol": "ATTR_SOURCE_TYPE",
+      "message": "ATTR_SOURCE_TYPE imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/device_tracker/const.py:99",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "ATTR_SOURCE_TYPE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L99"
     },
     {
       "id": "core-import-const-attr-speed",
@@ -8779,6 +9211,29 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/image_processing/const.py#L66"
+    },
+    {
+      "id": "core-import-const-attr-tracking-type",
+      "kind": "import",
+      "symbol": "ATTR_TRACKING_TYPE",
+      "message": "ATTR_TRACKING_TYPE imported from homeassistant.components.device_tracker.const is deprecated and is removed in Home Assistant 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "homeassistant/components/device_tracker/const.py:102",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "import_from",
+        "modules": [
+          "homeassistant.components.device_tracker.const"
+        ],
+        "names": [
+          "ATTR_TRACKING_TYPE"
+        ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/const.py#L102"
     },
     {
       "id": "core-import-const-attr-transition",
@@ -9385,7 +9840,7 @@
       "symbol": "CREATE_EVENT_SERVICE",
       "message": "CREATE_EVENT_SERVICE imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/calendar/const.py:135",
+      "source": "homeassistant/components/calendar/const.py:141",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -9400,7 +9855,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L135"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L141"
     },
     {
       "id": "core-import-const-event-duration",
@@ -9408,7 +9863,7 @@
       "symbol": "EVENT_DURATION",
       "message": "EVENT_DURATION imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/calendar/const.py:119",
+      "source": "homeassistant/components/calendar/const.py:125",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -9423,7 +9878,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L119"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L125"
     },
     {
       "id": "core-import-const-event-end-date",
@@ -9431,7 +9886,7 @@
       "symbol": "EVENT_END_DATE",
       "message": "EVENT_END_DATE imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/calendar/const.py:122",
+      "source": "homeassistant/components/calendar/const.py:128",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -9446,7 +9901,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L122"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L128"
     },
     {
       "id": "core-import-const-event-end-datetime",
@@ -9454,7 +9909,7 @@
       "symbol": "EVENT_END_DATETIME",
       "message": "EVENT_END_DATETIME imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/calendar/const.py:125",
+      "source": "homeassistant/components/calendar/const.py:131",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -9469,7 +9924,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L125"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L131"
     },
     {
       "id": "core-import-const-event-in",
@@ -9477,7 +9932,7 @@
       "symbol": "EVENT_IN",
       "message": "EVENT_IN imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/calendar/const.py:128",
+      "source": "homeassistant/components/calendar/const.py:134",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -9492,7 +9947,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L128"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L134"
     },
     {
       "id": "core-import-const-event-lovelace-updated",
@@ -9524,7 +9979,7 @@
       "symbol": "EVENT_START_DATE",
       "message": "EVENT_START_DATE imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/calendar/const.py:129",
+      "source": "homeassistant/components/calendar/const.py:135",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -9539,7 +9994,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L129"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L135"
     },
     {
       "id": "core-import-const-event-start-datetime",
@@ -9547,7 +10002,7 @@
       "symbol": "EVENT_START_DATETIME",
       "message": "EVENT_START_DATETIME imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/calendar/const.py:132",
+      "source": "homeassistant/components/calendar/const.py:138",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -9562,7 +10017,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L132"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L138"
     },
     {
       "id": "core-import-const-service-browse-media",
@@ -9996,7 +10451,7 @@
       "symbol": "SERVICE_GET_EVENTS",
       "message": "SERVICE_GET_EVENTS imported from homeassistant.components.calendar.const is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/calendar/const.py:138",
+      "source": "homeassistant/components/calendar/const.py:144",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -10011,7 +10466,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L138"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/const.py#L144"
     },
     {
       "id": "core-import-const-service-get-forecasts",
@@ -13772,5 +14227,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-14T03:30:45Z"
+  "blog_merged_utc": "2026-12-15T03:27:32Z"
 }
