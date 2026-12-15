@@ -1143,10 +1143,82 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return False
 
         if (local_res.get("skipped_minified") or 0) > 0:
-            all_covered = bool(required_hashes) and all(
-                fname in upstream_hashes for fname in required_hashes
-            )
-            if not all_covered:
+            matched_names = sorted(fname for fname in required_hashes if fname in upstream_hashes)
+            extra_names = sorted(fname for fname in required_hashes if fname not in upstream_hashes)
+            if extra_names or not matched_names:
+                if matched_names and extra_names:
+                    counts_raw = local_res.get("minified_file_counts")
+                    min_counts = (
+                        {
+                            str(k).lower(): max(1, int(v))
+                            for k, v in counts_raw.items()
+                            if isinstance(k, str)
+                        }
+                        if isinstance(counts_raw, Mapping)
+                        else {}
+                    )
+                    total_min = int(local_res.get("skipped_minified") or 0)
+                    matched_files = min(
+                        total_min,
+                        sum(min_counts.get(fname, 1) for fname in matched_names),
+                    )
+                    remaining_minified = max(0, total_min - matched_files)
+                    extra_files = remaining_minified or len(extra_names)
+                    listed = ", ".join(extra_names[:3]) + (
+                        f" (+{len(extra_names) - 3} more)" if len(extra_names) > 3 else ""
+                    )
+                    plural = "" if extra_files == 1 else "s"
+                    if result.get("status") in ("clean", "affected"):
+                        if not local_res.get("extra_unverified_files"):
+                            local_res["files_scanned"] = (
+                                int(local_res.get("files_scanned") or 0) + matched_files
+                            )
+                            local_res["skipped_minified"] = remaining_minified
+                        local_res["extra_unverified_files"] = extra_names[:10]
+                        local_res["extra_unverified_count"] = extra_files
+                        if result.get("status") == "affected":
+                            merged = list(local_res.get("findings") or [])
+                            seen_findings = {
+                                (f.get("rule_id"), f.get("file"), f.get("line"))
+                                for f in merged
+                                if isinstance(f, Mapping)
+                            }
+                            for finding in result.get("findings") or []:
+                                if not isinstance(finding, Mapping):
+                                    continue
+                                key = (
+                                    finding.get("rule_id"),
+                                    finding.get("file"),
+                                    finding.get("line"),
+                                )
+                                if key not in seen_findings:
+                                    seen_findings.add(key)
+                                    merged.append(dict(finding))
+                            local_res["findings"] = merged
+                            local_res["status"] = "affected"
+                        cls._note_remote_skip(
+                            local_res,
+                            result.get("remote_repo"),
+                            result.get("remote_ref"),
+                            (
+                                f"{extra_files} extra minified bundle{plural} not in the GitHub "
+                                f"release ({listed}); remove leftover files or reinstall the card"
+                            ),
+                            verification_source=result.get("verification_source"),
+                        )
+                    else:
+                        cls._note_remote_skip(
+                            local_res,
+                            result.get("remote_repo"),
+                            result.get("remote_ref"),
+                            result.get("reason")
+                            or (
+                                f"{extra_files} extra minified bundle{plural} not in the GitHub "
+                                f"release ({listed}); remove leftover files or reinstall the card"
+                            ),
+                            verification_source=None,
+                        )
+                    return False
                 cls._note_remote_skip(
                     local_res,
                     result.get("remote_repo"),

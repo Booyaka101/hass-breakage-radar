@@ -45,6 +45,20 @@ RELEASE_MENTION = re.compile(r"\b20\d\d\.\d+\b")
 BODY_FALLBACK_LIMIT = 5
 BODY_FALLBACK_CHARS = 4000
 
+#: Explicit code-symbol patterns in a title so a report naming another API does
+#: not tie with a report whose body directly describes the searched symbol.
+_OTHER_SYMBOL_RE = re.compile(
+    r"`[^`]+`|\b[A-Za-z_][A-Za-z0-9_]*\[['\"][^'\"]+['\"]\]"
+    r"|\b[A-Z]{2,}_[A-Z0-9_]+\b|\basync_[a-z0-9_]+\b"
+    r"|\b[A-Z][A-Za-z0-9]+\.[a-z_][A-Za-z0-9_]*\b"
+)
+
+#: Phrases indicating a body mentions the searched symbol only to exclude it.
+_DISMISSAL_RE = re.compile(
+    r"\b(?:already\s+fixed|fixed\s+(?:by|in)|separate\s+(?:issue|pr)|unrelated\s+to|not\s+about)\b",
+    re.I,
+)
+
 #: GitHub's own cap on an issue title, so a fact stores the whole of one. A
 #: shorter cut here is a cut in what the relevance score reads, and an issue
 #: that names the symbol late in a long title is a report, not a near miss.
@@ -207,6 +221,28 @@ def _pr_rank(
     )
 
 
+def _search_tiebreak(item: dict[str, Any], term: str) -> tuple[int, int, int]:
+    """Break ties when ``term`` is absent from an issue title.
+
+    Returns ``(no_other_symbol, not_dismissed, body_mentions)`` so an issue
+    whose title names a different API or whose body only dismisses ``term`` as
+    already fixed elsewhere does not beat an actual report about ``term``.
+    """
+    title = item.get("title") or ""
+    term_l = term.lower()
+    if term_l and term_l in title.lower():
+        return (1, 1, 1)
+    no_other_symbol = 0 if _OTHER_SYMBOL_RE.search(title) else 1
+    body = (item.get("body") or "")[:BODY_FALLBACK_CHARS]
+    if not term_l or term_l not in body.lower():
+        return (no_other_symbol, 1, 0)
+    chunks = re.split(r"(?:\r?\n|(?<=[.!?])\s+)", body)
+    matching_chunks = [chunk for chunk in chunks if term_l in chunk.lower()]
+    non_dismissed = [chunk for chunk in matching_chunks if not _DISMISSAL_RE.search(chunk)]
+    not_dismissed = 0 if matching_chunks and not non_dismissed else 1
+    return (no_other_symbol, not_dismissed, min(len(non_dismissed), 5))
+
+
 def _search_best(
     full_name: str,
     term: str,
@@ -232,18 +268,26 @@ def _search_best(
         rank = ranker(candidate)
         if rank[0] <= 0:
             continue
-        if best is None or rank > best[0]:
-            best = (rank, candidate)
+        no_other_symbol, not_dismissed, mentions = _search_tiebreak(item, term)
+        if rank[0] < 2 and not_dismissed == 0:
+            continue
+        score = (rank[0], no_other_symbol, *rank[1:], mentions)
+        if best is None or score > best[0]:
+            best = (score, candidate)
     if best is not None:
         return best[1]
     # Fallback when title search yields no match, strictly bounded to avoid rate-limit bloat.
     for item in items[:BODY_FALLBACK_LIMIT]:
         if _body_relevance(item, term, current_version=current_version) <= 0:
             continue
+        no_other_symbol, not_dismissed, mentions = _search_tiebreak(item, term)
+        if not_dismissed == 0:
+            continue
         candidate = builder(item)
         rank = ranker(candidate)
-        if best is None or rank > best[0]:
-            best = (rank, candidate)
+        score = (rank[0], no_other_symbol, *rank[1:], mentions)
+        if best is None or score > best[0]:
+            best = (score, candidate)
     return best[1] if best else None
 
 

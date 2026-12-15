@@ -643,6 +643,7 @@ def _scan_card(
     minified_safe_rules = [rule for rule in rules if _is_minified_safe(rule)]
     card_hashes: dict[str, tuple[int, str]] = {}
     minified_hashes: dict[str, tuple[int, str]] = {}
+    minified_file_counts: dict[str, int] = {}
     file_hash_conflict = False
 
     for relative, raw in _read_files(
@@ -706,6 +707,7 @@ def _scan_card(
         if not bundle_verified:
             skipped_minified += 1
             if file_digest is not None:
+                minified_file_counts[base] = minified_file_counts.get(base, 0) + 1
                 prev_min = minified_hashes.get(base)
                 if prev_min is None or depth < prev_min[0]:
                     minified_hashes[base] = (depth, file_digest)
@@ -796,7 +798,12 @@ def _scan_card(
             {
                 "minified_file_hashes": {
                     fname: digest for fname, (_, digest) in sorted(minified_hashes.items())[:64]
-                }
+                },
+                "minified_file_counts": {
+                    fname: minified_file_counts[fname]
+                    for fname in sorted(minified_hashes)[:64]
+                    if fname in minified_file_counts
+                },
             }
             if minified_hashes
             else {}

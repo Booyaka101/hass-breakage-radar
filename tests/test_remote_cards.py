@@ -1690,3 +1690,220 @@ def test_crawler_fetch_release_asset_hashes_null_digest_fallback(monkeypatch):
         "kalkih/mini-graph-card", "refs/tags/v0.13.0", token="tok"
     )
     assert hashes == {"mini-graph-card-bundle.js": short_sha256(plain_js)}
+
+
+def _setup_multi_bundle_card_env(
+    tmp_path,
+    sample_index,
+    monkeypatch,
+    *,
+    release_files: dict[str, bytes],
+    extra_files: dict[str, bytes],
+    tar_files: dict[str, bytes],
+    gzip_all: bool = True,
+):
+    import gzip
+
+    from homeassistant import const as ha_const
+
+    from custom_components.breakage_radar.coordinator import BreakageRadarCoordinator
+    from custom_components.breakage_radar.report import SUPPORTED_SCHEMA
+    from custom_components.breakage_radar.rules_engine import ENGINE_VERSION
+
+    community = tmp_path / "www" / "community"
+    card_dir = community / "weather-radar-card"
+    card_dir.mkdir(parents=True)
+    for fname, raw in {**release_files, **extra_files}.items():
+        (card_dir / fname).write_bytes(raw)
+        if gzip_all:
+            (card_dir / f"{fname}.gz").write_bytes(gzip.compress(raw))
+
+    hacs_path = tmp_path / ".storage" / "hacs.repositories"
+    hacs_path.parent.mkdir(parents=True, exist_ok=True)
+    hacs_path.write_text(
+        json.dumps(
+            {
+                "data": [
+                    {
+                        "full_name": "jpettitt/weather-radar-card",
+                        "category": "plugin",
+                        "installed": True,
+                        "version_installed": "v4.0.0",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    now = datetime.now(UTC)
+    idx = json.loads(json.dumps(sample_index))
+    idx["schema"] = SUPPORTED_SCHEMA
+    idx["engine_version"] = ENGINE_VERSION
+    idx["generated_utc"] = now.isoformat()
+    idx["clean_cards"] = ["weather-radar-card"]
+    idx["integrations"] = [
+        {"full_name": "jpettitt/weather-radar-card", "category": "plugin", "findings": []}
+    ]
+    idx["card_hashes"] = {
+        "jpettitt/weather-radar-card": {
+            "version": "4.0.0",
+            "files": {fname: short_sha256(raw) for fname, raw in release_files.items()},
+        }
+    }
+    if not any(r.get("id") == "js-remove-ce" for r in idx.get("rules", [])):
+        idx["rules"].append(
+            {
+                "id": "js-remove-ce",
+                "kind": "breaking_change",
+                "symbol": "config/device_registry/remove_config_entry",
+                "breaks_in": "2027.8",
+                "message": "uses removed ws command",
+                "source": "https://example.com",
+                "matchable": True,
+                "match": {
+                    "type": "js",
+                    "pattern": "ws_command",
+                    "token": "config/device_registry/remove_config_entry",
+                },
+            }
+        )
+
+    tar_bytes = _make_tar_gz(tar_files)
+    release_json = json.dumps(
+        {
+            "assets": [
+                {"name": fname, "digest": f"sha256:{short_sha256(raw)}9999"}
+                for fname, raw in release_files.items()
+            ]
+        }
+    ).encode("utf-8")
+
+    fake_session = _FakeSession(
+        lambda url, _kw: (
+            _FakeResponse(200, release_json)
+            if "/releases/tags/" in url
+            else _FakeResponse(200, tar_bytes)
+        )
+    )
+    tasks: list = []
+    hass = SimpleNamespace(
+        config=SimpleNamespace(path=lambda *parts: str(tmp_path.joinpath(*parts))),
+        states=SimpleNamespace(get=lambda _eid: None),
+        config_entries=SimpleNamespace(async_entries=lambda _d: []),
+        data={},
+        is_stopping=False,
+        async_add_executor_job=lambda func, *args: asyncio.sleep(0, result=func(*args)),
+        async_create_background_task=lambda coro, name=None: (tasks.append(coro), coro)[1],
+    )
+    monkeypatch.setattr(ha_const, "__version__", "2026.12.0", raising=False)
+    monkeypatch.setattr(
+        "custom_components.breakage_radar.coordinator.async_get_clientsession",
+        lambda _hass: fake_session,
+    )
+    coord = BreakageRadarCoordinator(hass, remote_card_source=True)
+    coord._fetch_index = lambda: asyncio.sleep(0, result=idx)
+    return coord, tasks, card_dir
+
+
+def test_extra_vestigial_card_files_verify_matching_bundles_and_report_leftovers(
+    tmp_path, sample_index, monkeypatch
+):
+    """#134: extra leftover JS bundles do not wipe out verified release bundles or claim hash_mismatch."""
+    main_js = b"const mainCard=1;" * 500
+    maplibre_js = b"const maplibreCard=1;" * 500
+    leaflet_js = b"const oldLeaflet=1;" * 500
+    toolbar_js = b"const oldToolbar=1;" * 500
+
+    # 1. Clean GitHub source + 4 matching release bundles (.js + .js.gz) + 4 extra leftover bundles.
+    coord, tasks, card_dir = _setup_multi_bundle_card_env(
+        tmp_path / "clean",
+        sample_index,
+        monkeypatch,
+        release_files={
+            "weather-radar-card.js": main_js,
+            "weather-radar-card-maplibre.js": maplibre_js,
+        },
+        extra_files={
+            "leaflet.js": leaflet_js,
+            "leaflet.toolbar.min.js": toolbar_js,
+        },
+        tar_files={"src/radar.ts": b"export const ok = true;\n"},
+    )
+
+    async def run_clean():
+        await coord._async_update_data()
+        await tasks.pop()
+
+    asyncio.run(run_clean())
+    assert coord.data["clean_cards"] == []
+    assert coord.data["upgrade_preview"]["full_local_scan"] is False
+    comp = coord.data["scan_coverage"]["cards"]["components"]["weather-radar-card"]
+    assert comp["status"] == "unknown"
+    assert comp["files_scanned"] == 4
+    assert comp["skipped_minified"] == 4
+    assert comp["source_files"] == 8
+    assert comp["verification_source"] == "github_archive"
+    assert comp["extra_unverified_files"] == ["leaflet.js", "leaflet.toolbar.min.js"]
+    assert comp["extra_unverified_count"] == 4
+    assert comp["index_match"] == "name_only"
+
+    rows = [
+        r for r in coord.data["upgrade_preview"]["unchecked_details"]
+        if r["name"] == "weather-radar-card"
+    ]
+    assert len(rows) == 1
+    assert rows[0]["state"] == "partial_local"
+    assert "4/8 files checked." in rows[0]["reason"]
+    assert "4 extra minified bundles not in the GitHub release" in rows[0]["reason"]
+    assert "leaflet.js, leaflet.toolbar.min.js" in rows[0]["reason"]
+    assert "hash mismatch" not in rows[0]["reason"].lower()
+
+    # 2. Affected GitHub source + extra leftover bundles: surfaces findings AND records leftovers.
+    coord_aff, tasks_aff, _dir_aff = _setup_multi_bundle_card_env(
+        tmp_path / "affected",
+        sample_index,
+        monkeypatch,
+        release_files={
+            "weather-radar-card.js": main_js,
+            "weather-radar-card-maplibre.js": maplibre_js,
+        },
+        extra_files={"leaflet.js": leaflet_js},
+        tar_files={"src/radar.ts": b"hass.callWS({type: 'config/device_registry/remove_config_entry'});\n"},
+    )
+
+    async def run_aff():
+        await coord_aff._async_update_data()
+        await tasks_aff.pop()
+
+    asyncio.run(run_aff())
+    assert "weather-radar-card" in coord_aff.data["affected_cards"]
+    comp_aff = coord_aff.data["scan_coverage"]["cards"]["components"]["weather-radar-card"]
+    assert comp_aff["status"] == "affected"
+    assert comp_aff["files_scanned"] == 4
+    assert comp_aff["skipped_minified"] == 2
+    assert comp_aff["extra_unverified_files"] == ["leaflet.js"]
+
+    # 3. Modified release bundle + extra files still fails closed with hash_mismatch.
+    coord_bad, tasks_bad, card_bad_dir = _setup_multi_bundle_card_env(
+        tmp_path / "mismatch",
+        sample_index,
+        monkeypatch,
+        release_files={
+            "weather-radar-card.js": main_js,
+            "weather-radar-card-maplibre.js": maplibre_js,
+        },
+        extra_files={"leaflet.js": leaflet_js},
+        tar_files={"src/radar.ts": b"export const ok = true;\n"},
+        gzip_all=False,
+    )
+    (card_bad_dir / "weather-radar-card.js").write_bytes(b"const tampered=1;" * 500)
+
+    async def run_bad():
+        await coord_bad._async_update_data()
+        await tasks_bad.pop()
+
+    asyncio.run(run_bad())
+    comp_bad = coord_bad.data["scan_coverage"]["cards"]["components"]["weather-radar-card"]
+    assert comp_bad["index_match"] == "hash_mismatch"
+    assert "does not match GitHub source" in comp_bad["reason"]

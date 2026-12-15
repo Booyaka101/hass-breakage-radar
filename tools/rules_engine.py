@@ -100,7 +100,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 26
+ENGINE_VERSION = 27
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -3141,7 +3141,7 @@ class _MatchEvidence:
         ):
             enums = {alias.asname or alias.name: alias.name for alias in modern.names}
             assignments = {}
-            for stmt in block.body[1:]:
+            for stmt in (*block.body[1:], *block.orelse):
                 pair = _simple_assign(stmt)
                 if not (
                     pair and isinstance(pair[1], ast.Attribute)

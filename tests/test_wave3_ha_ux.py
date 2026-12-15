@@ -114,6 +114,101 @@ def test_collect_household_impact_counts_entities_devices_entries_and_disabled(m
     }
 
 
+def test_collect_household_impact_uses_supported_device_registry_helpers(monkeypatch):
+    """#135: prefer dr.async_entries_for_config_entry without touching deprecated .devices or .config_entries."""
+    entries_by_domain = {
+        "alpha": [
+            SimpleNamespace(entry_id="ce-a1", disabled_by=None),
+            SimpleNamespace(entry_id="ce-a2", disabled_by=None),
+        ],
+        "yaml_only": [],
+    }
+    fake_er = SimpleNamespace(
+        entities={
+            "sensor.a1": SimpleNamespace(platform="alpha", config_entry_id="ce-a1", device_id="dev-1"),
+            "switch.y1": SimpleNamespace(platform="yaml_only", config_entry_id=None, device_id="dev-y"),
+        }
+    )
+
+    class _TrapDeviceEntry:
+        def __init__(self, dev_id: str, config_entry_id: str | None) -> None:
+            self.id = dev_id
+            self.config_entry_id = config_entry_id
+
+        @property
+        def config_entries(self):
+            raise AssertionError("DeviceEntry.config_entries is deprecated in HA 2027.10")
+
+    devices_by_id = {
+        "dev-1": _TrapDeviceEntry("dev-1", "ce-a1"),
+        "dev-1b": _TrapDeviceEntry("dev-1b", "ce-a2"),
+        "dev-y": _TrapDeviceEntry("dev-y", None),
+    }
+
+    class _TrapDeviceRegistry:
+        @property
+        def devices(self):
+            raise AssertionError("device_registry.devices should not be needed when helper API exists")
+
+        def async_get(self, dev_id: str):
+            return devices_by_id.get(dev_id)
+
+    def _entries_for_ce(registry, ce_id: str):
+        assert isinstance(registry, _TrapDeviceRegistry)
+        return [d for d in devices_by_id.values() if d.config_entry_id == ce_id]
+
+    monkeypatch.setattr(er, "async_get", lambda _h: fake_er)
+    monkeypatch.setattr(dr, "async_get", lambda _h: _TrapDeviceRegistry())
+    monkeypatch.setattr(dr, "async_entries_for_config_entry", _entries_for_ce, raising=False)
+
+    hass = SimpleNamespace(
+        config_entries=SimpleNamespace(async_entries=lambda d: entries_by_domain.get(d, []))
+    )
+    assert collect_household_impact(hass, ["alpha", "yaml_only"]) == {
+        "alpha": {"entity_count": 1, "device_count": 2, "config_entries": 2, "disabled": False},
+        "yaml_only": {"entity_count": 1, "device_count": 1, "config_entries": 0, "disabled": False},
+    }
+
+
+def test_collect_household_impact_iterable_devices_and_config_entry_id_fallback(monkeypatch):
+    """#135: fallback iteration uses __iter__ (never .values()) and prefers config_entry_id."""
+    entries_by_domain = {"alpha": [SimpleNamespace(entry_id="ce-a1", disabled_by=None)]}
+    fake_er = SimpleNamespace(entities={})
+
+    class _ModernDevice:
+        def __init__(self, dev_id: str, ce_id: str | None) -> None:
+            self.id = dev_id
+            self.config_entry_id = ce_id
+
+        @property
+        def config_entries(self):
+            raise AssertionError("DeviceEntry.config_entries must not be accessed")
+
+    class _DeprecatedDevicesView:
+        def __init__(self, entries) -> None:
+            self._entries = list(entries)
+
+        def __iter__(self):
+            return iter(self._entries)
+
+        def __getattr__(self, name: str):
+            raise AssertionError(f"Deprecated DeviceRegistry.devices.{name} accessed")
+
+    fake_dr = SimpleNamespace(
+        devices=_DeprecatedDevicesView([_ModernDevice("dev-1", "ce-a1")])
+    )
+    monkeypatch.setattr(er, "async_get", lambda _h: fake_er)
+    monkeypatch.setattr(dr, "async_get", lambda _h: fake_dr)
+    monkeypatch.setattr(dr, "async_entries_for_config_entry", None, raising=False)
+
+    hass = SimpleNamespace(
+        config_entries=SimpleNamespace(async_entries=lambda d: entries_by_domain.get(d, []))
+    )
+    assert collect_household_impact(hass, ["alpha"]) == {
+        "alpha": {"entity_count": 0, "device_count": 1, "config_entries": 1, "disabled": False}
+    }
+
+
 def test_runtime_log_correlator_matches_deprecation_events_without_raw_logs():
     correlator = RuntimeLogCorrelator(known_domains=["gamma_tracker"])
     assert correlator.async_subscribe(SimpleNamespace()) is None
