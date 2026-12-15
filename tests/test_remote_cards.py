@@ -1515,6 +1515,178 @@ def test_release_asset_rate_limit_sets_cooldown_and_skips_caching(
     asyncio.run(run())
     assert coord._remote_rate_limited_until is not None
     assert coord.data["clean_cards"] == []
+    comp = coord.data["scan_coverage"]["cards"]["components"]["calendar-card-pro"]
+    assert "GitHub rate limit reached checking release hashes" in comp["reason"]
     assert "remote_card:calendar-card-pro" not in coord._scan_cache
     persisted = next(iter(store_data.values()), {}).get("entries", {})
     assert "remote_card:calendar-card-pro" not in persisted
+
+
+def test_async_fetch_release_asset_hashes_null_digest_fallback_and_safety(monkeypatch):
+    """Pre-mid-2025 null-digest release assets hash via bounded GitHub release downloads."""
+    import gzip
+
+    from custom_components.breakage_radar.remote_cards import async_fetch_release_asset_hashes
+
+    plain_js = b"console.log('mini-graph-card');" * 20
+    gz_js = gzip.compress(b"console.log('uptime-card');" * 20)
+    unwanted_js = b"console.log('ignored');"
+    release_json = json.dumps(
+        {
+            "assets": [
+                {
+                    "name": "mini-graph-card-bundle.js",
+                    "digest": None,
+                    "size": len(plain_js),
+                    "browser_download_url": "https://github.com/kalkih/mini-graph-card/releases/download/v0.13.0/mini-graph-card-bundle.js",
+                },
+                {
+                    "name": "uptime-card.js.gz",
+                    "digest": None,
+                    "size": len(gz_js),
+                    "browser_download_url": "https://github.com/kalkih/mini-graph-card/releases/download/v0.13.0/uptime-card.js.gz",
+                },
+                {
+                    "name": "extra-unwanted.js",
+                    "digest": None,
+                    "size": len(unwanted_js),
+                    "browser_download_url": "https://github.com/kalkih/mini-graph-card/releases/download/v0.13.0/extra-unwanted.js",
+                },
+                {
+                    "name": "evil.js",
+                    "digest": None,
+                    "size": 100,
+                    "browser_download_url": "https://evil.example.com/releases/download/v1/evil.js",
+                },
+            ]
+        }
+    ).encode("utf-8")
+
+    def handler(url, kw):
+        if "/releases/tags/" in url:
+            return _FakeResponse(200, release_json)
+        assert "Authorization" not in (kw.get("headers") or {})
+        if url.endswith("/mini-graph-card-bundle.js"):
+            return _FakeResponse(200, plain_js)
+        if url.endswith("/uptime-card.js.gz"):
+            return _FakeResponse(200, gz_js)
+        raise AssertionError(f"Unexpected asset download: {url}")
+
+    sess = _FakeSession(handler)
+    hashes = asyncio.run(
+        async_fetch_release_asset_hashes(
+            sess,
+            "kalkih/mini-graph-card",
+            "refs/tags/v0.13.0",
+            github_token="secret_tok",
+            wanted_names=("mini-graph-card-bundle.js", "uptime-card.js", "evil.js"),
+        )
+    )
+    assert hashes == {
+        "mini-graph-card-bundle.js": short_sha256(plain_js),
+        "uptime-card.js": short_sha256(gzip.decompress(gz_js)),
+    }
+    assert len(sess.calls) == 3
+
+
+def test_null_digest_release_asset_verifies_unmodified_and_rejects_edited(
+    tmp_path, sample_index, monkeypatch
+):
+    """#116/#126: pre-2025 null-digest release asset allows clean match and catches edits."""
+    orig_bundle = b"const mg=1;" * 700
+    edited_bundle = b"const mg=2;" * 700
+    tar_bytes = _make_tar_gz({"src/main.ts": b"export const ok = true;\n"})
+    release_json = json.dumps(
+        {
+            "assets": [
+                {
+                    "name": "calendar-card-pro.js",
+                    "digest": None,
+                    "size": len(orig_bundle),
+                    "browser_download_url": "https://github.com/alexpfau/calendar-card-pro/releases/download/v7.0.0/calendar-card-pro.js",
+                }
+            ]
+        }
+    ).encode("utf-8")
+
+    def handler(url, _kw):
+        if "/releases/tags/" in url:
+            return _FakeResponse(200, release_json)
+        if "/releases/download/" in url:
+            return _FakeResponse(200, orig_bundle)
+        return _FakeResponse(200, tar_bytes)
+
+    coord, tasks, sess, card_path, _store = _setup_release_asset_card_env(
+        tmp_path,
+        sample_index,
+        monkeypatch,
+        local_bytes=orig_bundle,
+        session_handler=handler,
+    )
+
+    async def run():
+        await coord._async_update_data()
+        await tasks.pop()
+        assert coord.data["clean_cards"] == ["calendar-card-pro"]
+        assert coord.data["upgrade_preview"]["full_local_scan"] is True
+        assert len(sess.calls) == 3
+
+        card_path.write_bytes(edited_bundle)
+        coord._scan_cache_loaded = False
+        coord._scan_cache.clear()
+        coord._force_next_scan = False
+        await coord._async_update_data()
+        await tasks.pop()
+        assert len(sess.calls) == 3
+
+    asyncio.run(run())
+    assert coord.data["clean_cards"] == []
+    assert coord.data["upgrade_preview"]["full_local_scan"] is False
+    comp = coord.data["scan_coverage"]["cards"]["components"]["calendar-card-pro"]
+    assert comp["index_match"] == "hash_mismatch"
+
+
+def test_crawler_fetch_release_asset_hashes_null_digest_fallback(monkeypatch):
+    """tools.scan._fetch_release_asset_hashes hashes null-digest GitHub release assets."""
+    import urllib.request
+
+    from tools.scan import _fetch_release_asset_hashes
+
+    plain_js = b"console.log('legacy');" * 10
+    release_json = json.dumps(
+        {
+            "assets": [
+                {
+                    "name": "mini-graph-card-bundle.js",
+                    "digest": None,
+                    "size": len(plain_js),
+                    "browser_download_url": "https://github.com/kalkih/mini-graph-card/releases/download/v0.13.0/mini-graph-card-bundle.js",
+                }
+            ]
+        }
+    ).encode("utf-8")
+
+    class _Resp:
+        def __init__(self, data: bytes) -> None:
+            self._data = data
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, n=None):
+            return self._data if n is None else self._data[:n]
+
+    def fake_urlopen(req, timeout=15):
+        if "/releases/tags/" in req.full_url:
+            return _Resp(release_json)
+        assert "Authorization" not in req.headers
+        return _Resp(plain_js)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    hashes = _fetch_release_asset_hashes(
+        "kalkih/mini-graph-card", "refs/tags/v0.13.0", token="tok"
+    )
+    assert hashes == {"mini-graph-card-bundle.js": short_sha256(plain_js)}

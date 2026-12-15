@@ -63,6 +63,9 @@ def _install_homeassistant_stubs() -> None:
     exceptions.HomeAssistantError = HomeAssistantError
     exceptions.ServiceValidationError = ServiceValidationError
 
+    config_validation = module("homeassistant.helpers.config_validation")
+    config_validation.config_entry_only_config_schema = lambda _domain: (lambda cfg: cfg)
+
     config_entries = module("homeassistant.config_entries")
 
     class ConfigEntry:  # noqa: D101
