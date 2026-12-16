@@ -948,3 +948,103 @@ def async_get_chat_session(hass, conversation_id=None, context=None):
         "modules": ["homeassistant.helpers.chat_session"],
         "kwarg": "context",
     }
+
+
+def test_solcast_solar_import_fallback_allows_logger_and_helpers_keeps_broken_guards_flagged(
+    shipped_matchable_rules,
+):
+    solcast_like = dedent("""\
+        import datetime as dt
+        import logging
+        from typing import Any
+
+        _LOGGER = logging.getLogger(__name__)
+
+        try:
+            from astral.sun import azimuth as _astral_azimuth, elevation as _astral_elevation
+            from homeassistant.helpers.sun import get_astral_observer
+
+            _USE_ASTRAL_OBSERVER = True
+        except ImportError:
+            from homeassistant.helpers.sun import get_astral_location
+
+            _USE_ASTRAL_OBSERVER = False
+            _LOGGER.info("Using get_astral_location approach for solar geometry calculations")
+
+            def _astral_elevation(loc: Any, ts: dt.datetime) -> float:
+                return float(loc.elevation)
+
+            def _astral_azimuth(loc: Any, ts: dt.datetime) -> float:
+                return float(loc.azimuth)
+
+
+        def solar_position(hass):
+            return get_astral_observer(hass) if _USE_ASTRAL_OBSERVER else get_astral_location(hass)[0]
+    """)
+    assert not match_source(
+        "custom_components/solcast_solar/dampen.py",
+        solcast_like,
+        shipped_matchable_rules,
+    )
+
+    missing_false_assign = dedent("""\
+        try:
+            from homeassistant.helpers.sun import get_astral_observer
+            _USE_ASTRAL_OBSERVER = True
+        except ImportError:
+            from homeassistant.helpers.sun import get_astral_location
+            def _helper():
+                pass
+
+        def solar_position(hass):
+            return get_astral_observer(hass) if _USE_ASTRAL_OBSERVER else get_astral_location(hass)
+    """)
+    assert [
+        f.rule_id
+        for f in match_source(
+            "custom_components/example/sun.py", missing_false_assign, shipped_matchable_rules
+        )
+    ] == ["core-call-get-astral-location"]
+
+    rebound_flag = dedent("""\
+        try:
+            from homeassistant.helpers.sun import get_astral_observer
+            _USE_ASTRAL_OBSERVER = True
+        except ImportError:
+            from homeassistant.helpers.sun import get_astral_location
+            _USE_ASTRAL_OBSERVER = False
+
+        _USE_ASTRAL_OBSERVER = True
+
+        def solar_position(hass):
+            return get_astral_observer(hass) if _USE_ASTRAL_OBSERVER else get_astral_location(hass)
+    """)
+    assert [
+        f.rule_id
+        for f in match_source(
+            "custom_components/example/sun.py", rebound_flag, shipped_matchable_rules
+        )
+    ] == ["core-call-get-astral-location"]
+
+    redefined_modern_in_except = dedent("""\
+        try:
+            from homeassistant.helpers.sun import get_astral_observer
+            _USE_ASTRAL_OBSERVER = True
+        except ImportError:
+            from homeassistant.helpers.sun import get_astral_location
+            _USE_ASTRAL_OBSERVER = False
+            def get_astral_observer(hass):
+                return None
+
+        def solar_position(hass):
+            return get_astral_observer(hass) if _USE_ASTRAL_OBSERVER else get_astral_location(hass)
+    """)
+    assert [
+        f.rule_id
+        for f in match_source(
+            "custom_components/example/sun.py",
+            redefined_modern_in_except,
+            shipped_matchable_rules,
+        )
+    ] == ["core-call-get-astral-location"]
+

@@ -493,7 +493,7 @@ def _companion_map_path(absolute_path: str) -> str | None:
     """Return an existing ``.map`` companion path for a JS or gzipped JS file."""
     candidates = (
         [f"{absolute_path[:-3]}.map", f"{absolute_path}.map"]
-        if absolute_path.endswith(".gz")
+        if absolute_path.lower().endswith(".gz")
         else [f"{absolute_path}.map"]
     )
     for candidate in candidates:
@@ -520,7 +520,7 @@ def _card_signature_files(files: list[tuple[str, str]]) -> list[tuple[str, str]]
             dirs_checked.add(parent)
             try:
                 for name in sorted(os.listdir(parent)):
-                    if not name.endswith(".map"):
+                    if not name.lower().endswith(".map"):
                         continue
                     candidate = os.path.join(parent, name)
                     if candidate not in seen and os.path.isfile(candidate):
@@ -646,6 +646,7 @@ def _scan_card(
     exact_rel_hashes: dict[str, str] = {}
     minified_hashes: dict[str, tuple[int, str]] = {}
     minified_file_counts: dict[str, int] = {}
+    minified_plain_bases: set[str] = set()
     file_hash_conflict = False
 
     for relative, raw in _read_files(
@@ -716,6 +717,8 @@ def _scan_card(
         if not bundle_verified:
             skipped_minified += 1
             if file_digest is not None:
+                if not is_gz:
+                    minified_plain_bases.add(base)
                 minified_file_counts[base] = minified_file_counts.get(base, 0) + 1
                 prev_min = minified_hashes.get(base)
                 if prev_min is None or depth < prev_min[0]:
@@ -769,6 +772,16 @@ def _scan_card(
     else:
         status = "clean"
 
+    minified_gz_only = (
+        sorted(
+            fname
+            for fname in sorted(minified_hashes)[:600]
+            if fname not in minified_plain_bases
+        )
+        if minified_hashes
+        else []
+    )
+
     return {
         "status": status,
         "reason": reason,
@@ -815,6 +828,11 @@ def _scan_card(
                     for fname in sorted(minified_hashes)[:600]
                     if fname in minified_file_counts
                 },
+                **(
+                    {"minified_gz_only": minified_gz_only}
+                    if minified_gz_only
+                    else {}
+                ),
             }
             if minified_hashes
             else {}

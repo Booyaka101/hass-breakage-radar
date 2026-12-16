@@ -234,7 +234,12 @@ class UpgradePreviewSensor(PreviewEntity):
                 "zero_files": " The public index checked no files for this name.",
                 "stale": " Public index match is out of date.",
             }.get(row["index_match"], "")
-            reason = row["reason"][:150].rstrip(".")
+            reason = row["reason"][:240].rstrip(".")
+            if (
+                row["index_match"] == "hash_mismatch"
+                and "hash mismatch" in reason.lower()
+            ):
+                evidence = ""
             attributes[f"unchecked_{number}"] = f"{row['name'][:72]}{kind}: {reason}.{evidence}"
         if len(rows) > DETAIL_ROWS:
             attributes["additional_unchecked"] = len(rows) - DETAIL_ROWS

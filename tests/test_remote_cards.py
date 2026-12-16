@@ -1909,6 +1909,52 @@ def test_extra_vestigial_card_files_verify_matching_bundles_and_report_leftovers
     assert "does not match GitHub source" in comp_bad["reason"]
 
 
+def test_extra_vestigial_gz_only_files_report_gz_suffix(tmp_path, sample_index, monkeypatch):
+    """#134: .js.gz-only extra files report the .gz suffix while still matching release hashes."""
+    main_js = b"const mainCard=1;" * 500
+    maplibre_js = b"const maplibreCard=1;" * 500
+    leaflet_js = b"const oldLeaflet=1;" * 500
+    toolbar_js = b"const oldToolbar=1;" * 500
+
+    coord, tasks, card_dir = _setup_multi_bundle_card_env(
+        tmp_path / "gz_only",
+        sample_index,
+        monkeypatch,
+        release_files={
+            "weather-radar-card.js": main_js,
+            "weather-radar-card-maplibre.js": maplibre_js,
+        },
+        extra_files={
+            "leaflet.js": leaflet_js,
+            "leaflet.toolbar.min.js": toolbar_js,
+        },
+        tar_files={"src/radar.ts": b"export const ok = true;\n"},
+        gzip_all=True,
+    )
+    # Remove plain .js for one release bundle and one extra bundle so only .js.gz remains.
+    (card_dir / "weather-radar-card-maplibre.js").unlink()
+    (card_dir / "leaflet.js").unlink()
+
+    async def run_gz():
+        await coord._async_update_data()
+        await tasks.pop()
+
+    asyncio.run(run_gz())
+    comp = coord.data["scan_coverage"]["cards"]["components"]["weather-radar-card"]
+    assert comp["status"] == "unknown"
+    assert comp["files_scanned"] == 3
+    assert comp["skipped_minified"] == 3
+    assert comp["extra_unverified_files"] == ["leaflet.js.gz", "leaflet.toolbar.min.js"]
+    assert comp["extra_unverified_count"] == 3
+
+    rows = [
+        r for r in coord.data["upgrade_preview"]["unchecked_details"]
+        if r["name"] == "weather-radar-card"
+    ]
+    assert len(rows) == 1
+    assert "leaflet.js.gz, leaflet.toolbar.min.js" in rows[0]["reason"]
+
+
 def test_plotly_102_assets_not_truncated_and_wanted_names_filters_digests(tmp_path):
     """#129: cards with >64 assets (like lovelace-plotly-graph-card) are not truncated at 64."""
     from custom_components.breakage_radar.scanner import scan_cards

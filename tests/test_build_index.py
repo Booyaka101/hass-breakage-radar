@@ -838,3 +838,90 @@ def test_html_board_footer_links_github_sponsors(payload):
     board = render_html(payload)
     assert 'href="https://github.com/Booyaka101/hass-breakage-radar"' in board
     assert 'href="https://github.com/sponsors/Booyaka101">Sponsor on GitHub</a>' in board
+
+
+def test_html_board_ux_fixes_single_draft_listener_contrast_sorting_and_filters(payload):
+    payload["rules"].append(
+        {
+            "id": "zero-hit-matchable-rule",
+            "kind": "call",
+            "symbol": "unused_api",
+            "message": "Unused rule.",
+            "breaks_in": "2027.7",
+            "source": "https://example.test/unused",
+            "origin": "manual",
+            "confidence": "medium",
+            "matchable": True,
+            "hits": 0,
+            "repos_hit": 0,
+        }
+    )
+    payload["integrations"][0]["upstream"] = {
+        "issues_enabled": True,
+        "archived": False,
+        "fix_pr": {
+            "number": 42,
+            "state": "closed",
+            "merged_at": None,
+            "url": "https://github.com/example/affected/pull/42",
+        },
+    }
+    board = render_html(payload)
+
+    # 1. Single delegated draft-issue click handler (not 6 nested copies) and accessible aria-label.
+    assert board.count("button.badge-draft[data-draft]") == 1
+    assert "Draft GitHub Issue" not in board  # fix_pr present on fixture row
+    payload["integrations"][0]["upstream"] = {"issues_enabled": True, "archived": False}
+    board_with_draft = render_html(payload)
+    assert board_with_draft.count("Draft GitHub Issue") == 1
+    assert 'aria-label="Open pre-filled GitHub issue for example/affected (opens in new tab)"' in board_with_draft
+    assert "buildDraftIssueUrl" in board_with_draft
+
+    # 2. Light-mode semantic color overrides and pill tokens.
+    assert "--pill-bg: #f59e0b; --pill-ink: #000;" in board
+    assert "--warn:#9a5b00; --bad:#cf222e;" in board
+    assert "--ok:#1a7f37;" in board
+
+    # 3. Desktop controls grid overflow guard and ellipsis select.
+    assert "grid-template-columns:minmax(0, 2fr) repeat(3, minmax(0, 1fr));" in board
+    assert ".controls > * { min-width:0; }" in board
+
+    # 4. Filter bar, live regions, empty state + reset, and hash sync.
+    assert 'id="filter-bar"' in board
+    assert 'id="filter-status" class="note" aria-live="polite"' in board
+    assert 'id="filters-reset"' in board
+    assert 'id="filter-empty"' in board
+    assert 'id="empty-reset"' in board
+    assert 'id="stack-share-status" class="note" aria-live="polite"' in board
+    assert 'id="stack-verdict" class="verdict" role="status" aria-live="polite"' in board
+    assert "window.addEventListener('hashchange'" in board
+    assert "cat.value || conf.value" in board
+
+    # 5. Keyboard-accessible table sorting and semver numeric localeCompare.
+    assert '<th scope="col" aria-sort="none"><button type="button" class="th-sort">Repository</button></th>' in board
+    assert "localeCompare(String(y), undefined, {numeric: true, sensitivity: 'base'})" in board
+    assert "document.createDocumentFragment()" in board
+
+    # 6. Confidence tag, closed PR/issue badges, unknown stack token handling, optgroups.
+    assert '<span class="conf-tag">high</span>' in board
+    assert 'class="badge badge-pr badge-closed"' in board
+    assert 'title="Closed without merge"' in board
+    assert "not found in HACS index" in board
+    assert '<optgroup label="Matched in catalogue (1)">' in board
+    assert '<optgroup label="Matchable rules with 0 hits (1)">' in board
+    assert "content-visibility:auto" in board
+
+
+def test_closed_upstream_issue_renders_closed_modifier(payload):
+    payload["integrations"][0]["upstream"] = {
+        "issues_enabled": True,
+        "archived": False,
+        "report": {
+            "number": 9,
+            "state": "closed",
+            "url": "https://github.com/example/affected/issues/9",
+        },
+    }
+    board = render_html(payload)
+    assert 'class="badge badge-issue badge-closed"' in board
+    assert 'title="Closed upstream issue"' in board

@@ -35,7 +35,7 @@
           "ignored_domains": "These won't appear in the preview, counts, or Repairs.",
           "snooze_domains": "Temporarily hide selected integrations or cards until their snooze expires. Remove an item here to un-snooze it early.",
           "snooze_days": "How long to suppress newly added items in the snooze list. Existing active snoozes keep their current end date.",
-          "preview_target": "Leave blank to check the next stable release, or enter a year and month such as 2027.5. This doesn't change which Repairs alerts you receive.",
+          "preview_target": "Choose a release from the list or enter a year.month such as 2027.5 (leave blank for the next stable release). This doesn't change which Repairs alerts you receive.",
           "scan_comparison": "Adds controls for comparing scans and makes Scan now reread installed files. Turning this off removes the controls but keeps your last saved baseline on this device.",
           "sidebar_panel": "Adds an admin-only Breakage Radar panel to the Home Assistant sidebar with full findings, search filters, household impact, and one-click actions.",
           "remote_card_source": "When a Marketplace or HACS card only ships minified bundles without sourcemaps, download its source archive from GitHub at the installed version or commit and scan it in memory (cached between scans).",
@@ -228,6 +228,7 @@
             "data_description": {
               "ignore_domains": "Selected items are added to your ignore list and removed from future warnings.",
               "snooze_domains": "Selected items are hidden until the snooze expires, then return automatically.",
+              "snooze_days": "Applies only when snoozing; ignored for other actions.",
               "rescan": "Runs a fresh local check so anything you have already updated or removed clears from this warning."
             }
           }
@@ -253,6 +254,7 @@
             "data_description": {
               "ignore_domains": "Selected items are added to your ignore list and removed from future warnings.",
               "snooze_domains": "Selected items are hidden until the snooze expires, then return automatically.",
+              "snooze_days": "Applies only when snoozing; ignored for other actions.",
               "rescan": "Runs a fresh local check so anything you have already updated or removed clears from this warning."
             }
           }
@@ -276,6 +278,7 @@
             },
             "data_description": {
               "action": "Snooze this warning temporarily, permanently ignore it, or trigger a fresh local scan.",
+              "snooze_days": "Applies only when snoozing; ignored for other actions.",
               "rescan": "Runs a fresh local check so an update clears this warning."
             }
           }
@@ -299,6 +302,7 @@
             },
             "data_description": {
               "action": "Snooze this warning temporarily, permanently ignore it, or trigger a fresh local scan.",
+              "snooze_days": "Applies only when snoozing; ignored for other actions.",
               "rescan": "Runs a fresh local check so an update clears this warning."
             }
           }
@@ -322,6 +326,7 @@
             },
             "data_description": {
               "action": "Snooze this warning temporarily, permanently ignore it, or trigger a fresh local scan.",
+              "snooze_days": "Applies only when snoozing; ignored for other actions.",
               "rescan": "Runs a fresh local check so an update clears this warning."
             }
           }
@@ -345,6 +350,7 @@
             },
             "data_description": {
               "action": "Snooze this warning temporarily, permanently ignore it, or trigger a fresh local scan.",
+              "snooze_days": "Applies only when snoozing; ignored for other actions.",
               "rescan": "Runs a fresh local check so an update clears this warning."
             }
           }

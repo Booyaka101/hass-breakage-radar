@@ -1201,8 +1201,17 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     )
                     remaining_minified = max(0, total_min - matched_files)
                     extra_files = remaining_minified or len(extra_names)
-                    listed = ", ".join(extra_names[:3]) + (
-                        f" (+{len(extra_names) - 3} more)" if len(extra_names) > 3 else ""
+                    gz_only = {
+                        str(x).lower()
+                        for x in (local_res.get("minified_gz_only") or ())
+                        if isinstance(x, str)
+                    }
+                    extra_display = [
+                        f"{fname}.gz" if fname in gz_only else fname
+                        for fname in extra_names
+                    ]
+                    listed = ", ".join(extra_display[:3]) + (
+                        f" (+{len(extra_display) - 3} more)" if len(extra_display) > 3 else ""
                     )
                     plural = "" if extra_files == 1 else "s"
                     if result.get("status") in ("clean", "affected"):
@@ -1211,7 +1220,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                 int(local_res.get("files_scanned") or 0) + matched_files
                             )
                             local_res["skipped_minified"] = remaining_minified
-                        local_res["extra_unverified_files"] = extra_names[:10]
+                        local_res["extra_unverified_files"] = extra_display[:10]
                         local_res["extra_unverified_count"] = extra_files
                         if result.get("status") == "affected":
                             merged = list(local_res.get("findings") or [])
