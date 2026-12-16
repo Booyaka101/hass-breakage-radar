@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-15T03:27:32Z",
+  "generated_utc": "2026-12-16T03:20:35Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "62fc40040c9f15ac673791e040513d951e0aa2d0c8e6431fc1357315c430137d",
+  "core_tarball_sha256": "9196249633748ed54aedc5e1c6d94dbfd4c4d3c6170b20d61986c8d8a5cb18f5",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
     "total": 637,
     "future": 599,
     "matchable_future": 518,
-    "core_files_scanned": 11306,
+    "core_files_scanned": 11310,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
@@ -892,7 +892,7 @@
           "home-assistant-intents": "2026.12.1",
           "httpcore": "1.0.9",
           "httpx": "0.28.1",
-          "httpx2": "2.18.0",
+          "httpx2": "2.18.1",
           "ifaddr": "0.2.0",
           "jinja2": "3.1.6",
           "lru-dict": "1.4.1",
@@ -924,7 +924,7 @@
           "pysnmplib": "1000000000.0.0",
           "pyspeex-noise": "1.0.2",
           "pytest-rerunfailures": "16.0.1",
-          "python-slugify": "9.2.0",
+          "python-slugify": "9.2.1",
           "pyturbojpeg": "1.8.3",
           "pyyaml": "6.0.4",
           "requests": "2.34.2",
@@ -14227,5 +14227,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-15T03:27:32Z"
+  "blog_merged_utc": "2026-12-16T03:20:36Z"
 }
