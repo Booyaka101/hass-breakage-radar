@@ -134,6 +134,11 @@ def build_ws_report_payload(
         "is_scanning": bool(getattr(coordinator, "is_scanning", False)),
         "last_update_success": bool(getattr(coordinator, "last_update_success", True)),
         "last_error": getattr(coordinator, "last_error", None),
+        "scan_errors": {
+            k: v
+            for k, v in (getattr(coordinator, "scan_errors", None) or {}).items()
+            if v
+        },
         "index_url": getattr(coordinator, "index_url", ""),
     }
 

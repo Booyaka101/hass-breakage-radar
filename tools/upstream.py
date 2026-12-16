@@ -117,7 +117,7 @@ _SECTION_DISMISSAL_RE = re.compile(
 _DISMISSAL_RE = re.compile(
     r"\b(?:already\s+fixed|fixed\s+(?:by|in)|separate\s+(?:issue|pr|fix)"
     r"|own\s+pull\s+request|unrelated(?:\s+to|\b[,:])|not\s+about|not\s+related"
-    r"|don['’]?t\s+believe\s+it['’]?s\s+related|for\s+later"
+    r"|don['’]?t\s+believe\s+it['’]?s\s+related|for\s+later(?=\s*(?:$|[.,:;!?*)\]\r\n-]))"
     r"|figured\s+i['’]?d\s+pass\s+it\s+along|the\s+only\s+other\b"
     r"|need\s+a\s+compatible\s+change\s+of\s+their\s+own"
     r"|also\s+occurred\s+on\s+the\s+original\s+head"
@@ -443,7 +443,14 @@ def _is_eligible_item(
     combined = f"{title}\n{body_head}"
     if _is_expired_deprecation(combined, current_version):
         return False
-    if body_head.strip() and not _has_deprecation_signal(combined, current_version):
+    has_signal = _has_deprecation_signal(combined, current_version) or (
+        is_pr
+        and bool(body_match)
+        and _has_local_deprecation_context(
+            body_head, term, current_version=current_version
+        )
+    )
+    if body_head.strip() and not has_signal:
         return False
     if in_title:
         return True

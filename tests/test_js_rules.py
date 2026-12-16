@@ -670,3 +670,64 @@ def test_minified_data_exemptions_and_tarball_bundle_filtering():
     assert has_verified_plugin_source(
         telemetry["unminified_paths"], telemetry["unverified_minified_paths"]
     )
+
+
+def test_js_string_scanner_tracks_templates_regexes_and_single_line_quotes(repo_root):
+    """Stateful JS lexical scanning prevents quote-parity inversion and nested-template desync."""
+    rules = _js_rules(repo_root)
+
+    # Nested ${...} template literals (including inner backticks/quotes/comments) preserve later URLs.
+    nested_tpl = (
+        "const html = `<div>${items.map((x) => `<span>${x} /* keep */</span>`).join('')}</div>`;\n"
+        'const inner = `${foo("a`b") /* strip me */}`;\n'
+        'const re = /[/*]"\'/g;\n'
+        'const url = "https://example.com/api"; // strip trailing comment\n'
+    )
+    stripped = strip_js_comments(nested_tpl)
+    assert "/* keep */" in stripped
+    assert "strip me" not in stripped
+    assert "strip trailing comment" not in stripped
+    assert '"https://example.com/api"' in stripped
+    assert "/[/*]\"'/g" in stripped
+    assert stripped.count("\n") == nested_tpl.count("\n")
+
+    # Earlier quotes inside regexes, templates, or unterminated single-line strings must not swallow code.
+    parity_trap = (
+        'const devices = await hass.callWS({ type: "config/device_registry/list" });\n'
+        'const re = /["\']/g;\n'
+        "const label = `can't break parity`;\n"
+        'const brokenLine = "unterminated\n'
+        'const entries = devices[0].config_entries;\n'
+        'const suffix = "sensor.grok_bot_last_reply";\n'
+    )
+    assert {f.rule_id for f in match_js_source("grok-bot-card.js", parity_trap, rules)} == {
+        "device-registry-config-entries-field",
+    }
+
+    # JSX closing tags must not be parsed as regex literals, and regexes with slashes/classes work.
+    jsx_and_regex = (
+        'const devices = await hass.callWS({ type: "config/device_registry/list" });\n'
+        "const node = <span>a</span><span title=\"x\">b</span>;\n"
+        "const hasQuote = /[/\"']/.test(str);\n"
+        "const sub = devices[0].config_entries_subentries;\n"
+    )
+    assert {f.rule_id for f in match_js_source("card.tsx", jsx_and_regex, rules)} == {
+        "device-registry-config-entries-subentries-field",
+    }
+
+    # Inside template ${...}: string literal array items stay skipped, while code accesses still fire.
+    tpl_nested_string_and_code = (
+        'const devs = await hass.callWS({ type: "config/device_registry/list" });\n'
+        "const ui = `${[['template', 'Templates'], ['config_entries', 'Integrations']].length}`;\n"
+        "const text = `literal config_entries mention`;\n"
+    )
+    assert match_js_source("ha-entity-renamer.js", tpl_nested_string_and_code, rules) == []
+
+    tpl_code_access = (
+        'const devs = await hass.callWS({ type: "config/device_registry/list" });\n'
+        "const out = `${devs.map((d) => d.primary_config_entry).join(',')}`;\n"
+    )
+    assert {f.rule_id for f in match_js_source("gridhunt-card.js", tpl_code_access, rules)} == {
+        "device-registry-primary-config-entry-field",
+    }
+

@@ -1035,3 +1035,24 @@ def test_scanner_avoids_false_file_hash_conflict_on_unminified_modules_and_handl
     assert up_res["files_scanned"] == 2
     assert not up_res.get("file_hash_conflict")
     assert "card.js" in up_res["file_hashes"]
+
+
+def test_scan_card_tracks_minified_gz_only_and_case_insensitive_map(tmp_path):
+    import gzip
+
+    from custom_components.breakage_radar.scanner import scan_cards
+
+    community = tmp_path / "www" / "community"
+    card_dir = community / "gz-only-card"
+    card_dir.mkdir(parents=True)
+
+    minified = b"const x=1;" * 900
+    (card_dir / "onlygz.js.gz").write_bytes(gzip.compress(minified))
+    (card_dir / "both.js").write_bytes(minified)
+    (card_dir / "both.js.gz").write_bytes(gzip.compress(minified))
+
+    rules = [{"id": "js-test", "breaks_in": "2027.8", "match": {"type": "js", "token": "config_entries"}}]
+    res = scan_cards(str(community), rules, current_version="2026.9")["cards"]["gz-only-card"]
+    assert res["status"] == "unknown"
+    assert res["minified_gz_only"] == ["onlygz.js"]
+    assert sorted(res["minified_file_hashes"]) == ["both.js", "onlygz.js"]

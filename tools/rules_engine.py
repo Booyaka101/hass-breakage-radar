@@ -71,6 +71,7 @@ import json
 import posixpath
 import re
 import tarfile
+from bisect import bisect_right
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
@@ -100,7 +101,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 28
+ENGINE_VERSION = 29
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -2036,7 +2037,27 @@ _JS_DEVICE_FIELD_CONTEXT_RE = re.compile(
 _JS_HASS_RECEIVER_RE = re.compile(
     r"(?<![\w$])(?:this\s*\.\s*)?_?hass(?:\s*[?!]\s*)?\.\s*$"
 )
-_JS_STRING_LITERAL_RE = re.compile(r"""(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1""")
+_JS_REGEX_PREFIX_KEYWORDS = frozenset(
+    {
+        "await",
+        "case",
+        "default",
+        "delete",
+        "do",
+        "else",
+        "export",
+        "in",
+        "instanceof",
+        "new",
+        "of",
+        "return",
+        "throw",
+        "typeof",
+        "void",
+        "yield",
+    }
+)
+_JS_COND_KEYWORDS = frozenset({"if", "while", "for", "with"})
 _JS_WS_SEND_RE = re.compile(r"\.\s*(?:callWS|sendMessagePromise|sendMessage)\s*\(")
 
 _JS_TOKEN_RES: dict[str, re.Pattern[str]] = {}
@@ -2195,28 +2216,45 @@ _BUILD_DIRECTORIES = frozenset({"dist", "build", "out", "release", "www"})
 def _strip_inline_svg_literals(text: str) -> str:
     if "<svg" not in text.lower():
         return text
-
-    def clean_literal(match: re.Match[str]) -> str:
-        raw = match.group(0)
-        if "<svg" not in raw.lower():
-            return raw
-        return _SVG_TAG_RE.sub(
-            lambda m: "\n" * m.group(0).count("\n"),
-            raw,
-        )
-
-    return _JS_STRING_LITERAL_RE.sub(clean_literal, text)
+    spans = _js_string_spans(text)
+    if not spans:
+        return text
+    parts: list[str] = []
+    last = 0
+    for start, end in spans:
+        raw = text[start:end]
+        if "<svg" in raw.lower():
+            parts.append(text[last:start])
+            parts.append(
+                _SVG_TAG_RE.sub(lambda m: "\n" * m.group(0).count("\n"), raw)
+            )
+            last = end
+    if not last:
+        return text
+    parts.append(text[last:])
+    return "".join(parts)
 
 
 def _is_data_only_js_line(line: str) -> bool:
     rhs = _DATA_DECL_PREFIX_RE.sub("", line.strip()).rstrip(";").strip()
     if not rhs:
         return False
-    if _JS_STRING_LITERAL_RE.fullmatch(rhs):
+    spans = _js_string_spans(rhs)
+    if spans == [(0, len(rhs))]:
         return True
     if not ((rhs.startswith("{") and rhs.endswith("}")) or (rhs.startswith("[") and rhs.endswith("]"))):
         return False
-    skeleton = _JS_STRING_LITERAL_RE.sub('""', rhs)
+    if not spans:
+        skeleton = rhs
+    else:
+        parts: list[str] = []
+        last = 0
+        for start, end in spans:
+            parts.append(rhs[last:start])
+            parts.append('""')
+            last = end
+        parts.append(rhs[last:])
+        skeleton = "".join(parts)
     if any(ch in skeleton for ch in ";=()=>"):
         return False
     return all(
@@ -2588,110 +2626,320 @@ def apply_minified_js_fallback(
     return non_js + dedupe_js_findings(js_only + extra_js)
 
 
+def _scan_js_quoted(text: str, start: int) -> tuple[int, bool]:
+    """Scan a single- or double-quoted JS string literal, capped at unescaped newline."""
+    quote = text[start]
+    index = start + 1
+    length = len(text)
+    while index < length:
+        ch = text[index]
+        if ch == "\\":
+            index += 2
+            continue
+        if ch == quote:
+            return index + 1, True
+        if ch == "\n":
+            return index, False
+        index += 1
+    return length, False
+
+
+def _scan_js_regex(text: str, start: int) -> int | None:
+    """Scan a single-line JS regex literal ``/.../flags`` or return ``None``."""
+    index = start + 1
+    length = len(text)
+    in_class = False
+    while index < length:
+        ch = text[index]
+        if ch == "\\":
+            if index + 1 >= length or text[index + 1] in "\r\n":
+                return None
+            index += 2
+            continue
+        if ch in "\r\n":
+            return None
+        if ch == "[":
+            in_class = True
+        elif ch == "]" and in_class:
+            in_class = False
+        elif ch == "/" and not in_class:
+            index += 1
+            while index < length and text[index].isalpha():
+                index += 1
+            return index
+        index += 1
+    return None
+
+
+def _scan_js(
+    source: str, *, strip_comments: bool = False, collect_spans: bool = False
+) -> tuple[str, list[tuple[int, int]]]:
+    """Single-pass JS lexical scanner for comment stripping and string-span collection."""
+    out: list[str] = []
+    spans: list[tuple[int, int]] = []
+    length = len(source)
+    index = 0
+    mode = "code"
+    chunk_start = 0
+    tpl_stack: list[int] = []
+    paren_stack: list[bool] = []
+    can_regex = True
+    last_ident = ""
+    prev_dot = False
+
+    while index < length:
+        if mode == "template":
+            ch = source[index]
+            if ch == "\\":
+                index += 2 if index + 1 < length else 1
+                continue
+            if ch == "$" and index + 1 < length and source[index + 1] == "{":
+                if collect_spans:
+                    spans.append((chunk_start, index))
+                if strip_comments:
+                    out.append(source[chunk_start : index + 2])
+                tpl_stack.append(1)
+                index += 2
+                mode = "code"
+                can_regex = True
+                last_ident = ""
+                prev_dot = False
+                continue
+            if ch == "`":
+                end = index + 1
+                if collect_spans:
+                    spans.append((chunk_start, end))
+                if strip_comments:
+                    out.append(source[chunk_start:end])
+                index = end
+                mode = "code"
+                can_regex = False
+                last_ident = ""
+                prev_dot = False
+                continue
+            index += 1
+            continue
+
+        ch = source[index]
+        if ch in " \t\r\n":
+            if strip_comments:
+                out.append(ch)
+            index += 1
+            continue
+
+        nxt = source[index + 1] if index + 1 < length else ""
+        if ch == "/" and nxt == "/":
+            nl = source.find("\n", index + 2)
+            end = length if nl == -1 else nl
+            if strip_comments:
+                out.append(" " * (end - index))
+            index = end
+            continue
+        if ch == "/" and nxt == "*":
+            close = source.find("*/", index + 2)
+            end = length if close == -1 else close + 2
+            if strip_comments:
+                chunk = source[index:end]
+                if "\n" in chunk:
+                    out.append("\n".join(" " * len(part) for part in chunk.split("\n")))
+                else:
+                    out.append(" " * len(chunk))
+            index = end
+            continue
+        if ch == "/" and can_regex:
+            regex_end = _scan_js_regex(source, index)
+            if regex_end is not None:
+                if strip_comments:
+                    out.append(source[index:regex_end])
+                index = regex_end
+                can_regex = False
+                last_ident = ""
+                prev_dot = False
+                continue
+
+        if ch in "'\"":
+            end, closed = _scan_js_quoted(source, index)
+            if collect_spans and closed:
+                spans.append((index, end))
+            if strip_comments:
+                out.append(source[index:end])
+            index = end
+            can_regex = False
+            last_ident = ""
+            prev_dot = False
+            continue
+
+        if ch == "`":
+            chunk_start = index
+            index += 1
+            mode = "template"
+            continue
+
+        if ch == "{":
+            if tpl_stack:
+                tpl_stack[-1] += 1
+            if strip_comments:
+                out.append(ch)
+            index += 1
+            can_regex = True
+            last_ident = ""
+            prev_dot = False
+            continue
+
+        if ch == "}":
+            if strip_comments:
+                out.append(ch)
+            index += 1
+            if tpl_stack:
+                tpl_stack[-1] -= 1
+                if tpl_stack[-1] == 0:
+                    tpl_stack.pop()
+                    chunk_start = index
+                    mode = "template"
+                    continue
+            can_regex = True
+            last_ident = ""
+            prev_dot = False
+            continue
+
+        if ch.isalpha() or ch in "_$":
+            end = index + 1
+            while end < length and (source[end].isalnum() or source[end] in "_$"):
+                end += 1
+            word = source[index:end]
+            if strip_comments:
+                out.append(word)
+            can_regex = (not prev_dot) and (word in _JS_REGEX_PREFIX_KEYWORDS)
+            last_ident = "" if prev_dot else word
+            prev_dot = False
+            index = end
+            continue
+
+        if ch.isdigit():
+            end = index + 1
+            while end < length and (source[end].isalnum() or source[end] in "._"):
+                end += 1
+            if strip_comments:
+                out.append(source[index:end])
+            can_regex = False
+            last_ident = ""
+            prev_dot = False
+            index = end
+            continue
+
+        if ch == "(":
+            paren_stack.append(last_ident in _JS_COND_KEYWORDS)
+            if strip_comments:
+                out.append(ch)
+            index += 1
+            can_regex = True
+            last_ident = ""
+            prev_dot = False
+            continue
+
+        if ch == ")":
+            can_regex = paren_stack.pop() if paren_stack else False
+            if strip_comments:
+                out.append(ch)
+            index += 1
+            last_ident = ""
+            prev_dot = False
+            continue
+
+        if ch == "[":
+            if strip_comments:
+                out.append(ch)
+            index += 1
+            can_regex = True
+            last_ident = ""
+            prev_dot = False
+            continue
+
+        if ch == "]":
+            if strip_comments:
+                out.append(ch)
+            index += 1
+            can_regex = False
+            last_ident = ""
+            prev_dot = False
+            continue
+
+        if ch == ".":
+            if strip_comments:
+                out.append(ch)
+            index += 1
+            can_regex = False
+            last_ident = ""
+            prev_dot = True
+            continue
+
+        if ch in "+-" and nxt == ch:
+            if strip_comments:
+                out.append(source[index : index + 2])
+            index += 2
+            can_regex = False
+            last_ident = ""
+            prev_dot = False
+            continue
+
+        if ch == "=" and nxt == ">":
+            if strip_comments:
+                out.append("=>")
+            index += 2
+            can_regex = True
+            last_ident = ""
+            prev_dot = False
+            continue
+
+        if strip_comments:
+            out.append(ch)
+        index += 1
+        can_regex = ch not in "<>"
+        last_ident = ""
+        prev_dot = False
+
+    if mode == "template" and strip_comments:
+        out.append(source[chunk_start:length])
+
+    return ("".join(out) if strip_comments else ""), spans
+
+
 def strip_js_comments(source: str) -> str:
     """Blank ``//`` and ``/* */`` comments, preserving line numbers.
 
-    String and template literals are honoured, so ``"https://..."`` does not
-    lose its tail. A ``/`` starting a regex literal is read as code, which at
-    worst treats ``/* inside a regex */`` as a comment -- a shape not seen in
-    any real card.
+    Honours strings, regex literals, and nested ``${...}`` template literals
+    so ``"https://..."`` or nested template expressions do not lose state.
     """
-    out: list[str] = []
-    state = ""  # "", "line", "block", or the open quote character
-    index = 0
-    length = len(source)
-    while index < length:
-        char = source[index]
-        nxt = source[index + 1] if index + 1 < length else ""
-        if state == "":
-            if char == "/" and nxt == "/":
-                state = "line"
-                out.append("  ")
-                index += 2
-                continue
-            if char == "/" and nxt == "*":
-                state = "block"
-                out.append("  ")
-                index += 2
-                continue
-            if char in "'\"`":
-                state = char
-            out.append(char)
-        elif state == "line":
-            if char == "\n":
-                state = ""
-                out.append("\n")
-            else:
-                out.append(" ")
-        elif state == "block":
-            if char == "*" and nxt == "/":
-                state = ""
-                out.append("  ")
-                index += 2
-                continue
-            out.append("\n" if char == "\n" else " ")
-        else:  # inside a string or template literal
-            if char == "\\":
-                out.append(char)
-                if nxt:
-                    out.append(nxt)
-                    index += 2
-                    continue
-            elif char == state or (char == "\n" and state != "`"):
-                # An unterminated ' or " string ends at the line, the way the
-                # parser it was written for would have rejected it anyway.
-                state = ""
-                out.append(char)
-            else:
-                out.append(char)
-        index += 1
-    return "".join(out)
+    stripped, _ = _scan_js(source, strip_comments=True)
+    return stripped
 
 
-def _in_template_expression(text: str, lit_start: int, offset: int) -> bool:
-    """True when ``offset`` inside a template literal sits inside ``${...}``."""
-    depth = 0
-    quote = ""
-    index = lit_start + 1
-    while index < offset:
-        ch = text[index]
-        if quote:
-            if ch == "\\":
-                index += 2
-                continue
-            if ch == quote:
-                quote = ""
-        elif depth > 0:
-            if ch in "'\"`":
-                quote = ch
-            elif ch == "{":
-                depth += 1
-            elif ch == "}":
-                depth -= 1
-        elif ch == "\\":
-            index += 2
-            continue
-        elif ch == "$" and index + 1 < offset and text[index + 1] == "{":
-            depth = 1
-            index += 2
-            continue
-        index += 1
-    return depth > 0
+def _js_string_spans(text: str) -> list[tuple[int, int]]:
+    """Return sorted ``(start, end)`` spans of JS string and literal template chunks."""
+    _, spans = _scan_js(text, collect_spans=True)
+    return spans
+
+
+def _enclosing_span(offset: int, spans: list[tuple[int, int]]) -> tuple[int, int] | None:
+    """Return the ``(start, end)`` span enclosing ``offset``, or ``None``."""
+    idx = bisect_right(spans, (offset + 1, 0))
+    if idx > 0:
+        start, end = spans[idx - 1]
+        if start <= offset < end:
+            return start, end
+    return None
 
 
 def _is_non_bracket_string_literal(
-    text: str, offset: int, literals: list[re.Match[str]]
+    text: str, offset: int, spans: list[tuple[int, int]]
 ) -> bool:
-    for lit in literals:
-        if lit.start() <= offset < lit.end():
-            if lit.group(1) == "`" and _in_template_expression(text, lit.start(), offset):
-                return False
-            before = text[: lit.start()].rstrip()
-            after = text[lit.end() :].lstrip()
-            return not (before.endswith("[") and after.startswith("]"))
-        if lit.start() > offset:
-            break
-    return False
+    span = _enclosing_span(offset, spans)
+    if span is None:
+        return False
+    start, end = span
+    before = text[:start].rstrip()
+    after = text[end:].lstrip()
+    return not (before.endswith("[") and after.startswith("]"))
 
 
 def _js_compat_fallback(text: str, offset: int, token: str) -> bool:
@@ -2774,7 +3022,7 @@ def match_js_source(
     is_minified = minified_only or looks_minified_js(path, text)
     has_ws_context = bool(_JS_CONTEXT_RE.search(text))
     has_device_field_context: bool | None = None
-    literals: list[re.Match[str]] | None = None
+    spans: list[tuple[int, int]] | None = None
 
     findings: list[Finding] = []
     for rule in rules:
@@ -2806,20 +3054,20 @@ def match_js_source(
                         )
                     if not has_device_field_context:
                         continue
-                    if literals is None:
-                        literals = list(_JS_STRING_LITERAL_RE.finditer(text))
+                    if spans is None:
+                        spans = _js_string_spans(text)
                 for hit in _js_token_re(token).finditer(text):
                     if is_field:
-                        if _is_non_bracket_string_literal(text, hit.start(), literals or []):
+                        if _is_non_bracket_string_literal(text, hit.start(), spans or []):
                             continue
                         prefix = text[max(0, hit.start() - 40) : hit.start()]
                         if _JS_HASS_RECEIVER_RE.search(prefix):
                             continue
                         if _js_compat_fallback(text, hit.start(), token):
                             continue
-                    if literals is None:
-                        literals = list(_JS_STRING_LITERAL_RE.finditer(text))
-                    evidence = _js_registry_use(text, token, literals)
+                    if spans is None:
+                        spans = _js_string_spans(text)
+                    evidence = _js_registry_use(text, token, spans)
                     offset = evidence.start("token") if evidence else hit.start()
                     uncertainty = (
                         ""
@@ -2866,7 +3114,7 @@ def match_js_source(
 
 
 def _js_registry_use(
-    text: str, token: str, literals: list[re.Match[str]] | None = None
+    text: str, token: str, spans: list[tuple[int, int]] | None = None
 ) -> re.Match[str] | None:
     """Recognise a direct WS send or a field read in an immediate list callback."""
     ws = r"""\.(?:callWS|sendMessagePromise)\s*\(\s*\{\s*(?:type|["']type["'])\s*:\s*"""
@@ -2880,12 +3128,16 @@ def _js_registry_use(
             rf"(?P=devices)\.(?:filter|find|map|some|every)\(\s*\(?(?P<device>{identifier})"
             rf"\)?\s*=>\s*(?P=device)\.(?P<token>{re.escape(token)})(?![\w$])"
         )
-    if literals is None:
-        literals = list(_JS_STRING_LITERAL_RE.finditer(text))
-    return next((
-        hit for hit in re.finditer(pattern, text)
-        if not any(literal.start() <= hit.start() < literal.end() for literal in literals)
-    ), None)
+    if spans is None:
+        spans = _js_string_spans(text)
+    return next(
+        (
+            hit
+            for hit in re.finditer(pattern, text)
+            if _enclosing_span(hit.start(), spans) is None
+        ),
+        None,
+    )
 
 
 def dedupe_js_findings(findings: list[Finding]) -> list[Finding]:
@@ -3230,23 +3482,18 @@ def _import_fallback_guards(
                     and isinstance(fallback_pair[1], ast.Constant)
                     and fallback_pair[1].value is False
                 ):
-                    # Any other statement in handler.body must only be an ImportFrom.
-                    if all(
-                        stmt is fallback_stmt or isinstance(stmt, ast.ImportFrom)
-                        for stmt in handler.body
+                    fb_target = (
+                        fallback_stmt.targets[0]
+                        if isinstance(fallback_stmt, ast.Assign)
+                        else fallback_stmt.target
+                    )
+                    new_name = modern.asname or modern.name
+                    if (
+                        set(bindings.get(flag_name, ())) == {flag_target, fb_target}
+                        and _identical_alias_target(new_name, bindings, parents)
+                        == f"{modern_module}.{modern_symbol}"
                     ):
-                        fb_target = (
-                            fallback_stmt.targets[0]
-                            if isinstance(fallback_stmt, ast.Assign)
-                            else fallback_stmt.target
-                        )
-                        new_name = modern.asname or modern.name
-                        if (
-                            set(bindings.get(flag_name, ())) == {flag_target, fb_target}
-                            and _identical_alias_target(new_name, bindings, parents)
-                            == f"{modern_module}.{modern_symbol}"
-                        ):
-                            flags[flag_name] = new_name
+                        flags[flag_name] = new_name
     return flags, none_guards
 
 

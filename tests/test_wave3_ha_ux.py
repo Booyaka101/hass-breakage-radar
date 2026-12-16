@@ -1049,3 +1049,173 @@ process.stdout.write(el.shadowRoot.innerHTML);
     assert proc.returncode == 0, proc.stderr
     assert "Target release: <strong>Not set</strong>" in proc.stdout
     assert "Target release: <strong>2027.6</strong>" not in proc.stdout
+
+
+def test_panel_ux_improvements_ws_scan_errors_and_repairs_draft_polish(repo_root):
+    from custom_components.breakage_radar.panel import build_ws_report_payload
+    from custom_components.breakage_radar.repairs import build_issue_draft
+
+    # 1. panel.py surfaces non-empty scan_errors
+    coord = SimpleNamespace(
+        data={"details": [], "upgrade_preview": {"status": "incomplete"}},
+        log_correlator=None,
+        is_scanning=False,
+        last_update_success=True,
+        last_error=None,
+        scan_errors={"cards": "Card directory unreadable", "integrations": ""},
+        index_url="https://example.invalid/index.json",
+    )
+    ws_payload = build_ws_report_payload(SimpleNamespace(data={}), None, coord)
+    assert ws_payload["scan_errors"] == {"cards": "Card directory unreadable"}
+
+    # 2. repairs.py sanitizes triple backticks and notes > MAX_DRAFT_FINDINGS
+    many_details = [
+        {
+            "domain": "sample_comp",
+            "kind": "integration",
+            "rule_id": f"rule-{i}",
+            "breaks_in": "2027.5",
+            "file": "custom_components/sample_comp/init.py",
+            "line": i + 1,
+            "message": "bad ```code``` block" if i == 0 else f"msg {i}",
+        }
+        for i in range(7)
+    ]
+    draft = build_issue_draft({"details": many_details}, "sample_comp", "integration", "2027.5")
+    assert "```" not in draft
+    assert "'''code'''" in draft
+    assert "...and 2 more findings" in draft
+
+    # 3. Node tests for panel.js UX improvements
+    js_path = repo_root / "custom_components" / "breakage_radar" / "frontend" / "breakage-radar-panel.js"
+    driver = """
+const fs = require("fs");
+let registeredCtor = null;
+global.HTMLElement = class {
+  attachShadow() {
+    this.shadowRoot = {
+      innerHTML: "",
+      getElementById() { return null; },
+      querySelectorAll() { return []; },
+    };
+    return this.shadowRoot;
+  }
+};
+global.customElements = {
+  get() { return undefined; },
+  define(_name, ctor) { registeredCtor = ctor; },
+};
+eval(fs.readFileSync(process.env.PANEL_JS, "utf8"));
+
+// A: Initial error state renders retry card and omits all-zero stats
+const errEl = new registeredCtor();
+errEl._error = "WS failed";
+errEl._render();
+const errHtml = errEl.shadowRoot.innerHTML;
+
+// B: Truncation, semantic badges, next_step, options hints, live filter count, empty filter reset, scrubDraftText
+const okEl = new registeredCtor();
+okEl._remoteProvenanceOpen = true;
+okEl._filters.search = "nonexistent-filter-term";
+okEl._payload = {
+  configured: true,
+  has_report: true,
+  is_scanning: false,
+  last_update_success: true,
+  scan_errors: { cards: "Permission denied on www/community" },
+  report: {
+    total_findings: 250,
+    details_truncated: true,
+    details: [
+      {
+        domain: "my_comp",
+        kind: "integration",
+        when: "imminent",
+        breaks_in: "2027.5",
+        file: "custom_components/my_comp/init.py",
+        line: 10,
+        rule_id: "r1",
+        message: "Uses deprecated API",
+      },
+    ],
+    scan_coverage: {
+      cards: {
+        components: {
+          "remote-card": {
+            status: "clean",
+            verification_source: "github_archive",
+            remote_repo: "owner/remote-card",
+            remote_ref: "1.0.0",
+          },
+        },
+      },
+    },
+  },
+  upgrade_preview: {
+    target_release: "",
+    status: "action_needed_incomplete",
+    coverage_state: "limited",
+    next_step: "review_unchecked_files",
+    coverage_counts: { locally_checked: 1, partial_local: 1, public_index_only: 1, not_checked: 1 },
+    unchecked_details: [
+      { kind: "cards", name: "c1", state: "public_index_only", reason: "ok", index_match: "hash_match", has_local_source: true },
+      { kind: "cards", name: "c2", state: "not_checked", reason: "individual files over the byte limit", index_match: "hash_mismatch", has_local_source: true },
+      { kind: "cards", name: "c3", state: "not_checked", reason: "none", index_match: "none", has_local_source: true },
+    ],
+  },
+};
+okEl._render();
+const okHtml = okEl.shadowRoot.innerHTML;
+
+// C: Non-empty table scroll, busy disabled buttons, Starting scan..., Copied!
+okEl._filters.search = "";
+okEl._busyAction = "button.press";
+okEl._copiedKey = "integration:my_comp";
+okEl._render();
+const busyHtml = okEl.shadowRoot.innerHTML;
+const scrubbed = scrubDraftText("Bearer secret_token_12345 sk-1234567890abcdef1234 /home/alice/config/custom_components/x/a.py");
+
+process.stdout.write(JSON.stringify({ errHtml, okHtml, busyHtml, scrubbed }));
+"""
+    proc = subprocess.run(
+        ["node", "-e", driver],
+        env={**os.environ, "PANEL_JS": str(js_path)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    out = json.loads(proc.stdout)
+
+    err_html = out["errHtml"]
+    assert "retry-card" in err_html
+    assert 'data-action="retry-fetch"' in err_html
+    assert "Installed integrations" not in err_html
+    assert "No compatibility findings reported." not in err_html
+
+    ok_html = out["okHtml"]
+    assert "Local scan issues: Permission denied on www/community" in ok_html
+    assert "Showing the first 1 of 250 findings" in ok_html
+    assert "Configure in Options" in ok_html
+    assert "Next step:" in ok_html
+    assert "Review coverage gaps below before upgrading" in ok_html
+    assert "Adjust scan limits or GitHub source in Options" in ok_html
+    assert '<span class="badge badge-info">Public source verified (hash match)</span>' in ok_html
+    assert '<span class="badge badge-warn">Public index: hash mismatch</span>' in ok_html
+    assert '<span class="badge badge-muted">Public index: no match</span>' in ok_html
+    assert 'role="status" aria-live="polite">Showing 0 of 1 findings' in ok_html
+    assert 'data-action="reset-filters"' in ok_html
+    assert '<h2 class="section-title">Compatibility findings</h2>' in ok_html
+    assert '<div class="table-wrap table-scroll" tabindex="0">' not in ok_html  # empty filtered state
+    assert '<details class="remote-provenance" open>' in ok_html
+
+    busy_html = out["busyHtml"]
+    assert '<div class="table-wrap table-scroll" tabindex="0">' in busy_html
+    assert "Starting scan..." in busy_html
+    assert ">Copied!</button>" in busy_html
+    assert 'data-action="snooze" data-domain="my_comp" aria-label="Snooze my_comp for 30 days" disabled' in busy_html
+
+    scrubbed = out["scrubbed"]
+    assert "secret_token_12345" not in scrubbed
+    assert "sk-1234567890abcdef1234" not in scrubbed
+    assert "/home/alice" not in scrubbed

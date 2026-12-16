@@ -340,3 +340,28 @@ def test_setup_removes_retired_last_complete_check_entity(monkeypatch):
     monkeypatch.setattr(er, "async_get", lambda hass: FakeRegistry())
     _remove_retired_entities(SimpleNamespace(), entry)
     assert removed == ["sensor.breakage_radar_last_full_local_scan"]
+
+
+def test_upgrade_preview_sensor_dedupes_hash_mismatch_and_keeps_advice():
+    from custom_components.breakage_radar.sensor import UpgradePreviewSensor
+
+    long_reason = (
+        "4/8 files checked. 4 extra minified bundles not in the GitHub release "
+        "(leaflet.js.gz, leaflet.toolbar.min.js); remove leftover files or reinstall the card. "
+        "Public index hash mismatch (local files differ)"
+    )
+    rows = [
+        {
+            "kind": "cards",
+            "name": "weather-radar-card",
+            "state": "partial_local",
+            "reason": long_reason,
+            "index_match": "hash_mismatch",
+        }
+    ]
+    sensor = preview_sensor(UpgradePreviewSensor, {"unchecked_details": rows})
+    attrs = sensor.extra_state_attributes
+    val = attrs["unchecked_1"]
+    assert "remove leftover files or reinstall the card" in val
+    assert val.lower().count("hash mismatch") == 1
+    assert "Installed files do not match the public index hash." not in val

@@ -1455,3 +1455,65 @@ def test_confirmed_fix_pr_is_kept_when_upstream_still_applies(monkeypatch):
     }
     assert annotate(records, rules, current_version=NOW) == 1
     assert asked == ["async_get_device"]
+
+
+def test_pr_replacement_context_without_deprecation_word_and_for_later_dismissal(
+    monkeypatch,
+):
+    migrate_pr = {
+        "number": 88,
+        "html_url": "https://github.com/a/one/pull/88",
+        "state": "closed",
+        "merged_at": "2026-11-01T00:00:00Z",
+        "title": "Migrate get_astral_location",
+        "body": "Uses get_astral_observer instead of get_astral_location.",
+    }
+    monkeypatch.setattr("tools.upstream._api", lambda path, **kwargs: {"items": [migrate_pr]})
+    found_pr = find_fix_pr(
+        "a/one", "get_astral_location", current_version="2027.1", token="x"
+    )
+    assert found_pr is not None
+    assert found_pr["number"] == 88
+
+    # Without replacement/deprecation cues near the term, a PR with no deprecation signal stays rejected.
+    unrelated_pr = {
+        **migrate_pr,
+        "number": 89,
+        "body": "Refactors get_astral_location helper.",
+    }
+    monkeypatch.setattr("tools.upstream._api", lambda path, **kwargs: {"items": [unrelated_pr]})
+    assert find_fix_pr("a/one", "get_astral_location", current_version="2027.1", token="x") is None
+
+    # "for later HA releases" is not a dismissal, while "**Unrelated, for later:**" and "Note for later:" still are.
+    valid_issue = {
+        "number": 90,
+        "html_url": "https://github.com/a/one/issues/90",
+        "state": "open",
+        "title": "Update integration compatibility",
+        "body": "Fix deprecated via_device usage for later HA releases (removed in 2027.8).",
+    }
+    monkeypatch.setattr("tools.upstream._api", lambda path, **kwargs: {"items": [valid_issue]})
+    found_issue = find_report("a/one", "via_device", current_version="2027.1", token="x")
+    assert found_issue is not None
+    assert found_issue["number"] == 90
+
+    for idx, dismissed_body in enumerate(
+        (
+            "Bug details.\n**Unrelated, for later:** HA warns that via_device is deprecated in 2027.8.",
+            "Bug details.\nNote for later: HA warns that via_device is deprecated in 2027.8.",
+        ),
+        start=91,
+    ):
+        dismissed_issue = {
+            "number": idx,
+            "html_url": f"https://github.com/a/one/issues/{idx}",
+            "state": "open",
+            "title": "Unrelated bug report",
+            "body": dismissed_body,
+        }
+        monkeypatch.setattr(
+            "tools.upstream._api",
+            lambda path, _it=dismissed_issue, **kwargs: {"items": [_it]},
+        )
+        assert find_report("a/one", "via_device", current_version="2027.1", token="x") is None
+
