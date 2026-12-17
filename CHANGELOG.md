@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.30.0b6 - 2026-12-17
+
+- **Sidebar panel Deadline column wrapping (`custom_components/breakage_radar/frontend/breakage-radar-panel.js`)**: Prevent Deadline badges and release labels (`Unconfirmed`, `upcoming`, etc.) from splitting mid-word under narrow auto-table sizing by adding `unconfirmed` to `WHEN_LABELS`, applying `badge-nowrap`, replacing `.badge` `overflow-wrap: anywhere` with `break-word`, adding `white-space: nowrap; overflow-wrap: normal;` to `.release-num`, and keeping desktop `.findings-table` Deadline cells single-line above `760px`. (#141, #142)
+
 ## 1.30.0b5 - 2026-12-16
 
 - **Import fallback guards, JS scanner, & upstream filters (`tools/rules_engine.py`, `custom_components/breakage_radar/rules_engine.py`, `tools/upstream.py`)**: Bump `ENGINE_VERSION` to `29`; allow helper definitions and extra logger statements inside `except ImportError:` fallback guards (`solcast_solar` `dampen.py` false-positive regression), replace regex-based JS string literal detection with a single-pass stateful JS scanner (`_scan_js`) shared by comment stripping and string-span filtering so 26 true positives dropped in `v1.30.0b4` are restored without reintroducing string/comment false positives, allow upstream PRs carrying local replacement context in titles, and tighten `for later` dismissal matching. (#136, #140)

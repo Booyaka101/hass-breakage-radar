@@ -16,6 +16,7 @@ const WHEN_LABELS = {
   imminent: "Imminent",
   upcoming: "Upcoming",
   unscheduled: "Unscheduled",
+  unconfirmed: "Unconfirmed",
 };
 
 const COVERAGE_STATE_META = {
@@ -638,7 +639,7 @@ class BreakageRadarPanel extends HTMLElement {
             </td>
             <td data-label="Deadline">
               <div class="release-cell">
-                <span class="badge ${whenClass}">${escapeHtml(WHEN_LABELS[when] || when)}</span>
+                <span class="badge ${whenClass} badge-nowrap">${escapeHtml(WHEN_LABELS[when] || when)}</span>
                 <span class="release-num">${escapeHtml(item.breaks_in || "Unknown")}</span>
               </div>
             </td>
@@ -846,7 +847,7 @@ class BreakageRadarPanel extends HTMLElement {
           font-weight: 500;
           line-height: 1.35;
           max-width: 100%;
-          overflow-wrap: anywhere;
+          overflow-wrap: break-word;
           background: var(--secondary-background-color, rgba(127, 127, 127, 0.14));
         }
         .badge-error {
@@ -922,6 +923,8 @@ class BreakageRadarPanel extends HTMLElement {
         }
         .release-num {
           font-weight: 600;
+          white-space: nowrap;
+          overflow-wrap: normal;
         }
         .file-loc code {
           display: inline-block;
@@ -1047,10 +1050,18 @@ class BreakageRadarPanel extends HTMLElement {
         }
         .badge-nowrap {
           white-space: nowrap;
+          overflow-wrap: normal;
         }
         .coverage-table td:first-child {
           min-width: 150px;
           overflow-wrap: anywhere;
+        }
+        @container radar-root (width >= 760px) {
+          .findings-table th:nth-child(2),
+          .findings-table td[data-label="Deadline"] {
+            white-space: nowrap;
+            width: 1%;
+          }
         }
         @container radar-root (width < 960px) {
           th, td {
