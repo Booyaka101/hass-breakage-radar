@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-16T03:20:35Z",
+  "generated_utc": "2026-12-17T03:20:01Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "9196249633748ed54aedc5e1c6d94dbfd4c4d3c6170b20d61986c8d8a5cb18f5",
+  "core_tarball_sha256": "2977b70b6c5336bd666beb73e7ce84cc380cf49bdef02a7a0bf7e6b63c22c42f",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
     "total": 637,
     "future": 599,
     "matchable_future": 518,
-    "core_files_scanned": 11310,
+    "core_files_scanned": 11314,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
@@ -941,7 +941,7 @@
           "uv": "0.13.13",
           "webrtc-models": "0.3.0",
           "yarl": "1.25.1",
-          "zeroconf": "0.154.0"
+          "zeroconf": "0.154.1"
         }
       },
       "expired": false,
@@ -4302,13 +4302,13 @@
       "symbol": "does not provide device info for its ScannerEntity device tracker, it should pro...",
       "message": "does not provide device info for its ScannerEntity device tracker, it should provide device info with the MAC address of the tracked device in its connections, or an empty DeviceInfo() if the tracker should not have a device",
       "breaks_in": "2027.11",
-      "source": "homeassistant/components/device_tracker/entity.py:645",
+      "source": "homeassistant/components/device_tracker/entity.py:644",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/entity.py#L645"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/entity.py#L644"
     },
     {
       "id": "core-prose-returns-a-json-object-from-a-tool-which-is-deprecated-return-a-toolresult-inst",
@@ -14227,5 +14227,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-16T03:20:36Z"
+  "blog_merged_utc": "2026-12-17T03:20:02Z"
 }
