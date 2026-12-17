@@ -1051,6 +1051,41 @@ process.stdout.write(el.shadowRoot.innerHTML);
     assert "Target release: <strong>2027.6</strong>" not in proc.stdout
 
 
+def _run_panel_node(repo_root, body_js: str) -> str:
+    """Evaluate breakage-radar-panel.js under a minimal Node DOM stub and run body_js."""
+    js_path = (
+        repo_root / "custom_components" / "breakage_radar" / "frontend" / "breakage-radar-panel.js"
+    )
+    harness = """
+const fs = require("fs");
+let registeredCtor = null;
+global.HTMLElement = class {
+  attachShadow() {
+    this.shadowRoot = {
+      innerHTML: "",
+      getElementById() { return null; },
+      querySelectorAll() { return []; },
+    };
+    return this.shadowRoot;
+  }
+};
+global.customElements = {
+  get() { return undefined; },
+  define(_name, ctor) { registeredCtor = ctor; },
+};
+eval(fs.readFileSync(process.env.PANEL_JS, "utf8"));
+""" + body_js
+    proc = subprocess.run(
+        ["node", "-e", harness],
+        env={**os.environ, "PANEL_JS": str(js_path)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    return proc.stdout
+
+
 def test_panel_ux_improvements_ws_scan_errors_and_repairs_draft_polish(repo_root):
     from custom_components.breakage_radar.panel import build_ws_report_payload
     from custom_components.breakage_radar.repairs import build_issue_draft
@@ -1087,26 +1122,9 @@ def test_panel_ux_improvements_ws_scan_errors_and_repairs_draft_polish(repo_root
     assert "...and 2 more findings" in draft
 
     # 3. Node tests for panel.js UX improvements
-    js_path = repo_root / "custom_components" / "breakage_radar" / "frontend" / "breakage-radar-panel.js"
-    driver = """
-const fs = require("fs");
-let registeredCtor = null;
-global.HTMLElement = class {
-  attachShadow() {
-    this.shadowRoot = {
-      innerHTML: "",
-      getElementById() { return null; },
-      querySelectorAll() { return []; },
-    };
-    return this.shadowRoot;
-  }
-};
-global.customElements = {
-  get() { return undefined; },
-  define(_name, ctor) { registeredCtor = ctor; },
-};
-eval(fs.readFileSync(process.env.PANEL_JS, "utf8"));
-
+    out_raw = _run_panel_node(
+        repo_root,
+        """
 // A: Initial error state renders retry card and omits all-zero stats
 const errEl = new registeredCtor();
 errEl._error = "WS failed";
@@ -1176,16 +1194,9 @@ const busyHtml = okEl.shadowRoot.innerHTML;
 const scrubbed = scrubDraftText("Bearer secret_token_12345 sk-1234567890abcdef1234 /home/alice/config/custom_components/x/a.py");
 
 process.stdout.write(JSON.stringify({ errHtml, okHtml, busyHtml, scrubbed }));
-"""
-    proc = subprocess.run(
-        ["node", "-e", driver],
-        env={**os.environ, "PANEL_JS": str(js_path)},
-        capture_output=True,
-        text=True,
-        check=False,
+""",
     )
-    assert proc.returncode == 0, proc.stderr
-    out = json.loads(proc.stdout)
+    out = json.loads(out_raw)
 
     err_html = out["errHtml"]
     assert "retry-card" in err_html
@@ -1219,3 +1230,50 @@ process.stdout.write(JSON.stringify({ errHtml, okHtml, busyHtml, scrubbed }));
     assert "secret_token_12345" not in scrubbed
     assert "sk-1234567890abcdef1234" not in scrubbed
     assert "/home/alice" not in scrubbed
+
+
+def test_panel_deadline_column_does_not_split_words(repo_root):
+    """Deadline badges and release tags keep single words on one line (#141)."""
+    js_path = (
+        repo_root / "custom_components" / "breakage_radar" / "frontend" / "breakage-radar-panel.js"
+    )
+    js_text = js_path.read_text(encoding="utf-8")
+    assert 'unconfirmed: "Unconfirmed"' in js_text
+    assert ".badge-nowrap {\n          white-space: nowrap;\n          overflow-wrap: normal;" in js_text
+    assert ".release-num {\n          font-weight: 600;\n          white-space: nowrap;\n          overflow-wrap: normal;" in js_text
+    assert '@container radar-root (width >= 760px)' in js_text
+    assert '.findings-table td[data-label="Deadline"]' in js_text
+
+    rendered = _run_panel_node(
+        repo_root,
+        """
+const el = new registeredCtor();
+el._payload = {
+  configured: true,
+  has_report: true,
+  is_scanning: false,
+  last_update_success: true,
+  report: {
+    details: [
+      {
+        domain: "solcast_solar",
+        kind: "integration",
+        when: "unconfirmed",
+        breaks_in: "upcoming",
+        file: "custom_components/solcast_solar/very_long_module_name_with_path/coordinator.py",
+        line: 88,
+        rule_id: "very-long-rule-identifier-name",
+        message: "A very wide compatibility finding description that fills horizontal table space across the row",
+      },
+    ],
+  },
+  upgrade_preview: { target_release: "2027.8", status: "action_needed" },
+};
+el._render();
+process.stdout.write(el.shadowRoot.innerHTML);
+""",
+    )
+    assert '<span class="badge badge-info badge-nowrap">Unconfirmed</span>' in rendered
+    assert '<span class="release-num">upcoming</span>' in rendered
+    assert '<option value="unconfirmed"' in rendered
+
