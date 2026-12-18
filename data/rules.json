@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-17T03:20:01Z",
+  "generated_utc": "2026-12-18T03:21:25Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "2977b70b6c5336bd666beb73e7ce84cc380cf49bdef02a7a0bf7e6b63c22c42f",
+  "core_tarball_sha256": "823fcd58b59202a1017ecde3fc3729b4033ef51873cd4197aa8338a3f1f9b5e7",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 637,
-    "future": 599,
+    "total": 641,
+    "future": 603,
     "matchable_future": 518,
-    "core_files_scanned": 11314,
+    "core_files_scanned": 11329,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
     "retained": 15,
-    "from_core_ast": 587,
+    "from_core_ast": 591,
     "from_manual": 50,
     "from_blog": 0
   },
@@ -150,13 +150,13 @@
       "symbol": "ConfigEntries.async_update_issues",
       "message": "Home Assistant raises a repair issue, and the configuration it reports stops working in Home Assistant 2025.11.",
       "breaks_in": "2025.11",
-      "source": "homeassistant/config_entries.py:3485",
+      "source": "homeassistant/config_entries.py:3525",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3485"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3525"
     },
     {
       "id": "core-prose-chatlog-async-update-llm-data",
@@ -178,13 +178,13 @@
       "symbol": "creates a config entry when another entry with the same unique ID exists",
       "message": "creates a config entry when another entry with the same unique ID exists",
       "breaks_in": "2026.3",
-      "source": "homeassistant/config_entries.py:1966",
+      "source": "homeassistant/config_entries.py:2006",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L1966"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L2006"
     },
     {
       "id": "python-stdlib-aifc",
@@ -897,7 +897,7 @@
           "jinja2": "3.1.6",
           "lru-dict": "1.4.1",
           "matter-ble-proxy": "0.7.1",
-          "matter-python-client": "1.6.1",
+          "matter-python-client": "1.6.2",
           "meteorjson": "3.13.0",
           "meteorjson-orjson": "0.1.0",
           "mutagen": "1.48.1",
@@ -2485,13 +2485,13 @@
       "symbol": "deprecated_ping_action",
       "message": "`zwave_js` raises the `deprecated_ping_action` repair issue, and the configuration it reports stops working in Home Assistant 2027.6.",
       "breaks_in": "2027.6",
-      "source": "homeassistant/components/zwave_js/services.py:954",
+      "source": "homeassistant/components/zwave_js/services.py:956",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/services.py#L954"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/services.py#L956"
     },
     {
       "id": "core-prose-sets-a-conversation-agent-that-is-not-a-conversation-entity-convert-the-convers",
@@ -2598,6 +2598,34 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ephember/climate.py#L120"
     },
     {
+      "id": "core-issue-iperf3-deprecated-yaml-2027.7",
+      "kind": "issue",
+      "symbol": "deprecated_yaml",
+      "message": "`iperf3` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/iperf3/issue.py:20",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/iperf3/issue.py#L20"
+    },
+    {
+      "id": "core-issue-iperf3-deprecated-yaml-import-issue-error-2027.7",
+      "kind": "issue",
+      "symbol": "deprecated_yaml_import_issue_error",
+      "message": "`iperf3` raises the `deprecated_yaml_import_issue_error` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/iperf3/issue.py:36",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/iperf3/issue.py#L36"
+    },
+    {
       "id": "core-issue-izone-deprecated-yaml-2027.7",
       "kind": "issue",
       "symbol": "deprecated_yaml",
@@ -2652,6 +2680,34 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/nextdns/switch.py#L651"
+    },
+    {
+      "id": "core-issue-smartthings-deprecated-button-event-2027.7",
+      "kind": "issue",
+      "symbol": "deprecated_button_event",
+      "message": "`smartthings` raises the `deprecated_button_event` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/smartthings/__init__.py:377",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/smartthings/__init__.py#L377"
+    },
+    {
+      "id": "core-issue-tank-utility-deprecated-yaml-2027.7",
+      "kind": "issue",
+      "symbol": "deprecated_yaml",
+      "message": "`tank_utility` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/tank_utility/sensor.py:83",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tank_utility/sensor.py#L83"
     },
     {
       "id": "core-issue-zwave-js-async-check-deprecated-mains-disconnected-repair-async-do-check-2027.7",
@@ -2887,7 +2943,7 @@
       "symbol": "ATTR_VIA_DEVICE",
       "message": "ATTR_VIA_DEVICE imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8. Import it from via_device instead.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:400",
+      "source": "homeassistant/const.py:402",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -2903,7 +2959,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L400"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L402"
     },
     {
       "id": "core-import-const-concentration-grams-per-cubic-meter",
@@ -2911,7 +2967,7 @@
       "symbol": "CONCENTRATION_GRAMS_PER_CUBIC_METER",
       "message": "CONCENTRATION_GRAMS_PER_CUBIC_METER imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:830",
+      "source": "homeassistant/const.py:832",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -2926,7 +2982,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L830"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L832"
     },
     {
       "id": "core-import-const-concentration-micrograms-per-cubic-foot",
@@ -2934,7 +2990,7 @@
       "symbol": "CONCENTRATION_MICROGRAMS_PER_CUBIC_FOOT",
       "message": "CONCENTRATION_MICROGRAMS_PER_CUBIC_FOOT imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:839",
+      "source": "homeassistant/const.py:841",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -2949,7 +3005,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L839"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L841"
     },
     {
       "id": "core-import-const-concentration-micrograms-per-cubic-meter",
@@ -2957,7 +3013,7 @@
       "symbol": "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
       "message": "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:836",
+      "source": "homeassistant/const.py:838",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -2972,7 +3028,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L836"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L838"
     },
     {
       "id": "core-import-const-concentration-milligrams-per-cubic-meter",
@@ -2980,7 +3036,7 @@
       "symbol": "CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER",
       "message": "CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:833",
+      "source": "homeassistant/const.py:835",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -2995,7 +3051,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L833"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L835"
     },
     {
       "id": "core-import-const-concentration-parts-per-billion",
@@ -3003,7 +3059,7 @@
       "symbol": "CONCENTRATION_PARTS_PER_BILLION",
       "message": "CONCENTRATION_PARTS_PER_BILLION imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:848",
+      "source": "homeassistant/const.py:850",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3018,7 +3074,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L848"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L850"
     },
     {
       "id": "core-import-const-concentration-parts-per-cubic-meter",
@@ -3026,7 +3082,7 @@
       "symbol": "CONCENTRATION_PARTS_PER_CUBIC_METER",
       "message": "CONCENTRATION_PARTS_PER_CUBIC_METER imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8. Import it from p/m³ instead.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:842",
+      "source": "homeassistant/const.py:844",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3042,7 +3098,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L842"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L844"
     },
     {
       "id": "core-import-const-concentration-parts-per-million",
@@ -3050,7 +3106,7 @@
       "symbol": "CONCENTRATION_PARTS_PER_MILLION",
       "message": "CONCENTRATION_PARTS_PER_MILLION imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:845",
+      "source": "homeassistant/const.py:847",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3065,7 +3121,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L845"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L847"
     },
     {
       "id": "core-prose-assigns-an-existing-device-to-a-different-config-subentry-by-calling-async-get",
@@ -4344,7 +4400,7 @@
       "symbol": "ATTR_CONFIGURATION_URL",
       "message": "ATTR_CONFIGURATION_URL imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12. Import it from configuration_url instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:387",
+      "source": "homeassistant/const.py:389",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4360,7 +4416,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L387"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L389"
     },
     {
       "id": "core-import-const-attr-connections",
@@ -4368,7 +4424,7 @@
       "symbol": "ATTR_CONNECTIONS",
       "message": "ATTR_CONNECTIONS imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12. Import it from connections instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:390",
+      "source": "homeassistant/const.py:392",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4384,7 +4440,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L390"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L392"
     },
     {
       "id": "core-import-const-attr-default-name",
@@ -4392,7 +4448,7 @@
       "symbol": "ATTR_DEFAULT_NAME",
       "message": "ATTR_DEFAULT_NAME imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12. Import it from default_name instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:391",
+      "source": "homeassistant/const.py:393",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4408,7 +4464,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L391"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L393"
     },
     {
       "id": "core-import-const-attr-hw-version",
@@ -4416,7 +4472,7 @@
       "symbol": "ATTR_HW_VERSION",
       "message": "ATTR_HW_VERSION imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12. Import it from hw_version instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:392",
+      "source": "homeassistant/const.py:394",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4432,7 +4488,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L392"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L394"
     },
     {
       "id": "core-import-const-attr-identifiers",
@@ -4440,7 +4496,7 @@
       "symbol": "ATTR_IDENTIFIERS",
       "message": "ATTR_IDENTIFIERS imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12. Import it from identifiers instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:393",
+      "source": "homeassistant/const.py:395",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4456,7 +4512,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L393"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L395"
     },
     {
       "id": "core-import-const-attr-manufacturer",
@@ -4464,7 +4520,7 @@
       "symbol": "ATTR_MANUFACTURER",
       "message": "ATTR_MANUFACTURER imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12. Import it from manufacturer instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:394",
+      "source": "homeassistant/const.py:396",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4480,7 +4536,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L394"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L396"
     },
     {
       "id": "core-import-const-attr-model",
@@ -4488,7 +4544,7 @@
       "symbol": "ATTR_MODEL",
       "message": "ATTR_MODEL imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12. Import it from model instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:395",
+      "source": "homeassistant/const.py:397",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4504,7 +4560,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L395"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L397"
     },
     {
       "id": "core-import-const-attr-model-id",
@@ -4512,7 +4568,7 @@
       "symbol": "ATTR_MODEL_ID",
       "message": "ATTR_MODEL_ID imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12. Import it from model_id instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:396",
+      "source": "homeassistant/const.py:398",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4528,7 +4584,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L396"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L398"
     },
     {
       "id": "core-import-const-attr-serial-number",
@@ -4536,7 +4592,7 @@
       "symbol": "ATTR_SERIAL_NUMBER",
       "message": "ATTR_SERIAL_NUMBER imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12. Import it from serial_number instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:397",
+      "source": "homeassistant/const.py:399",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4552,7 +4608,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L397"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L399"
     },
     {
       "id": "core-import-const-attr-suggested-area",
@@ -4560,7 +4616,7 @@
       "symbol": "ATTR_SUGGESTED_AREA",
       "message": "ATTR_SUGGESTED_AREA imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12. Import it from suggested_area instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:398",
+      "source": "homeassistant/const.py:400",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4576,7 +4632,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L398"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L400"
     },
     {
       "id": "core-import-const-attr-sw-version",
@@ -4584,7 +4640,7 @@
       "symbol": "ATTR_SW_VERSION",
       "message": "ATTR_SW_VERSION imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12. Import it from sw_version instead.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:399",
+      "source": "homeassistant/const.py:401",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4600,7 +4656,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L399"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L401"
     },
     {
       "id": "core-import-typing-undefined",
@@ -14227,5 +14283,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-17T03:20:02Z"
+  "blog_merged_utc": "2026-12-18T03:21:26Z"
 }
