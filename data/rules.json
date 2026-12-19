@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-18T03:21:25Z",
+  "generated_utc": "2026-12-19T03:20:19Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "823fcd58b59202a1017ecde3fc3729b4033ef51873cd4197aa8338a3f1f9b5e7",
+  "core_tarball_sha256": "1017467778c02a10af0586fd7028c2f5a8bdf1ab1e3aee92696cfb3263f12fca",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 641,
-    "future": 603,
+    "total": 640,
+    "future": 602,
     "matchable_future": 518,
-    "core_files_scanned": 11329,
+    "core_files_scanned": 11330,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
     "retained": 15,
-    "from_core_ast": 591,
+    "from_core_ast": 590,
     "from_manual": 50,
     "from_blog": 0
   },
@@ -804,20 +804,6 @@
       "retain_reason": "core_deleted"
     },
     {
-      "id": "core-issue-homeassistant-helpers-trigger-entity-trigger-py-deprecated-trigger-behavior-202",
-      "kind": "issue",
-      "symbol": "deprecated_trigger_behavior",
-      "message": "Home Assistant raises the `deprecated_trigger_behavior` repair issue, and the configuration it reports stops working in Home Assistant 2027.1.",
-      "breaks_in": "2027.1",
-      "source": "homeassistant/helpers/trigger/entity_trigger.py:70",
-      "origin": "core-ast",
-      "confidence": "medium",
-      "matchable": false,
-      "expired": false,
-      "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/trigger/entity_trigger.py#L70"
-    },
-    {
       "id": "core-package-constraints",
       "kind": "manifest",
       "symbol": "package_constraints.txt",
@@ -888,7 +874,7 @@
           "hass-nabucasa": "2.10.0",
           "hassil": "3.13.1",
           "home-assistant-bluetooth": "2.0.0",
-          "home-assistant-frontend": "20261125.6",
+          "home-assistant-frontend": "20261125.7",
           "home-assistant-intents": "2026.12.1",
           "httpcore": "1.0.9",
           "httpx": "0.28.1",
@@ -938,7 +924,7 @@
           "typing": "1000000000.0.0",
           "ulid-transform": "2.2.9",
           "uuid": "1000000000.0.0",
-          "uv": "0.13.13",
+          "uv": "0.13.14",
           "webrtc-models": "0.3.0",
           "yarl": "1.25.1",
           "zeroconf": "0.154.1"
@@ -2485,13 +2471,13 @@
       "symbol": "deprecated_ping_action",
       "message": "`zwave_js` raises the `deprecated_ping_action` repair issue, and the configuration it reports stops working in Home Assistant 2027.6.",
       "breaks_in": "2027.6",
-      "source": "homeassistant/components/zwave_js/services.py:956",
+      "source": "homeassistant/components/zwave_js/services.py:961",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/services.py#L956"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/services.py#L961"
     },
     {
       "id": "core-prose-sets-a-conversation-agent-that-is-not-a-conversation-entity-convert-the-convers",
@@ -14283,5 +14269,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-18T03:21:26Z"
+  "blog_merged_utc": "2026-12-19T03:20:20Z"
 }
