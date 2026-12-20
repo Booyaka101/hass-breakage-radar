@@ -2942,6 +2942,87 @@ def _is_non_bracket_string_literal(
     return not (before.endswith("[") and after.startswith("]"))
 
 
+_JS_BRACKET_RECV_RE = re.compile(r"""([A-Za-z_$][\w$]*)\s*\[\s*["']$""")
+
+
+def _extract_js_receiver(prefix: str) -> str | None:
+    """Extract the trailing JS receiver chain before a member read in O(n) time."""
+    bracket_match = _JS_BRACKET_RECV_RE.search(prefix)
+    if bracket_match:
+        return bracket_match.group(1)
+
+    i = len(prefix)
+    while i > 0 and prefix[i - 1].isspace():
+        i -= 1
+    if i == 0 or prefix[i - 1] != ".":
+        return None
+    i -= 1
+    if i > 0 and prefix[i - 1] == "?":
+        i -= 1
+
+    segments: list[str] = []
+    while True:
+        while i > 0 and prefix[i - 1].isspace():
+            i -= 1
+        if i == 0:
+            break
+
+        bracket = ""
+        if prefix[i - 1] == "]":
+            close = i - 1
+            open_idx = close - 1
+            while open_idx >= 0 and prefix[open_idx] not in ("\n", "]"):
+                if prefix[open_idx] == "[":
+                    break
+                open_idx -= 1
+            if open_idx < 0 or prefix[open_idx] != "[":
+                break
+            inner = prefix[open_idx + 1 : close]
+            if not inner or len(inner.strip()) > 30:
+                break
+            bracket = "[" + re.sub(r"\s+", "", inner) + "]"
+            i = open_idx
+            while i > 0 and prefix[i - 1].isspace():
+                i -= 1
+
+        ident_end = i
+        while i > 0 and (prefix[i - 1].isalnum() or prefix[i - 1] in ("_", "$")):
+            i -= 1
+        ident_start = i
+        start = ident_start
+        while start < ident_end:
+            ch = prefix[start]
+            if ch.isascii() and (ch.isalpha() or ch in ("_", "$")):
+                break
+            start += 1
+        if start == ident_end:
+            break
+
+        segments.append(prefix[start:ident_end] + bracket)
+        if start > ident_start:
+            break
+
+        sep_end = i
+        while sep_end > 0 and prefix[sep_end - 1].isspace():
+            sep_end -= 1
+        if sep_end > 0 and prefix[sep_end - 1] == ".":
+            sep_end -= 1
+            if sep_end > 0 and prefix[sep_end - 1] == "?":
+                segments.append("?.")
+                i = sep_end - 1
+            else:
+                segments.append(".")
+                i = sep_end
+            continue
+        break
+
+    if not segments:
+        return None
+    if segments[-1] in (".", "?."):
+        segments.pop()
+    return "".join(reversed(segments))
+
+
 def _js_compat_fallback(text: str, offset: int, token: str) -> bool:
     """True when a legacy field read is guarded by a ``config_entry_id``-first fallback."""
     new_field = (
@@ -2950,13 +3031,9 @@ def _js_compat_fallback(text: str, offset: int, token: str) -> bool:
         else "config_entry_id"
     )
     prefix = text[max(0, offset - 80) : offset]
-    recv_match = re.search(
-        r"""(?:([A-Za-z_$][\w$]*(?:\s*\[\s*[^\]\n]{1,30}\s*\])?(?:\s*(?:\?\.\s*|\.\s*)[A-Za-z_$][\w$]*(?:\s*\[\s*[^\]\n]{1,30}\s*\])?)*)\s*(?:\?\.\s*|\.\s*)|([A-Za-z_$][\w$]*)\s*\[\s*["'])$""",
-        prefix,
-    )
-    if not recv_match:
+    recv = _extract_js_receiver(prefix)
+    if not recv:
         return False
-    recv = re.sub(r"\s+", "", recv_match.group(1) or recv_match.group(2))
     recv_pat = re.escape(recv) + r"\s*(?:\?\.\s*|\.\s*)"
     field_pat = recv_pat + new_field + r"\b"
 

@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## Unreleased
+
+- **JS compatibility receiver helper (`tools/rules_engine.py`, `custom_components/breakage_radar/rules_engine.py`)**: Replace the backtracking receiver regex flagged by CodeQL (`py/redos` alerts #1 and #2) inside `_js_compat_fallback()` with a linear-time backward scanner (`_extract_js_receiver()`), verified byte-for-byte against the previous regex output.
+
 ## 1.30.0 - 2026-12-20
 
 - **Sidebar panel Deadline column wrapping (`custom_components/breakage_radar/frontend/breakage-radar-panel.js`)**: Prevent Deadline badges and release labels (`Unconfirmed`, `upcoming`, etc.) from splitting mid-word under narrow auto-table sizing by adding `unconfirmed` to `WHEN_LABELS`, applying `badge-nowrap`, replacing `.badge` `overflow-wrap: anywhere` with `break-word`, adding `white-space: nowrap; overflow-wrap: normal;` to `.release-num`, and keeping desktop `.findings-table` Deadline cells single-line above `760px`. (#141, #142)
