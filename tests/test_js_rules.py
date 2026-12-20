@@ -621,6 +621,28 @@ def test_js_field_rules_skip_non_device_context_string_literals_hass_and_compat(
     }
 
 
+def test_extract_js_receiver_linear_and_edge_cases():
+    import time
+
+    from tools.rules_engine import _extract_js_receiver
+
+    assert _extract_js_receiver("devs[  i + 1  ]?.items[ 'k' ] . ") == "devs[i+1]?.items['k']"
+    assert _extract_js_receiver("const x = obj [ \"") == "obj"
+    assert _extract_js_receiver("a.b['") == "b"
+    assert _extract_js_receiver("devs[" + "x" * 30 + "].") == "devs[" + "x" * 30 + "]"
+    assert _extract_js_receiver("devs[" + "x" * 31 + "].") is None
+    assert _extract_js_receiver("a[b[0]].") is None
+    assert _extract_js_receiver("a[b[0]].c.") == "c"
+    assert _extract_js_receiver("1foo.") == "foo"
+    assert _extract_js_receiver("devs[].") is None
+    assert _extract_js_receiver("foo[bar][baz].") is None
+
+    witness = "$.$[" + " ].$[" * 1000
+    t0 = time.perf_counter()
+    assert _extract_js_receiver(witness) is None
+    assert (time.perf_counter() - t0) < 0.05
+
+
 def test_minified_data_exemptions_and_tarball_bundle_filtering():
     from tools.rules_engine import has_verified_plugin_source, iter_tarball_javascript
 
