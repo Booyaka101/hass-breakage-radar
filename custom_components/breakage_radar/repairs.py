@@ -56,6 +56,8 @@ MAX_SCHEDULE_LINES = 8
 MAX_DOMAINS_PER_LINE = 6
 MAX_SUMMARY_RESOLUTIONS = 4
 MAX_DRAFT_FINDINGS = 5
+PATCH_PACK_SCHEMA = 1
+MAX_PATCH_PACK_DIFF_CHARS = 3500
 
 # Issue titles are untrusted text inside Markdown link labels, not markup.
 _MARKDOWN_ESCAPES = str.maketrans({char: f"\\{char}" for char in "\\[]()*_`<>"})
@@ -164,6 +166,91 @@ def build_issue_draft(
 
     draft = "\n".join(lines)
     return scrub_secrets(draft).replace("```", "'''")
+
+
+def is_verified_patch_pack(pack: Any) -> bool:
+    """True when ``pack`` is a schema-1 local Repairs patch pack with verified patches."""
+    if not isinstance(pack, dict):
+        return False
+    if pack.get("schema") != PATCH_PACK_SCHEMA:
+        return False
+    if pack.get("kind") != "local_repairs_patch_pack":
+        return False
+    patches = pack.get("patches")
+    if not isinstance(patches, list) or not patches:
+        return False
+    for patch in patches:
+        if not isinstance(patch, dict):
+            return False
+        if not patch.get("path") or not patch.get("unified_diff"):
+            return False
+        verification = patch.get("verification")
+        if not isinstance(verification, dict):
+            return False
+        if (
+            verification.get("verified") is not True
+            or verification.get("syntax_ok") is not True
+            or verification.get("rescan_ok") is not True
+            or verification.get("container_verified") is False
+        ):
+            return False
+    return True
+
+
+def extract_repair_patch_pack(
+    report: dict[str, Any], name: str, kind: str = "integration"
+) -> dict[str, Any] | None:
+    """Return the verified local Repairs patch pack for ``name``, or None."""
+    if kind in ("card", "cards"):
+        return None
+    patch_packs = report.get("patch_packs")
+    if not isinstance(patch_packs, dict):
+        return None
+    candidate = patch_packs.get(name)
+    return candidate if is_verified_patch_pack(candidate) else None
+
+
+def format_repair_patch_pack(pack: dict[str, Any] | None) -> str:
+    """Format a verified local Repairs patch pack as secret-scrubbed Markdown."""
+    if not is_verified_patch_pack(pack):
+        return ""
+    assert pack is not None
+    patches = pack["patches"]
+    cleared = [str(r) for r in (pack.get("cleared_rules") or ()) if r]
+    backends = [str(b) for b in (pack.get("backends") or ()) if b]
+    container_states = {
+        (p.get("verification") or {}).get("container_verified") for p in patches
+    }
+    checks = ["AST syntax", "re-scan clear"]
+    if True in container_states:
+        checks.append("container check")
+
+    file_count = len(patches)
+    header = (
+        f"**Verified local patch pack ({file_count} {plural(file_count, 'file')})**\n\n"
+        f"Verified checks: {', '.join(checks)}"
+    )
+    if backends:
+        header += f" (engine: {', '.join(backends)})"
+    header += "."
+    if cleared:
+        rules_str = ", ".join(f"`{scrub_secrets(r)}`" for r in cleared[:MAX_DRAFT_FINDINGS])
+        header += f" Clears: {rules_str}."
+
+    diffs = "\n".join(str(p.get("unified_diff") or "").rstrip("\n") for p in patches)
+    scrubbed_diff = scrub_secrets(diffs).replace("```", "'''")
+    if len(scrubbed_diff) > MAX_PATCH_PACK_DIFF_CHARS:
+        scrubbed_diff = (
+            scrubbed_diff[:MAX_PATCH_PACK_DIFF_CHARS].rstrip()
+            + "\n... (diff truncated; export full patch pack via breakage-radar-check --patch-pack-out)"
+        )
+
+    return (
+        f"{header}\n\n"
+        "Local-only patch preview (review and apply locally with `git apply`; "
+        "Breakage Radar never opens unsolicited upstream PRs):\n\n"
+        f"```diff\n{scrubbed_diff}\n```"
+    )
 
 
 def format_schedule(schedule: list[dict], only: set[str] | None = None) -> str:
@@ -408,6 +495,10 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
         for name, release in bucket.items():
             link = (card_links if prefix == BROKEN_CARD_PREFIX else links).get(name, {})
             where = describe_links(link)
+            patch_pack = extract_repair_patch_pack(report, name, kind)
+            patch_md = format_repair_patch_pack(patch_pack)
+            if patch_md:
+                where = f"{where}\n\n{patch_md}"
             issue_draft = build_issue_draft(report, name, kind, str(release), link)
             ir.async_create_issue(
                 hass,
@@ -422,6 +513,7 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
                     "domain": name,
                     "kind": "card" if kind == "cards" else "integration",
                     "release": str(release),
+                    **({"has_patch_pack": True} if patch_pack else {}),
                 },
                 translation_key=key,
                 translation_placeholders={
@@ -446,6 +538,10 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
             release = str(entry.get("release", ""))
             days = max(int(entry.get("days", 0)), 0)
             where = describe_links(link)
+            patch_pack = extract_repair_patch_pack(report, name, kind)
+            patch_md = format_repair_patch_pack(patch_pack)
+            if patch_md:
+                where = f"{where}\n\n{patch_md}"
             issue_draft = build_issue_draft(report, name, kind, release, link)
             ir.async_create_issue(
                 hass,
@@ -460,6 +556,7 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
                     "domain": name,
                     "kind": "card" if kind == "cards" else "integration",
                     "release": release,
+                    **({"has_patch_pack": True} if patch_pack else {}),
                 },
                 translation_key=key,
                 translation_placeholders={
@@ -788,13 +885,19 @@ class ComponentWarningRepairFlow(_BaseRadarRepairFlow):
 
         def _placeholders(coordinator: Any) -> dict[str, str]:
             placeholders = self._issue_placeholders()
+            report = getattr(coordinator, "data", None) or {}
             if "issue_draft" not in placeholders:
-                report = getattr(coordinator, "data", None) or {}
                 release = str(self._data.get("release") or placeholders.get("release") or "")
                 link = (
                     (report.get("card_links") or {}) if kind == "card" else (report.get("links") or {})
                 ).get(domain, {})
                 placeholders["issue_draft"] = build_issue_draft(report, domain, kind, release, link)
+            if "patch_pack" not in placeholders:
+                patch_md = format_repair_patch_pack(
+                    extract_repair_patch_pack(report, domain, kind)
+                )
+                if patch_md:
+                    placeholders["patch_pack"] = patch_md
             return placeholders
 
         def _schema(_coordinator: Any) -> vol.Schema:

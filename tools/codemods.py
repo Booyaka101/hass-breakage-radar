@@ -1,4 +1,4 @@
-"""Deterministic, stdlib-only codemods for mechanically safe HA deprecations.
+"""Verified codemod engine (LibCST with stdlib fallback) for safe HA deprecations.
 
 Only 100% semantically invariant rewrites are included:
 
@@ -13,17 +13,42 @@ Only 100% semantically invariant rewrites are included:
   ``default_model`` -> ``model``,
   ``default_name`` -> ``name``,
   and dropping ``created_at`` / ``modified_at``.
+
+Every patch is verified before emission (syntax/AST parse + closed-loop re-scan
+confirming targeted findings clear without regressions, plus an optional
+ephemeral container verification hook). Local Home Assistant Repairs patch packs
+are the default output; any outbound PR draft helper is strictly gated behind an
+explicit user-provided repository allowlist (``--allowlist``).
 """
 
 from __future__ import annotations
 
 import ast
 import difflib
+import hashlib
 import io
+import json
 import keyword
+import re
+import subprocess
+import tempfile
 import tokenize
-from collections.abc import Iterable, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+try:
+    import libcst as cst
+    from libcst.metadata import MetadataWrapper, PositionProvider
+
+    HAS_LIBCST = True
+except ImportError:  # pragma: no cover - verified by explicit stdlib tests
+    cst = None  # type: ignore[assignment]
+    MetadataWrapper = None  # type: ignore[assignment]
+    PositionProvider = None  # type: ignore[assignment]
+    HAS_LIBCST = False
 
 from tools.rules_engine import (
     Finding,
@@ -32,6 +57,13 @@ from tools.rules_engine import (
     build_import_map,
     match_source,
 )
+
+BACKEND_AUTO = "auto"
+BACKEND_LIBCST = "libcst"
+BACKEND_STDLIB = "stdlib"
+PATCH_PACK_SCHEMA = 1
+_REPO_SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_HASS_ATTR_NAMES = frozenset({"hass", "_hass"})
 
 #: Exact keyword renames/drops allowed for DeviceInfo / async_get_or_create.
 #: None means the keyword had no runtime effect and is safe to drop.
@@ -44,6 +76,10 @@ DEVICE_INFO_KWARG_TRANSFORMS: dict[str, str | None] = {
     "modified_at": None,
 }
 _DEVICE_INFO_CALLEES = frozenset({"DeviceInfo", "async_get_or_create"})
+
+
+class AllowlistError(PermissionError):
+    """Raised when an outbound PR target is not explicitly allowlisted."""
 
 
 @dataclass(frozen=True)
@@ -65,6 +101,7 @@ class CodemodResult:
     original: str
     rewritten: str
     edits: tuple[CodemodEdit, ...]
+    backend: str = BACKEND_STDLIB
 
     @property
     def changed(self) -> bool:
@@ -81,6 +118,85 @@ class CodemodResult:
                 tofile=f"b/{self.path}",
             )
         )
+
+
+@dataclass(frozen=True)
+class VerificationReport:
+    """Closed-loop verification status for one rewritten file."""
+
+    syntax_ok: bool
+    rescan_ok: bool
+    cleared_rules: tuple[str, ...]
+    remaining_findings: int
+    introduced_findings: int
+    container_verified: bool | None = None
+    container_detail: str = "skipped"
+    failure_reason: str = ""
+
+    @property
+    def verified(self) -> bool:
+        return (
+            self.syntax_ok
+            and self.rescan_ok
+            and self.container_verified is not False
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "verified": self.verified,
+            "syntax_ok": self.syntax_ok,
+            "rescan_ok": self.rescan_ok,
+            "cleared_rules": list(self.cleared_rules),
+            "remaining_findings": self.remaining_findings,
+            "introduced_findings": self.introduced_findings,
+            "container_verified": self.container_verified,
+            "container_detail": self.container_detail,
+            "failure_reason": self.failure_reason,
+        }
+
+
+@dataclass(frozen=True)
+class VerifiedCodemodResult:
+    """A codemod rewrite paired with its closed-loop verification outcome."""
+
+    result: CodemodResult
+    verification: VerificationReport
+    sha256_before: str
+    sha256_after: str
+
+    @property
+    def verified(self) -> bool:
+        return self.result.changed and self.verification.verified
+
+    def to_patch_entry(self) -> dict[str, Any]:
+        return {
+            "path": self.result.path,
+            "backend": self.result.backend,
+            "sha256_before": self.sha256_before,
+            "sha256_after": self.sha256_after,
+            "edits": [
+                {"rule_id": edit.rule_id, "description": edit.description}
+                for edit in self.result.edits
+            ],
+            "unified_diff": self.result.unified_diff(),
+            "verification": self.verification.to_dict(),
+        }
+
+
+def select_backend(preferred: str = BACKEND_AUTO) -> str:
+    """Choose the codemod rewriting backend (``libcst`` when available, else ``stdlib``)."""
+    if preferred == BACKEND_AUTO:
+        return BACKEND_LIBCST if HAS_LIBCST else BACKEND_STDLIB
+    if preferred == BACKEND_LIBCST:
+        if not HAS_LIBCST:
+            raise RuntimeError(
+                "LibCST backend requested but 'libcst' is not installed. "
+                "Install with: pip install 'hass-breakage-radar[codemods]'"
+            )
+        return BACKEND_LIBCST
+    if preferred == BACKEND_STDLIB:
+        return BACKEND_STDLIB
+    raise ValueError(f"Unknown codemod backend {preferred!r}; expected auto, libcst, or stdlib")
 
 
 def _line_byte_mapper(text: str):
@@ -124,21 +240,108 @@ def _called_name(node: ast.Call) -> str | None:
     return None
 
 
-def _module_matches(matcher: dict, node: ast.Call, name: str, imports: dict[str, str]) -> bool:
+def _module_matches(matcher: dict, func: Any, imports: dict[str, str]) -> bool:
+    """True when ``func`` (AST or LibCST callee) resolves to an allowed module."""
     modules = matcher.get("modules")
     if not modules:
         return True
     allowed = set(modules)
-    if isinstance(node.func, ast.Name):
-        fq = imports.get(node.func.id)
+    direct: str | None = None
+    owner: str | None = None
+    if isinstance(func, ast.Name):
+        direct = func.id
+    elif isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+        owner = func.value.id
+    elif cst is not None and isinstance(func, cst.Name):
+        direct = func.value
+    elif cst is not None and isinstance(func, cst.Attribute) and isinstance(func.value, cst.Name):
+        owner = func.value.value
+    if direct is not None:
+        fq = imports.get(direct)
         if fq is None:
             return False
         mod = fq.rsplit(".", 1)[0] if "." in fq else ""
         return mod in allowed
-    if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
-        fq = imports.get(node.func.value.id)
-        return fq in allowed
+    if owner is not None:
+        return imports.get(owner) in allowed
     return False
+
+
+def _collect_import_swaps(
+    mod_name: str,
+    alias_names: Sequence[str],
+    lineno: int,
+    import_rules: Sequence[Rule],
+    allowed_by_line_rule: set[tuple[int, str]],
+) -> dict[str, tuple[str, str, str]]:
+    """Map deprecated imported symbol names to ``(new_mod, new_sym, rule_id)``."""
+    swaps: dict[str, tuple[str, str, str]] = {}
+    for rule in import_rules:
+        if (lineno, rule.id) not in allowed_by_line_rule:
+            continue
+        matcher = rule.match or {}
+        if mod_name not in set(matcher.get("modules", ())):
+            continue
+        target_names = set(matcher.get("names", ()))
+        new_mod, new_sym = rule.replacement.rsplit(".", 1)  # type: ignore[union-attr]
+        for sym in alias_names:
+            if sym in target_names and sym not in swaps:
+                swaps[sym] = (new_mod, new_sym, rule.id)
+    return swaps
+
+
+def _collect_call_actions(
+    called: str,
+    lineno: int,
+    arg_specs: Sequence[tuple[int, str | None, bool]],
+    module_matches_fn: Callable[[dict], bool],
+    hass_rules: Sequence[Rule],
+    kwarg_rules: Sequence[Rule],
+    allowed_by_line_rule: set[tuple[int, str]],
+) -> tuple[set[int], dict[int, str], dict[int, tuple[str, str, str]]]:
+    """Plan argument drops and keyword renames for one call site.
+
+    ``arg_specs`` holds ``(index, keyword_name_or_none, is_leading_hass_positional)``.
+    """
+    drop_indices: set[int] = set()
+    rule_id_for_drop: dict[int, str] = {}
+    rename_map: dict[int, tuple[str, str, str]] = {}
+
+    for rule in hass_rules:
+        if (lineno, rule.id) not in allowed_by_line_rule:
+            continue
+        matcher = rule.match or {}
+        if called not in set(matcher.get("names", ())) or not module_matches_fn(matcher):
+            continue
+        for idx, kw_name, is_leading_hass in arg_specs:
+            if kw_name == "hass" or is_leading_hass:
+                drop_indices.add(idx)
+                rule_id_for_drop[idx] = rule.id
+
+    existing_kw_names = {kw_name for _, kw_name, _ in arg_specs if kw_name is not None}
+    for rule in kwarg_rules:
+        if (lineno, rule.id) not in allowed_by_line_rule:
+            continue
+        matcher = rule.match or {}
+        if called not in set(matcher.get("names", ())) or not module_matches_fn(matcher):
+            continue
+        wanted_kws = set(matcher.get("kwargs", ()))
+        if matcher.get("kwarg"):
+            wanted_kws.add(matcher["kwarg"])
+        for idx, kw_name, _ in arg_specs:
+            if kw_name is None or kw_name not in wanted_kws:
+                continue
+            ok, new_kw = _device_info_kwarg_target(rule, kw_name)
+            if not ok:
+                continue
+            if new_kw is None:
+                drop_indices.add(idx)
+                rule_id_for_drop[idx] = rule.id
+            elif new_kw not in existing_kw_names:
+                rename_map[idx] = (kw_name, new_kw, rule.id)
+                existing_kw_names.add(new_kw)
+
+    return drop_indices, rule_id_for_drop, rename_map
 
 
 def _call_argument_slots(
@@ -443,31 +646,330 @@ def _apply_edits(text: str, edits: Sequence[CodemodEdit]) -> str:
     return out
 
 
+def _partition_codemod_rules(
+    rule_list: Sequence[Rule],
+) -> tuple[list[Rule], list[Rule], list[Rule]]:
+    hass_rules = [
+        r for r in rule_list if (r.match or {}).get("type") == "call_hass_argument"
+    ]
+    import_rules = [
+        r
+        for r in rule_list
+        if (r.match or {}).get("type") == "import_from"
+        and is_valid_dotted_symbol(r.replacement)
+    ]
+    kwarg_rules = [
+        r for r in rule_list if (r.match or {}).get("type") == "call_kwarg"
+    ]
+    return hass_rules, import_rules, kwarg_rules
+
+
+def _cst_dotted_name(node: Any) -> str | None:
+    if cst is None:
+        return None
+    if isinstance(node, cst.Name):
+        return node.value
+    if isinstance(node, cst.Attribute):
+        base = _cst_dotted_name(node.value)
+        if base:
+            return f"{base}.{node.attr.value}"
+    return None
+
+
+def _cst_looks_like_hass(node: Any) -> bool:
+    if cst is None:
+        return False
+    if isinstance(node, cst.Name):
+        return node.value in _HASS_ATTR_NAMES
+    if isinstance(node, cst.Attribute):
+        return node.attr.value in _HASS_ATTR_NAMES
+    return False
+
+
+def _cst_contains_comment(node: Any) -> bool:
+    if cst is None:
+        return False
+
+    class _CommentFinder(cst.CSTVisitor):
+        def __init__(self) -> None:
+            self.found = False
+
+        def visit_Comment(self, _node: Any) -> bool:
+            self.found = True
+            return False
+
+    finder = _CommentFinder()
+    node.visit(finder)
+    return finder.found
+
+
+if HAS_LIBCST:
+
+    class _HaCodemodTransformer(cst.CSTTransformer):
+        METADATA_DEPENDENCIES = (PositionProvider,)
+
+        def __init__(
+            self,
+            imports: dict[str, str],
+            allowed_by_line_rule: set[tuple[int, str]],
+            hass_rules: Sequence[Rule],
+            import_rules: Sequence[Rule],
+            kwarg_rules: Sequence[Rule],
+        ) -> None:
+            self._imports = imports
+            self._allowed = allowed_by_line_rule
+            self._hass_rules = hass_rules
+            self._import_rules = import_rules
+            self._kwarg_rules = kwarg_rules
+            self.edits: list[CodemodEdit] = []
+
+        def leave_SimpleStatementLine(self, original_node: Any, updated_node: Any) -> Any:
+            if not self._import_rules or len(original_node.body) != 1:
+                return updated_node
+            orig_imp = original_node.body[0]
+            if (
+                not isinstance(orig_imp, cst.ImportFrom)
+                or orig_imp.relative
+                or orig_imp.module is None
+                or isinstance(orig_imp.names, cst.ImportStar)
+            ):
+                return updated_node
+            mod_name = _cst_dotted_name(orig_imp.module)
+            if not mod_name:
+                return updated_node
+            lineno = self.get_metadata(PositionProvider, orig_imp).start.line
+            alias_syms = [
+                sym for alias in orig_imp.names if (sym := _cst_dotted_name(alias.name))
+            ]
+            swaps = _collect_import_swaps(
+                mod_name, alias_syms, lineno, self._import_rules, self._allowed
+            )
+            if not swaps:
+                return updated_node
+
+            moved: list[tuple[str, str | None, str, str, str]] = []
+            kept: list[tuple[str, str | None]] = []
+            for alias in orig_imp.names:
+                sym = _cst_dotted_name(alias.name)
+                if not sym:
+                    return updated_node
+                asname = (
+                    alias.asname.name.value
+                    if alias.asname is not None and isinstance(alias.asname.name, cst.Name)
+                    else None
+                )
+                if sym in swaps:
+                    new_mod, new_sym, rule_id = swaps[sym]
+                    moved.append((sym, asname, new_mod, new_sym, rule_id))
+                else:
+                    kept.append((sym, asname))
+
+            target_modules = {m[2] for m in moved}
+            if not kept and len(target_modules) == 1 and all(m[3] == m[0] for m in moved):
+                new_mod = moved[0][2]
+                new_imp = updated_node.body[0].with_changes(
+                    module=cst.parse_expression(new_mod)
+                )
+                self.edits.append(
+                    CodemodEdit(
+                        start=lineno,
+                        end=lineno,
+                        replacement=new_mod,
+                        rule_id=moved[0][4],
+                        description=f"rewrite import module {mod_name} -> {new_mod}",
+                    )
+                )
+                return updated_node.with_changes(body=[new_imp])
+
+            if _cst_contains_comment(original_node):
+                return updated_node
+
+            raw_lines: list[str] = []
+            if kept:
+                kept_str = ", ".join(
+                    f"{sym} as {asname}" if asname else sym for sym, asname in kept
+                )
+                raw_lines.append(f"from {mod_name} import {kept_str}")
+            by_module: dict[str, list[str]] = {}
+            for sym, asname, new_mod, new_sym, _rule_id in moved:
+                by_module.setdefault(new_mod, []).append(
+                    _format_alias(new_sym, asname, sym)
+                )
+            for new_mod, formatted_names in by_module.items():
+                raw_lines.append(f"from {new_mod} import {', '.join(formatted_names)}")
+
+            stmt_lines = [cst.parse_statement(line) for line in raw_lines]
+            if stmt_lines:
+                stmt_lines[0] = stmt_lines[0].with_changes(
+                    leading_lines=updated_node.leading_lines
+                )
+                stmt_lines[-1] = stmt_lines[-1].with_changes(
+                    trailing_whitespace=updated_node.trailing_whitespace
+                )
+            self.edits.append(
+                CodemodEdit(
+                    start=lineno,
+                    end=lineno,
+                    replacement="\n".join(raw_lines),
+                    rule_id=moved[0][4],
+                    description=f"rewrite import from {mod_name}",
+                )
+            )
+            return cst.FlattenSentinel(stmt_lines)
+
+        def leave_Call(self, original_node: Any, updated_node: Any) -> Any:
+            if not (self._hass_rules or self._kwarg_rules):
+                return updated_node
+            if isinstance(original_node.func, cst.Name):
+                called = original_node.func.value
+            elif isinstance(original_node.func, cst.Attribute):
+                called = original_node.func.attr.value
+            else:
+                return updated_node
+
+            lineno = self.get_metadata(PositionProvider, original_node).start.line
+            arg_specs = [
+                (
+                    idx,
+                    arg.keyword.value if arg.keyword is not None else None,
+                    idx == 0
+                    and arg.keyword is None
+                    and not arg.star
+                    and _cst_looks_like_hass(arg.value),
+                )
+                for idx, arg in enumerate(original_node.args)
+            ]
+            drop_indices, drop_rule_ids, rename_map = _collect_call_actions(
+                called,
+                lineno,
+                arg_specs,
+                lambda matcher: _module_matches(matcher, original_node.func, self._imports),
+                self._hass_rules,
+                self._kwarg_rules,
+                self._allowed,
+            )
+            if not drop_indices and not rename_map:
+                return updated_node
+            if drop_indices and _cst_contains_comment(original_node):
+                drop_indices.clear()
+                if not rename_map:
+                    return updated_node
+
+            orig_last_comma = (
+                original_node.args[-1].comma if original_node.args else cst.MaybeSentinel.DEFAULT
+            )
+            new_args: list[Any] = []
+            for idx, arg in enumerate(updated_node.args):
+                if idx in drop_indices:
+                    self.edits.append(
+                        CodemodEdit(
+                            start=lineno,
+                            end=lineno,
+                            replacement="",
+                            rule_id=drop_rule_ids[idx],
+                            description="drop deprecated argument",
+                        )
+                    )
+                    continue
+                if idx in rename_map:
+                    old_kw, new_kw, rule_id = rename_map[idx]
+                    arg = arg.with_changes(keyword=arg.keyword.with_changes(value=new_kw))
+                    self.edits.append(
+                        CodemodEdit(
+                            start=lineno,
+                            end=lineno,
+                            replacement=new_kw,
+                            rule_id=rule_id,
+                            description=f"rename keyword {old_kw} -> {new_kw}",
+                        )
+                    )
+                new_args.append(arg)
+
+            if not new_args:
+                return updated_node.with_changes(
+                    args=(),
+                    whitespace_before_args=cst.SimpleWhitespace(""),
+                )
+            if drop_indices:
+                new_args[-1] = new_args[-1].with_changes(comma=orig_last_comma)
+            return updated_node.with_changes(args=tuple(new_args))
+
+
+def _rewrite_with_libcst(
+    path: str,
+    text: str,
+    imports: dict[str, str],
+    allowed_by_line_rule: set[tuple[int, str]],
+    hass_rules: Sequence[Rule],
+    import_rules: Sequence[Rule],
+    kwarg_rules: Sequence[Rule],
+) -> CodemodResult:
+    """Rewrite Python source using LibCST to preserve formatting and comments."""
+    try:
+        module = cst.parse_module(text)
+    except cst.ParserSyntaxError:
+        return CodemodResult(
+            path=path, original=text, rewritten=text, edits=(), backend=BACKEND_LIBCST
+        )
+
+    transformer = _HaCodemodTransformer(
+        imports, allowed_by_line_rule, hass_rules, import_rules, kwarg_rules
+    )
+    rewritten = MetadataWrapper(module).visit(transformer).code
+    if not transformer.edits or rewritten == text:
+        return CodemodResult(
+            path=path, original=text, rewritten=text, edits=(), backend=BACKEND_LIBCST
+        )
+    try:
+        ast.parse(rewritten, filename=path)
+    except SyntaxError:
+        return CodemodResult(
+            path=path, original=text, rewritten=text, edits=(), backend=BACKEND_LIBCST
+        )
+    return CodemodResult(
+        path=path,
+        original=text,
+        rewritten=rewritten,
+        edits=tuple(transformer.edits),
+        backend=BACKEND_LIBCST,
+    )
+
+
 def rewrite_source(
     path: str,
     source: str | bytes,
     rules: Iterable[Rule],
     *,
     findings: Iterable[Finding] | None = None,
+    backend: str = BACKEND_AUTO,
 ) -> CodemodResult:
     """Compute deterministic codemod edits for one Python file.
+
+    Uses LibCST when available (preserving formatting, whitespace, and comments)
+    and falls back to the stdlib span-preserving token rewriter when ``libcst``
+    is absent or ``backend="stdlib"`` is selected.
 
     When ``findings`` is provided, only findings matching ``path`` (by rule id
     and line number) are rewritten, which preserves inline suppressions and
     CLI filters such as ``--ha-version`` or ``--diff-base``. When omitted,
     :func:`tools.rules_engine.match_source` is run over ``rules`` directly.
     """
+    chosen_backend = select_backend(backend)
     if isinstance(source, bytes):
         text = source.decode("utf-8")
     else:
         text = source
 
     if not path.endswith(".py"):
-        return CodemodResult(path=path, original=text, rewritten=text, edits=())
+        return CodemodResult(
+            path=path, original=text, rewritten=text, edits=(), backend=chosen_backend
+        )
 
     rule_list = [rule for rule in rules if rule.matchable]
     if not rule_list:
-        return CodemodResult(path=path, original=text, rewritten=text, edits=())
+        return CodemodResult(
+            path=path, original=text, rewritten=text, edits=(), backend=chosen_backend
+        )
 
     if findings is None:
         active_findings = match_source(path, text, rule_list)
@@ -475,50 +977,50 @@ def rewrite_source(
         active_findings = [f for f in findings if f.file == path]
 
     if not active_findings:
-        return CodemodResult(path=path, original=text, rewritten=text, edits=())
+        return CodemodResult(
+            path=path, original=text, rewritten=text, edits=(), backend=chosen_backend
+        )
 
     allowed_by_line_rule = {(f.line, f.rule_id) for f in active_findings}
     try:
         tree = ast.parse(text, filename=path)
     except SyntaxError:
-        return CodemodResult(path=path, original=text, rewritten=text, edits=())
+        return CodemodResult(
+            path=path, original=text, rewritten=text, edits=(), backend=chosen_backend
+        )
+
+    imports = build_import_map(tree)
+    hass_rules, import_rules, kwarg_rules = _partition_codemod_rules(rule_list)
+
+    if chosen_backend == BACKEND_LIBCST:
+        return _rewrite_with_libcst(
+            path,
+            text,
+            imports,
+            allowed_by_line_rule,
+            hass_rules,
+            import_rules,
+            kwarg_rules,
+        )
 
     tokens = _tokenize_source(text)
     if not tokens:
-        return CodemodResult(path=path, original=text, rewritten=text, edits=())
+        return CodemodResult(
+            path=path, original=text, rewritten=text, edits=(), backend=BACKEND_STDLIB
+        )
 
     to_offset = _line_byte_mapper(text)
-    imports = build_import_map(tree)
-
-    hass_rules = [
-        r for r in rule_list
-        if (r.match or {}).get("type") == "call_hass_argument"
-    ]
-    import_rules = [
-        r for r in rule_list
-        if (r.match or {}).get("type") == "import_from"
-        and is_valid_dotted_symbol(r.replacement)
-    ]
-    kwarg_rules = [
-        r for r in rule_list
-        if (r.match or {}).get("type") == "call_kwarg"
-    ]
 
     edits: list[CodemodEdit] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and import_rules and not node.level and node.module:
-            swaps: dict[str, tuple[str, str, str]] = {}
-            for rule in import_rules:
-                if (node.lineno, rule.id) not in allowed_by_line_rule:
-                    continue
-                matcher = rule.match or {}
-                if node.module not in set(matcher.get("modules", ())):
-                    continue
-                target_names = set(matcher.get("names", ()))
-                new_mod, new_sym = rule.replacement.rsplit(".", 1)  # type: ignore[union-attr]
-                for alias in node.names:
-                    if alias.name in target_names and alias.name not in swaps:
-                        swaps[alias.name] = (new_mod, new_sym, rule.id)
+            swaps = _collect_import_swaps(
+                node.module,
+                [alias.name for alias in node.names],
+                node.lineno,
+                import_rules,
+                allowed_by_line_rule,
+            )
             if swaps:
                 edit = _plan_import_edit(node, text, tokens, to_offset, swaps)
                 if edit is not None:
@@ -535,54 +1037,23 @@ def rewrite_source(
             list(node.args) + list(node.keywords),
             key=lambda item: (item.lineno, item.col_offset),
         )
-        drop_indices: set[int] = set()
-        rule_id_for_drop: dict[int, str] = {}
-        rename_map: dict[int, tuple[str, str, str]] = {}
-
-        for rule in hass_rules:
-            if (node.lineno, rule.id) not in allowed_by_line_rule:
-                continue
-            matcher = rule.match or {}
-            if called not in set(matcher.get("names", ())):
-                continue
-            if not _module_matches(matcher, node, called, imports):
-                continue
-            for idx, arg_node in enumerate(ordered_nodes):
-                if isinstance(arg_node, ast.keyword) and arg_node.arg == "hass":
-                    drop_indices.add(idx)
-                    rule_id_for_drop[idx] = rule.id
-                elif (
-                    node.args
-                    and arg_node is node.args[0]
-                    and _looks_like_hass(arg_node)
-                ):
-                    drop_indices.add(idx)
-                    rule_id_for_drop[idx] = rule.id
-
-        existing_kw_names = {k.arg for k in node.keywords if k.arg is not None}
-        for rule in kwarg_rules:
-            if (node.lineno, rule.id) not in allowed_by_line_rule:
-                continue
-            matcher = rule.match or {}
-            if called not in set(matcher.get("names", ())):
-                continue
-            if not _module_matches(matcher, node, called, imports):
-                continue
-            wanted_kws = set(matcher.get("kwargs", ()))
-            if matcher.get("kwarg"):
-                wanted_kws.add(matcher["kwarg"])
-            for idx, arg_node in enumerate(ordered_nodes):
-                if not isinstance(arg_node, ast.keyword) or arg_node.arg not in wanted_kws:
-                    continue
-                ok, new_kw = _device_info_kwarg_target(rule, arg_node.arg)
-                if not ok:
-                    continue
-                if new_kw is None:
-                    drop_indices.add(idx)
-                    rule_id_for_drop[idx] = rule.id
-                elif new_kw not in existing_kw_names:
-                    rename_map[idx] = (arg_node.arg, new_kw, rule.id)
-                    existing_kw_names.add(new_kw)
+        arg_specs = [
+            (
+                idx,
+                arg_node.arg if isinstance(arg_node, ast.keyword) else None,
+                bool(node.args and arg_node is node.args[0] and _looks_like_hass(arg_node)),
+            )
+            for idx, arg_node in enumerate(ordered_nodes)
+        ]
+        drop_indices, rule_id_for_drop, rename_map = _collect_call_actions(
+            called,
+            node.lineno,
+            arg_specs,
+            lambda matcher, _f=node.func: _module_matches(matcher, _f, imports),
+            hass_rules,
+            kwarg_rules,
+            allowed_by_line_rule,
+        )
 
         if drop_indices or rename_map:
             edits.extend(
@@ -592,13 +1063,373 @@ def rewrite_source(
             )
 
     if not edits:
-        return CodemodResult(path=path, original=text, rewritten=text, edits=())
+        return CodemodResult(
+            path=path, original=text, rewritten=text, edits=(), backend=BACKEND_STDLIB
+        )
 
     rewritten = _apply_edits(text, edits)
     try:
         ast.parse(rewritten, filename=path)
     except SyntaxError:
-        return CodemodResult(path=path, original=text, rewritten=text, edits=())
+        return CodemodResult(
+            path=path, original=text, rewritten=text, edits=(), backend=BACKEND_STDLIB
+        )
 
     applied = tuple(sorted(edits, key=lambda e: (e.start, e.end)))
-    return CodemodResult(path=path, original=text, rewritten=rewritten, edits=applied)
+    return CodemodResult(
+        path=path,
+        original=text,
+        rewritten=rewritten,
+        edits=applied,
+        backend=BACKEND_STDLIB,
+    )
+
+
+def _sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def run_container_verification(
+    staged_dir: Path,
+    rel_path: str,
+    *,
+    image: str,
+    command: Sequence[str] | None = None,
+    timeout: int = 60,
+    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> tuple[bool, str]:
+    """Run an ephemeral read-only container check against ``staged_dir``."""
+    if not image or not image.strip():
+        return False, "empty container image"
+    inner_cmd = (
+        list(command)
+        if command is not None
+        else ["python3", "-m", "py_compile", f"/workspace/{rel_path}"]
+    )
+    docker_argv = [
+        "docker",
+        "run",
+        "--rm",
+        "--network=none",
+        "--read-only",
+        "-v",
+        f"{staged_dir}:/workspace:ro",
+        image.strip(),
+        *inner_cmd,
+    ]
+    try:
+        proc = runner(
+            docker_argv,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, f"container verification error: {exc}"
+    if proc.returncode == 0:
+        return True, f"container {image.strip()} passed"
+    stderr = (proc.stderr or proc.stdout or "").strip()
+    detail = stderr.splitlines()[-1] if stderr else f"exit code {proc.returncode}"
+    return False, f"container {image.strip()} failed: {detail}"
+
+
+def verify_codemod_result(
+    result: CodemodResult,
+    rules: Iterable[Rule],
+    *,
+    original_findings: Iterable[Finding] | None = None,
+    container_verifier: Callable[[Path, CodemodResult], tuple[bool, str]] | None = None,
+    container_image: str | None = None,
+    container_command: Sequence[str] | None = None,
+    container_timeout: int = 60,
+) -> VerifiedCodemodResult:
+    """Verify one codemod result via AST parse, closed-loop re-scan, and optional container hook."""
+    sha_before = _sha256_text(result.original)
+    sha_after = _sha256_text(result.rewritten)
+    rule_list = [rule for rule in rules if rule.matchable]
+
+    if not result.changed:
+        return VerifiedCodemodResult(
+            result=result,
+            verification=VerificationReport(
+                syntax_ok=True,
+                rescan_ok=False,
+                cleared_rules=(),
+                remaining_findings=0,
+                introduced_findings=0,
+                failure_reason="no edits applied",
+            ),
+            sha256_before=sha_before,
+            sha256_after=sha_after,
+        )
+
+    try:
+        ast.parse(result.rewritten, filename=result.path)
+    except SyntaxError as exc:
+        return VerifiedCodemodResult(
+            result=result,
+            verification=VerificationReport(
+                syntax_ok=False,
+                rescan_ok=False,
+                cleared_rules=(),
+                remaining_findings=0,
+                introduced_findings=0,
+                failure_reason=f"syntax error: {exc.msg}",
+            ),
+            sha256_before=sha_before,
+            sha256_after=sha_after,
+        )
+
+    before = (
+        match_source(result.path, result.original, rule_list)
+        if original_findings is None
+        else [f for f in original_findings if f.file == result.path]
+    )
+    after = match_source(result.path, result.rewritten, rule_list)
+    before_counts = Counter(f.rule_id for f in before)
+    after_counts = Counter(f.rule_id for f in after)
+
+    edited_rules = sorted({edit.rule_id for edit in result.edits})
+    cleared_rules = tuple(
+        rid for rid in edited_rules if after_counts[rid] < before_counts[rid]
+    )
+    introduced = sum(
+        max(0, count - before_counts[rid]) for rid, count in after_counts.items()
+    )
+    rescan_ok = bool(
+        edited_rules
+        and len(cleared_rules) == len(edited_rules)
+        and introduced == 0
+    )
+    failure_reason = ""
+    if not rescan_ok:
+        if introduced:
+            failure_reason = f"re-scan introduced {introduced} new finding(s)"
+        else:
+            uncleared = [rid for rid in edited_rules if rid not in cleared_rules]
+            failure_reason = f"re-scan did not clear targeted rule(s): {', '.join(uncleared)}"
+
+    container_verified: bool | None = None
+    container_detail = "skipped"
+    if rescan_ok and (container_verifier is not None or container_image):
+        with tempfile.TemporaryDirectory(prefix="breakage-radar-verify-") as tmp:
+            staged_root = Path(tmp)
+            staged_file = staged_root / result.path
+            staged_file.parent.mkdir(parents=True, exist_ok=True)
+            staged_file.write_text(result.rewritten, encoding="utf-8")
+            if container_verifier is not None:
+                container_verified, container_detail = container_verifier(
+                    staged_root, result
+                )
+            elif container_image:
+                container_verified, container_detail = run_container_verification(
+                    staged_root,
+                    result.path,
+                    image=container_image,
+                    command=container_command,
+                    timeout=container_timeout,
+                )
+            if container_verified is False and not failure_reason:
+                failure_reason = container_detail
+
+    return VerifiedCodemodResult(
+        result=result,
+        verification=VerificationReport(
+            syntax_ok=True,
+            rescan_ok=rescan_ok,
+            cleared_rules=cleared_rules,
+            remaining_findings=len(after),
+            introduced_findings=introduced,
+            container_verified=container_verified,
+            container_detail=container_detail,
+            failure_reason=failure_reason,
+        ),
+        sha256_before=sha_before,
+        sha256_after=sha_after,
+    )
+
+
+def verify_and_rewrite_source(
+    path: str,
+    source: str | bytes,
+    rules: Iterable[Rule],
+    *,
+    findings: Iterable[Finding] | None = None,
+    backend: str = BACKEND_AUTO,
+    container_verifier: Callable[[Path, CodemodResult], tuple[bool, str]] | None = None,
+    container_image: str | None = None,
+    container_command: Sequence[str] | None = None,
+    container_timeout: int = 60,
+) -> VerifiedCodemodResult:
+    """Rewrite one Python file and run closed-loop verification on the patch."""
+    rule_list = list(rules)
+    result = rewrite_source(path, source, rule_list, findings=findings, backend=backend)
+    return verify_codemod_result(
+        result,
+        rule_list,
+        original_findings=findings,
+        container_verifier=container_verifier,
+        container_image=container_image,
+        container_command=container_command,
+        container_timeout=container_timeout,
+    )
+
+
+def build_repairs_patch_pack(
+    domain: str,
+    verified_results: Iterable[VerifiedCodemodResult],
+    *,
+    target_release: str = "",
+    ha_version: str = "",
+    repository: str = "",
+) -> dict[str, Any]:
+    """Build a local Home Assistant Repairs patch pack from verified patches only."""
+    accepted: list[dict[str, Any]] = []
+    rejected: list[dict[str, Any]] = []
+    cleared_rules: set[str] = set()
+    backends: set[str] = set()
+
+    for item in verified_results:
+        if not item.result.changed:
+            continue
+        if item.verified:
+            accepted.append(item.to_patch_entry())
+            cleared_rules.update(item.verification.cleared_rules)
+            backends.add(item.result.backend)
+        else:
+            rejected.append(
+                {
+                    "path": item.result.path,
+                    "backend": item.result.backend,
+                    "reason": item.verification.failure_reason or "verification failed",
+                    "verification": item.verification.to_dict(),
+                }
+            )
+
+    return {
+        "schema": PATCH_PACK_SCHEMA,
+        "kind": "local_repairs_patch_pack",
+        "domain": domain,
+        "repository": repository,
+        "target_release": target_release,
+        "ha_version": ha_version,
+        "outbound_pr_enabled": False,
+        "verified_files": len(accepted),
+        "cleared_rules": sorted(cleared_rules),
+        "backends": sorted(backends),
+        "patches": accepted,
+        "rejected": rejected,
+    }
+
+
+def write_repairs_patch_pack(pack: dict[str, Any], out_path: Path) -> Path:
+    """Write a local Home Assistant Repairs patch pack JSON file on disk."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
+        json.dumps(pack, indent=2, sort_keys=False) + "\n",
+        encoding="utf-8",
+    )
+    return out_path
+
+
+def parse_repo_allowlist(raw: Iterable[str] | str | Path | None) -> frozenset[str]:
+    """Parse an explicit ``owner/repo`` allowlist, rejecting wildcards and invalid entries."""
+    if raw is None:
+        return frozenset()
+    tokens: list[str] = []
+    if isinstance(raw, Path):
+        if not raw.is_file():
+            raise AllowlistError(f"Allowlist file not found: {raw}")
+        for line in raw.read_text(encoding="utf-8").splitlines():
+            cleaned = line.split("#", 1)[0].strip()
+            if cleaned:
+                tokens.append(cleaned)
+    elif isinstance(raw, str):
+        tokens.extend(part.strip() for part in raw.split(",") if part.strip())
+    else:
+        for item in raw:
+            candidate_path = Path(item)
+            if "/" not in item and "\\" not in item and candidate_path.is_file():
+                tokens.extend(parse_repo_allowlist(candidate_path))
+                continue
+            if item.endswith((".txt", ".list")) and candidate_path.is_file():
+                tokens.extend(parse_repo_allowlist(candidate_path))
+                continue
+            tokens.extend(part.strip() for part in item.split(",") if part.strip())
+
+    allowed: set[str] = set()
+    for token in tokens:
+        if "*" in token or not _REPO_SLUG_RE.match(token):
+            raise AllowlistError(
+                f"Invalid allowlist entry {token!r}: explicit 'owner/repo' entries only "
+                "(wildcards are forbidden)."
+            )
+        allowed.add(token.lower())
+    return frozenset(allowed)
+
+
+def require_allowlisted_repo(
+    repo_full_name: str, allowlist: Iterable[str] | str | Path | None
+) -> str:
+    """Enforce that outbound PR generation targets only an explicitly allowlisted repo."""
+    normalized = (repo_full_name or "").strip()
+    if "*" in normalized or not _REPO_SLUG_RE.match(normalized):
+        raise AllowlistError(
+            f"Invalid target repository {repo_full_name!r}; expected explicit 'owner/repo'."
+        )
+    allowed = parse_repo_allowlist(allowlist)
+    if not allowed:
+        raise AllowlistError(
+            "Outbound PR helper is disabled by default; pass an explicit --allowlist "
+            f"containing '{normalized}' to opt in. Local Repairs patch packs require no allowlist."
+        )
+    if normalized.lower() not in allowed:
+        raise AllowlistError(
+            f"Repository '{normalized}' is not in the explicit --allowlist; "
+            "refusing to prepare an unsolicited third-party PR."
+        )
+    return normalized
+
+
+def build_allowlisted_pr_draft(
+    repo_full_name: str,
+    patch_pack: dict[str, Any],
+    *,
+    allowlist: Iterable[str] | str | Path | None,
+) -> dict[str, Any]:
+    """Prepare a dry-run PR draft payload strictly for an explicitly allowlisted repo."""
+    repo = require_allowlisted_repo(repo_full_name, allowlist)
+    patches = list(patch_pack.get("patches") or ())
+    if patch_pack.get("schema") != PATCH_PACK_SCHEMA or not patches:
+        raise ValueError("Cannot build PR draft without verified patches in patch_pack.")
+    if not all((p.get("verification") or {}).get("verified") is True for p in patches):
+        raise ValueError("Refusing to build PR draft from unverified patches.")
+
+    cleared = list(patch_pack.get("cleared_rules") or ())
+    domain = str(patch_pack.get("domain") or repo.split("/", 1)[1])
+    combined_diff = "".join(str(p.get("unified_diff") or "") for p in patches)
+    title = f"Fix Home Assistant deprecated API usage in {domain}"
+    body_lines = [
+        "## Summary",
+        "",
+        f"Applies {len(patches)} verified deterministic codemod patch(es) for `{domain}`.",
+        "",
+        "### Cleared rules",
+        *(f"- `{rule_id}`" for rule_id in cleared),
+        "",
+        "### Verification",
+        "- Syntax/AST parse check passed.",
+        "- Closed-loop Breakage Radar re-scan confirmed targeted findings cleared with zero regressions.",
+    ]
+    return {
+        "schema": PATCH_PACK_SCHEMA,
+        "repo": repo,
+        "allowlisted": True,
+        "auto_submitted": False,
+        "title": title,
+        "body": "\n".join(body_lines) + "\n",
+        "cleared_rules": cleared,
+        "verified_files": len(patches),
+        "unified_diff": combined_diff,
+    }

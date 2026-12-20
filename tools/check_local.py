@@ -49,7 +49,17 @@ from typing import Any
 if __package__ in (None, ""):  # pragma: no cover - direct script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tools.codemods import rewrite_source  # noqa: E402
+from tools.codemods import (  # noqa: E402
+    BACKEND_AUTO,
+    BACKEND_LIBCST,
+    BACKEND_STDLIB,
+    AllowlistError,
+    build_allowlisted_pr_draft,
+    build_repairs_patch_pack,
+    require_allowlisted_repo,
+    verify_and_rewrite_source,
+    write_repairs_patch_pack,
+)
 from tools.common import (  # noqa: E402
     LOGGER,
     http_get_json,
@@ -1217,12 +1227,46 @@ def build_parser() -> argparse.ArgumentParser:
     codemod_group.add_argument(
         "--diff",
         action="store_true",
-        help="show unified diff for deterministic codemods without modifying files",
+        help="show unified diff for verified codemods without modifying files",
     )
     codemod_group.add_argument(
         "--fix",
         action="store_true",
-        help="apply deterministic codemods and re-scan to verify",
+        help="apply verified deterministic codemods and re-scan to verify",
+    )
+    parser.add_argument(
+        "--codemod-backend",
+        choices=(BACKEND_AUTO, BACKEND_LIBCST, BACKEND_STDLIB),
+        default=BACKEND_AUTO,
+        help="codemod rewriting backend (default auto: prefers LibCST with stdlib fallback)",
+    )
+    parser.add_argument(
+        "--patch-pack-out",
+        type=Path,
+        default=None,
+        help="write verified patches to a local Home Assistant Repairs patch pack JSON file",
+    )
+    parser.add_argument(
+        "--container-image",
+        default=None,
+        help="optional Docker image for ephemeral read-only container verification of codemod patches",
+    )
+    parser.add_argument(
+        "--pr-repo",
+        default=None,
+        help="optional owner/repo target for a dry-run PR draft (requires explicit --allowlist)",
+    )
+    parser.add_argument(
+        "--allowlist",
+        action="append",
+        default=None,
+        help="explicit owner/repo allowlist entry or file path required before preparing any PR draft",
+    )
+    parser.add_argument(
+        "--pr-draft-out",
+        type=Path,
+        default=None,
+        help="optional path to write the allowlisted dry-run PR draft JSON",
     )
     parser.add_argument("-v", "--verbose", action="store_true")
     return parser
@@ -1273,7 +1317,7 @@ def main(argv: list[str] | None = None) -> int:
     setup_logging(args.verbose)
     try:
         return _check(args)
-    except (OSError, ValueError, TypeError, KeyError, AttributeError) as err:
+    except (AllowlistError, OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError) as err:
         LOGGER.error("could not check: %s", err)
         return 2
 
@@ -1410,14 +1454,60 @@ def _check(args: argparse.Namespace) -> int:
         manifest_sources=manifest_sources,
     )
 
-    if args.diff:
-        diffs: list[str] = []
+    if args.pr_repo:
+        # Fail closed before running codemods if outbound PR target is not allowlisted.
+        require_allowlisted_repo(args.pr_repo, args.allowlist)
+
+    need_codemods = bool(args.diff or args.fix or args.patch_pack_out or args.pr_repo)
+    verified_results = []
+    if need_codemods:
         for rel_path, _raw in python_sources:
-            result = rewrite_source(
-                rel_path, sources_text[rel_path], rules, findings=findings
+            verified_results.append(
+                verify_and_rewrite_source(
+                    rel_path,
+                    sources_text[rel_path],
+                    rules,
+                    findings=findings,
+                    backend=args.codemod_backend,
+                    container_image=args.container_image,
+                )
             )
-            if result.changed:
-                diffs.append(result.unified_diff())
+
+    if args.patch_pack_out is not None or args.pr_repo:
+        domain_name = (
+            _component_dirs(components)[0].name
+            if components is not None and _component_dirs(components)
+            else target.name
+        )
+        patch_pack = build_repairs_patch_pack(
+            domain_name,
+            verified_results,
+            target_release=args.target_version or "",
+            ha_version=args.ha_version or "",
+            repository=args.pr_repo or "",
+        )
+        if args.patch_pack_out is not None:
+            write_repairs_patch_pack(patch_pack, args.patch_pack_out)
+            LOGGER.info(
+                "wrote local Repairs patch pack (%d verified file(s)) to %s",
+                patch_pack["verified_files"],
+                args.patch_pack_out,
+            )
+        if args.pr_repo:
+            pr_draft = build_allowlisted_pr_draft(
+                args.pr_repo, patch_pack, allowlist=args.allowlist
+            )
+            if args.pr_draft_out is not None:
+                write_json(args.pr_draft_out, pr_draft)
+            else:
+                print(json.dumps(pr_draft, indent=2))
+
+    if args.diff:
+        diffs = [
+            item.result.unified_diff()
+            for item in verified_results
+            if item.verified
+        ]
         if diffs:
             print("".join(diffs), end="")
         today = date.today()
@@ -1427,22 +1517,27 @@ def _check(args: argparse.Namespace) -> int:
         return exit_code
 
     if args.fix:
+        by_path = {item.result.path: item for item in verified_results}
         updated_python: list[tuple[str, bytes]] = []
         fixed_files = 0
         for rel_path, raw in python_sources:
-            result = rewrite_source(
-                rel_path, sources_text[rel_path], rules, findings=findings
-            )
-            if result.changed:
-                (base_dir / rel_path).write_text(result.rewritten, encoding="utf-8")
-                sources_text[rel_path] = result.rewritten
-                updated_python.append((rel_path, result.rewritten.encode("utf-8")))
+            item = by_path.get(rel_path)
+            if item is not None and item.verified:
+                (base_dir / rel_path).write_text(item.result.rewritten, encoding="utf-8")
+                sources_text[rel_path] = item.result.rewritten
+                updated_python.append((rel_path, item.result.rewritten.encode("utf-8")))
                 fixed_files += 1
             else:
+                if item is not None and item.result.changed:
+                    LOGGER.warning(
+                        "skipped unverified codemod for %s: %s",
+                        rel_path,
+                        item.verification.failure_reason,
+                    )
                 updated_python.append((rel_path, raw))
         python_sources = updated_python
         if fixed_files:
-            LOGGER.info("applied codemods to %d file(s); re-scanning to verify", fixed_files)
+            LOGGER.info("applied verified codemods to %d file(s); re-scanning to verify", fixed_files)
         findings, stats = _run_scan_and_filter(
             python_sources,
             js_sources,
