@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-19T03:20:19Z",
+  "generated_utc": "2026-12-20T03:21:21Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "1017467778c02a10af0586fd7028c2f5a8bdf1ab1e3aee92696cfb3263f12fca",
+  "core_tarball_sha256": "99090d4d28ac48c7a8f61f648f629f27604958f79bc3634da8dd81f0ba4f144a",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 640,
-    "future": 602,
-    "matchable_future": 518,
-    "core_files_scanned": 11330,
+    "total": 641,
+    "future": 603,
+    "matchable_future": 519,
+    "core_files_scanned": 11333,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
-    "retained": 15,
-    "from_core_ast": 590,
+    "retained": 16,
+    "from_core_ast": 591,
     "from_manual": 50,
     "from_blog": 0
   },
@@ -150,13 +150,13 @@
       "symbol": "ConfigEntries.async_update_issues",
       "message": "Home Assistant raises a repair issue, and the configuration it reports stops working in Home Assistant 2025.11.",
       "breaks_in": "2025.11",
-      "source": "homeassistant/config_entries.py:3525",
+      "source": "homeassistant/config_entries.py:3524",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3525"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3524"
     },
     {
       "id": "core-prose-chatlog-async-update-llm-data",
@@ -1316,6 +1316,33 @@
         "modules": [
           "homeassistant.helpers.chat_session"
         ]
+      },
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/chat_session.py#L134",
+      "retained_since": "2027.1",
+      "retained_date": "2026-12-20",
+      "retain_reason": "core_deleted"
+    },
+    {
+      "id": "core-call-async-get-chat-session-missing-context",
+      "kind": "call",
+      "symbol": "async_get_chat_session(missing context)",
+      "message": "calls `async_get_chat_session` but no `context`, which is required from Home Assistant 2027.5. Home Assistant logs it as: calls async_get_chat_session without a context",
+      "breaks_in": "2027.5",
+      "source": "homeassistant/helpers/chat_session.py:134",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": true,
+      "match": {
+        "type": "call_missing_kwarg",
+        "names": [
+          "async_get_chat_session"
+        ],
+        "modules": [
+          "homeassistant.helpers.chat_session"
+        ],
+        "kwarg": "context"
       },
       "expired": false,
       "occurrences": 1,
@@ -14269,5 +14296,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-19T03:20:20Z"
+  "blog_merged_utc": "2026-12-20T03:21:22Z"
 }

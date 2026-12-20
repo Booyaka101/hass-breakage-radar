@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated_utc": "2026-12-19T03:39:17Z",
+ "generated_utc": "2026-12-20T03:34:18Z",
  "core_version": "2027.1",
  "pending_floor": "2027.1",
  "pending_floor_source": "pypi",
@@ -123,13 +123,13 @@
    "symbol": "ConfigEntries.async_update_issues",
    "message": "Home Assistant raises a repair issue, and the configuration it reports stops working in Home Assistant 2025.11.",
    "breaks_in": "2025.11",
-   "source": "homeassistant/config_entries.py:3525",
+   "source": "homeassistant/config_entries.py:3524",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": false,
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3525"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3524"
   },
   {
    "id": "core-prose-chatlog-async-update-llm-data",
