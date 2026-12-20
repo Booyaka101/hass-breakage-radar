@@ -15,10 +15,15 @@ import pytest
 from tools.common import utc_now_iso
 from tools.rules_engine import rule_search_term, search_term
 from tools.upstream import (
+    DEPRECATION_WORDS,
     SEARCH_INTERVAL,
     SearchExhausted,
+    _is_expired_deprecation,
+    _title_has_other_symbol,
     annotate,
+    confirm_fix_pr,
     confirm_report,
+    find_fix_pr,
     find_report,
     look_up,
     relevance,
@@ -992,3 +997,523 @@ def test_an_archived_repository_does_not_keep_republishing_its_report(monkeypatc
 )
 def test_the_search_term_is_the_override_or_the_reduced_symbol(rule, expected):
     assert rule_search_term(rule) == expected
+
+
+def test_footnote_dismissal_naming_another_symbol_does_not_beat_real_report(monkeypatch):
+    """#136: #2427 mentioning CONCENTRATION_* in an 'already fixed' footnote must not beat #2308."""
+    wrong_issue = {
+        "number": 2427,
+        "html_url": "https://github.com/greghesp/ha-bambulab/issues/2427",
+        "state": "closed",
+        "title": '[Bug] Deprecated DeviceInfo["via_device_id"] assignment in coordinator.py (breaks in HA 2027.12)',
+        "body": (
+            'DeviceInfo["via_device_id"] warning.\n'
+            "The CONCENTRATION_MICROGRAMS_PER_CUBIC_METER warning from the same log is already fixed by #2309."
+        ),
+    }
+    right_issue = {
+        "number": 2308,
+        "html_url": "https://github.com/greghesp/ha-bambulab/issues/2308",
+        "state": "closed",
+        "title": "[Bug] Deprecated PM2.5 concentration constant warns on Home Assistant startup",
+        "body": (
+            "Loading the integration emits a deprecation warning because definitions.py imports "
+            "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER unconditionally.\n"
+            "The deprecated constant CONCENTRATION_MICROGRAMS_PER_CUBIC_METER was used from bambu_lab."
+        ),
+    }
+    monkeypatch.setattr(
+        "tools.upstream._api",
+        lambda path, **kwargs: {"items": [wrong_issue, right_issue]},
+    )
+    found = find_report(
+        "greghesp/ha-bambulab",
+        "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
+        current_version=NOW,
+        token="x",
+    )
+    assert found is not None
+    assert found["number"] == 2308
+
+    # Dismissed footnote alone returns None instead of linking an unrelated issue.
+    monkeypatch.setattr(
+        "tools.upstream._api",
+        lambda path, **kwargs: {"items": [wrong_issue]},
+    )
+    assert (
+        find_report(
+            "greghesp/ha-bambulab",
+            "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
+            current_version=NOW,
+            token="x",
+        )
+        is None
+    )
+
+    # Even if wrong_issue is open and has no dismissal sentence, right_issue wins
+    # because wrong_issue's title names a different symbol.
+    open_wrong = {
+        **wrong_issue,
+        "state": "open",
+        "body": "Mentions CONCENTRATION_MICROGRAMS_PER_CUBIC_METER in passing.",
+    }
+    monkeypatch.setattr(
+        "tools.upstream._api",
+        lambda path, **kwargs: {"items": [open_wrong, right_issue]},
+    )
+    found_sym = find_report(
+        "greghesp/ha-bambulab",
+        "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
+        current_version=NOW,
+        token="x",
+    )
+    assert found_sym is not None
+    assert found_sym["number"] == 2308
+
+
+def test_term_matching_respects_identifier_boundaries_and_uppercase_constants():
+    assert relevance("breaks HA (async_get_devices does not exist)", "async_get_device", current_version="2027.1") == 0
+    assert relevance("deprecated device_registry.async_get_device()", "async_get_device", current_version="2027.1") == 3
+    assert relevance("deprecated via_device_id in DeviceInfo", "via_device", current_version="2027.1") == 1
+    assert relevance("undefined-local-with-nested-import-star-usage", "UNDEFINED", current_version="2027.1") == 0
+    assert relevance("UNDEFINED constant deprecated", "UNDEFINED", current_version="2027.1") == 3
+
+
+def test_comment_only_hits_absent_from_title_and_body_are_rejected(monkeypatch):
+    comment_only = {
+        "number": 213,
+        "repository_url": "https://api.github.com/repos/a/one",
+        "html_url": "https://github.com/a/one/issues/213",
+        "state": "open",
+        "title": "Home Assistant 2027.8 API changes",
+        "body": "Updating config flow and coordinator for 2027.8.",
+        "reactions": {"total_count": 0},
+    }
+    monkeypatch.setattr(
+        "tools.upstream._api",
+        lambda path, **kwargs: {"items": [comment_only]} if path == "/search/issues" else comment_only,
+    )
+    assert find_report("a/one", "async_get_device", current_version="2027.1", token="x") is None
+    assert (
+        confirm_report(
+            "a/one",
+            {"number": 213, "title": comment_only["title"], "state": "open"},
+            "async_get_device",
+            current_version="2027.1",
+            token="x",
+        )
+        is None
+    )
+
+    pr_comment_only = {**comment_only, "pull_request": {"merged_at": None}}
+    monkeypatch.setattr(
+        "tools.upstream._api",
+        lambda path, **kwargs: {"items": [pr_comment_only]} if path == "/search/issues" else pr_comment_only,
+    )
+    assert find_fix_pr("a/one", "async_get_device", current_version="2027.1", token="x") is None
+    assert (
+        confirm_fix_pr(
+            "a/one",
+            {"number": 213, "title": pr_comment_only["title"], "state": "open"},
+            "async_get_device",
+            current_version="2027.1",
+            token="x",
+        )
+        is None
+    )
+
+
+def test_tightened_deprecation_words_and_expired_or_empty_signal_rejection(monkeypatch):
+    assert not DEPRECATION_WORDS.search("All pet devices are removed on every startup")
+    assert not DEPRECATION_WORDS.search("Removed duplicate comment")
+    assert DEPRECATION_WORDS.search("async_get_device will be removed in 2027.8")
+
+    assert _is_expired_deprecation("stops working in 2025.12.0", "2027.1") is True
+    assert _is_expired_deprecation("removed in Core 2025.5", "2027.1") is True
+    assert _is_expired_deprecation("removed in 2025.12 and 2027.8", "2027.1") is False
+
+    items = [
+        {
+            "number": 30,
+            "html_url": "https://github.com/a/one/issues/30",
+            "state": "closed",
+            "title": '"via_device" will stop working in 2025.12.0',
+            "body": "Custom integration calls async_get_or_create referencing a non existing via_device.",
+        },
+        {
+            "number": 100,
+            "html_url": "https://github.com/a/one/issues/100",
+            "state": "open",
+            "title": "Climate 'current_temperature' polling is broken",
+            "body": "After updating to HA 2025.11 the sensor stopped polling.",
+        },
+    ]
+    monkeypatch.setattr("tools.upstream._api", lambda path, **kwargs: {"items": items})
+    assert find_report("a/one", "via_device", current_version="2027.1", token="x") is None
+    assert find_report("a/one", "current_temperature", current_version="2027.1", token="x") is None
+
+
+@pytest.mark.parametrize(
+    "title,term",
+    [
+        ("HA 2026.10 deprecation warning: DeviceEntry.config_entries", "async_get_device"),
+        ('Deprecated "cached_property" alias removed in Core 2025.5', "ATTR_CONNECTIONS"),
+        ("TypeError: _async_device_as_dict() missing argument", "async_get_device"),
+        ("Deprecated VacuumEntityFeature.BATTERY usage", "battery_level"),
+        ("[BUG] Deprecation warning: writes deprecated _attr_temperature_unit", "current_temperature"),
+        ("[Bug] Deprecated constant CONN_CLASS_LOCAL_PUSH was used", "CONN_CLASS_CLOUD_POLL"),
+    ],
+)
+def test_issues_naming_other_symbols_in_title_are_rejected_even_alone(monkeypatch, title, term):
+    item = {
+        "number": 69,
+        "repository_url": "https://api.github.com/repos/a/one",
+        "html_url": "https://github.com/a/one/issues/69",
+        "state": "open",
+        "title": title,
+        "body": f"Log also mentions deprecated {term} scheduled for 2027.8.",
+        "reactions": {"total_count": 0},
+    }
+    monkeypatch.setattr(
+        "tools.upstream._api",
+        lambda path, **kwargs: {"items": [item]} if path == "/search/issues" else item,
+    )
+    assert find_report("a/one", term, current_version="2027.1", token="x") is None
+    assert (
+        confirm_report(
+            "a/one",
+            {"number": 69, "title": title, "state": "open"},
+            term,
+            current_version="2027.1",
+            token="x",
+        )
+        is None
+    )
+
+
+def test_same_symbol_family_and_pr_replacement_titles_are_allowed(monkeypatch):
+    assert _title_has_other_symbol("Replace CONCENTRATION_PARTS_PER_* with UnitOfRatio", "CONCENTRATION_PARTS_PER_BILLION") is False
+    assert _title_has_other_symbol("Deprecated _attr_temperature_unit", "temperature_unit") is False
+    assert _title_has_other_symbol("Deprecated DeviceRegistry.devices usage", "device_registry.devices") is False
+
+    pr_item = {
+        "number": 41,
+        "html_url": "https://github.com/a/one/pull/41",
+        "state": "closed",
+        "merged_at": "2026-11-01T00:00:00Z",
+        "title": "Use UnitOfDensity instead of deprecated constant",
+        "body": "Replaces deprecated CONCENTRATION_MICROGRAMS_PER_CUBIC_METER (removed in 2027.8).",
+    }
+    monkeypatch.setattr("tools.upstream._api", lambda path, **kwargs: {"items": [pr_item]})
+    found = find_fix_pr(
+        "a/one",
+        "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
+        current_version="2027.1",
+        token="x",
+    )
+    assert found is not None
+    assert found["number"] == 41
+
+
+def test_closed_unmerged_bot_and_via_device_id_prs_are_rejected(monkeypatch):
+    closed_unmerged = {
+        "number": 10,
+        "repository_url": "https://api.github.com/repos/a/one",
+        "html_url": "https://github.com/a/one/pull/10",
+        "state": "closed",
+        "merged_at": None,
+        "title": "Stop calling deprecated async_get_device",
+        "body": "Fixes async_get_device deprecation for 2027.8.",
+    }
+    bot_pr = {
+        "number": 21,
+        "html_url": "https://github.com/a/one/pull/21",
+        "state": "closed",
+        "merged_at": "2026-11-01T00:00:00Z",
+        "title": "chore(main): release 3.0.0",
+        "body": "Fix deprecated UNDEFINED constant (2027.8).",
+    }
+    sync_pr = {
+        "number": 126,
+        "html_url": "https://github.com/a/one/pull/126",
+        "state": "closed",
+        "merged_at": "2026-11-01T00:00:00Z",
+        "title": "chore: Sync dev to beta",
+        "body": "Fix deprecated async_get_device in 2027.8.",
+    }
+    via_device_id_pr = {
+        "number": 25,
+        "html_url": "https://github.com/a/one/pull/25",
+        "state": "closed",
+        "merged_at": "2026-11-01T00:00:00Z",
+        "title": "Link the stations to their massif by device id",
+        "body": (
+            "The `via_device` of `DeviceInfo` is deprecated (removed in HA 2027.8). "
+            "The stations are now linked with `async_update_device(via_device_id=...)`."
+        ),
+    }
+    multiline_via_id_pr = {
+        "number": 529,
+        "html_url": "https://github.com/a/one/pull/529",
+        "state": "closed",
+        "merged_at": "2026-11-01T00:00:00Z",
+        "title": "vNext: group VRF sub-units under a gateway device",
+        "body": (
+            "The link is set with `async_update_device(via_device_id=...)`.\n"
+            "`async_update_device` has `via_device_id` in both. "
+            "Setup reconciles instead of deleting. That line is removed."
+        ),
+    }
+
+    monkeypatch.setattr(
+        "tools.upstream._api",
+        lambda path, **kwargs: {"items": [closed_unmerged]} if path == "/search/issues" else closed_unmerged,
+    )
+    assert find_fix_pr("a/one", "async_get_device", current_version="2027.1", token="x") is None
+    assert (
+        confirm_fix_pr(
+            "a/one",
+            {"number": 10, "title": closed_unmerged["title"], "state": "open"},
+            "async_get_device",
+            current_version="2027.1",
+            token="x",
+        )
+        is None
+    )
+
+    monkeypatch.setattr("tools.upstream._api", lambda path, **kwargs: {"items": [bot_pr]})
+    assert find_fix_pr("a/one", "UNDEFINED", current_version="2027.1", token="x") is None
+
+    monkeypatch.setattr("tools.upstream._api", lambda path, **kwargs: {"items": [sync_pr]})
+    assert find_fix_pr("a/one", "async_get_device", current_version="2027.1", token="x") is None
+
+    monkeypatch.setattr(
+        "tools.upstream._api",
+        lambda path, **kwargs: {"items": [via_device_id_pr, multiline_via_id_pr]},
+    )
+    assert find_fix_pr("a/one", "async_update_device", current_version="2027.1", token="x") is None
+
+    feat_fix_pr = {
+        "number": 253,
+        "html_url": "https://github.com/a/one/pull/253",
+        "state": "closed",
+        "merged_at": "2026-11-01T00:00:00Z",
+        "title": "feat: device hierarchy and improvements",
+        "body": "- Fix deprecated `async_get_device` call for HA 2027.8.",
+    }
+    monkeypatch.setattr("tools.upstream._api", lambda path, **kwargs: {"items": [feat_fix_pr]})
+    kept_pr = find_fix_pr("a/one", "async_get_device", current_version="2027.1", token="x")
+    assert kept_pr is not None
+    assert kept_pr["number"] == 253
+
+
+def test_expanded_dismissals_feature_titles_and_late_footnotes_rejected(monkeypatch):
+    cases = [
+        (
+            "sensor.py throws AttributeError",
+            "Stack trace...\n剩余的 via_device 弃用 WARNING 与本问题无关",
+            "via_device",
+        ),
+        (
+            "Setpoint moves by 0.5 C",
+            "Bug details.\n**Unrelated, for later:** HA warns that via_device is deprecated in 2027.8.",
+            "via_device",
+        ),
+        (
+            "Support RGB color for lights",
+            "Feature request. Also figured I'd pass it along: via_device deprecated in 2027.8.",
+            "via_device",
+        ),
+        (
+            "[Feature]: Add Voice Remote as sub-device",
+            "Proposing to add via_device deprecation support for 2027.8.",
+            "via_device",
+        ),
+        (
+            "Entities become unavailable after bridge restart",
+            ("x" * 1200) + "\nAlso HA warns via_device is deprecated and stops working in 2027.8.",
+            "via_device",
+        ),
+    ]
+    for idx, (title, body, term) in enumerate(cases, start=1):
+        item = {
+            "number": idx,
+            "html_url": f"https://github.com/a/one/issues/{idx}",
+            "state": "open",
+            "title": title,
+            "body": body,
+        }
+        monkeypatch.setattr("tools.upstream._api", lambda path, _it=item, **kw: {"items": [_it]})
+        assert find_report("a/one", term, current_version="2027.1", token="x") is None
+
+
+def test_resolve_candidate_drops_stale_tied_report_and_compares_full_scores(monkeypatch):
+    stale_bad = {
+        "number": 479,
+        "repository_url": "https://api.github.com/repos/a/one",
+        "html_url": "https://github.com/a/one/issues/479",
+        "state": "closed",
+        "title": "[Bug] Deprecated constant CONN_CLASS_LOCAL_PUSH was used. Will be removed in 2027.5.",
+        "body": "Log mentions CONN_CLASS_CLOUD_POLL.",
+        "reactions": {"total_count": 0},
+    }
+    clean_match = {
+        "number": 487,
+        "repository_url": "https://api.github.com/repos/a/one",
+        "html_url": "https://github.com/a/one/issues/487",
+        "state": "closed",
+        "title": "Remove deprecated Home Assistant constants for 2027.5",
+        "body": "Fixes CONN_CLASS_CLOUD_POLL deprecation.",
+        "reactions": {"total_count": 0},
+    }
+    monkeypatch.setattr("tools.upstream.time.sleep", lambda _s: None)
+
+    def make_api(search_item: dict, issue_number: int, issue_payload: dict):
+        def _fake(path, *, token, params=None):
+            if path == "/repos/a/one":
+                return {"archived": False, "has_issues": True, "full_name": "a/one"}
+            if path == "/search/issues":
+                return {"items": [search_item] if "is:issue" in params["q"] else []}
+            if path == f"/repos/a/one/issues/{issue_number}":
+                return issue_payload
+            raise AssertionError(path)
+
+        return _fake
+
+    monkeypatch.setattr("tools.upstream._api", make_api(clean_match, 479, stale_bad))
+    facts = look_up(
+        "a/one",
+        "CONN_CLASS_CLOUD_POLL",
+        current_version="2027.1",
+        known={"number": 479, "state": "closed", "title": stale_bad["title"]},
+        token="x",
+    )
+    assert facts["report"]["number"] == 487
+
+    # Two valid tied reports: candidate with more non-dismissed body mentions beats known.
+    known_valid = {
+        "number": 10,
+        "repository_url": "https://api.github.com/repos/a/one",
+        "html_url": "https://github.com/a/one/issues/10",
+        "state": "open",
+        "title": "Home Assistant 2027.8 deprecation warnings",
+        "body": "Notice about via_device.",
+        "reactions": {"total_count": 1},
+    }
+    better_tied = {
+        "number": 11,
+        "repository_url": "https://api.github.com/repos/a/one",
+        "html_url": "https://github.com/a/one/issues/11",
+        "state": "open",
+        "title": "Home Assistant 2027.8 API changes",
+        "body": "via_device warning 1.\nvia_device warning 2.\nvia_device warning 3.",
+        "reactions": {"total_count": 1},
+    }
+
+    monkeypatch.setattr("tools.upstream._api", make_api(better_tied, 10, known_valid))
+    facts_tie = look_up(
+        "a/one",
+        "via_device",
+        current_version="2027.1",
+        known={"number": 10, "state": "open", "title": known_valid["title"]},
+        token="x",
+    )
+    assert facts_tie["report"]["number"] == 11
+
+
+def test_confirmed_fix_pr_is_kept_when_upstream_still_applies(monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", "x")
+    asked: list[str] = []
+
+    def fake_look_up(full_name, term, **kwargs):
+        asked.append(term)
+        return {"archived": False, "issues_enabled": True}
+
+    monkeypatch.setattr("tools.upstream.look_up", fake_look_up)
+    records = {
+        "a/one": {
+            "findings": [
+                {"rule_id": "later", "breaks_in": "2027.9"},
+                {"rule_id": "sooner", "breaks_in": "2027.4"},
+            ],
+            "upstream": {
+                "symbol": "async_get_device",
+                "checked_utc": "2026-01-01T00:00:00Z",
+                "fix_pr": {
+                    "number": 50,
+                    "url": "https://github.com/a/one/pull/50",
+                    "state": "closed",
+                    "merged_at": "2026-10-01T00:00:00Z",
+                    "title": "Replace async_get_device",
+                },
+            },
+        }
+    }
+    rules = {
+        "later": {"symbol": "DeviceRegistry.async_get_device"},
+        "sooner": {"symbol": "setup_scanner"},
+    }
+    assert annotate(records, rules, current_version=NOW) == 1
+    assert asked == ["async_get_device"]
+
+
+def test_pr_replacement_context_without_deprecation_word_and_for_later_dismissal(
+    monkeypatch,
+):
+    migrate_pr = {
+        "number": 88,
+        "html_url": "https://github.com/a/one/pull/88",
+        "state": "closed",
+        "merged_at": "2026-11-01T00:00:00Z",
+        "title": "Migrate get_astral_location",
+        "body": "Uses get_astral_observer instead of get_astral_location.",
+    }
+    monkeypatch.setattr("tools.upstream._api", lambda path, **kwargs: {"items": [migrate_pr]})
+    found_pr = find_fix_pr(
+        "a/one", "get_astral_location", current_version="2027.1", token="x"
+    )
+    assert found_pr is not None
+    assert found_pr["number"] == 88
+
+    # Without replacement/deprecation cues near the term, a PR with no deprecation signal stays rejected.
+    unrelated_pr = {
+        **migrate_pr,
+        "number": 89,
+        "body": "Refactors get_astral_location helper.",
+    }
+    monkeypatch.setattr("tools.upstream._api", lambda path, **kwargs: {"items": [unrelated_pr]})
+    assert find_fix_pr("a/one", "get_astral_location", current_version="2027.1", token="x") is None
+
+    # "for later HA releases" is not a dismissal, while "**Unrelated, for later:**" and "Note for later:" still are.
+    valid_issue = {
+        "number": 90,
+        "html_url": "https://github.com/a/one/issues/90",
+        "state": "open",
+        "title": "Update integration compatibility",
+        "body": "Fix deprecated via_device usage for later HA releases (removed in 2027.8).",
+    }
+    monkeypatch.setattr("tools.upstream._api", lambda path, **kwargs: {"items": [valid_issue]})
+    found_issue = find_report("a/one", "via_device", current_version="2027.1", token="x")
+    assert found_issue is not None
+    assert found_issue["number"] == 90
+
+    for idx, dismissed_body in enumerate(
+        (
+            "Bug details.\n**Unrelated, for later:** HA warns that via_device is deprecated in 2027.8.",
+            "Bug details.\nNote for later: HA warns that via_device is deprecated in 2027.8.",
+        ),
+        start=91,
+    ):
+        dismissed_issue = {
+            "number": idx,
+            "html_url": f"https://github.com/a/one/issues/{idx}",
+            "state": "open",
+            "title": "Unrelated bug report",
+            "body": dismissed_body,
+        }
+        monkeypatch.setattr(
+            "tools.upstream._api",
+            lambda path, _it=dismissed_issue, **kwargs: {"items": [_it]},
+        )
+        assert find_report("a/one", "via_device", current_version="2027.1", token="x") is None
+

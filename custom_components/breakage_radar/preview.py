@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -233,11 +233,27 @@ def unchecked_details(
                     largest_bytes = int(item.get("largest_skipped_bytes") or 0)
                     size_info = f", {_format_bytes(largest_bytes)}" if largest_bytes else ""
                     size_skip_label = f"{size_skip_label} (largest: {largest_name}{size_info})"
+                minified_skip_label = "minified bundles skipped"
+                if item.get("skipped_minified") and item.get("extra_unverified_files"):
+                    extra_names = [str(f) for f in item["extra_unverified_files"]]
+                    listed = ", ".join(extra_names[:3]) + (
+                        f" (+{len(extra_names) - 3} more)" if len(extra_names) > 3 else ""
+                    )
+                    extra_count = int(
+                        item.get("extra_unverified_count")
+                        or item.get("skipped_minified")
+                        or len(extra_names)
+                    )
+                    plural = "" if extra_count == 1 else "s"
+                    minified_skip_label = (
+                        f"{extra_count} extra minified bundle{plural} not in the GitHub release "
+                        f"({listed}); remove leftover files or reinstall the card"
+                    )
                 gaps = [
                     label for field, label in (
                         ("unreadable_directories", "unreadable directories"),
                         ("unparsed_files", "unreadable or unparseable files"),
-                        ("skipped_minified", "minified bundles skipped"),
+                        ("skipped_minified", minified_skip_label),
                         ("skipped_compressed", "compressed bundles skipped"),
                         ("file_count_skips", "file-count limit reached"),
                         ("file_size_skips", size_skip_label),
@@ -255,7 +271,12 @@ def unchecked_details(
                     reason = f"{checked}/{item['source_files']} files checked. {reason}"
             if state == "not_checked" and index_match in {"name_only", "hash_match"} and not index_stale:
                 state = "public_index_only"
-            if state == "not_checked" and index_match == "hash_mismatch" and not index_stale:
+            if (
+                state in ("not_checked", "partial_local")
+                and index_match == "hash_mismatch"
+                and not index_stale
+                and "hash mismatch" not in reason.lower()
+            ):
                 reason = f"{reason.rstrip('.')}. Public index hash mismatch (local files differ)"
             row: dict[str, Any] = {
                 "kind": kind, "name": name, "state": state, "reason": reason,
@@ -349,3 +370,24 @@ def build_preview(
         "index_stale": index_stale,
         "last_scan": last_scan.isoformat() if last_scan else None,
     }
+
+
+def format_coverage_summary(preview: Mapping[str, Any]) -> str:
+    """Return a concise human-readable coverage summary for sensors and actions."""
+    coverage_state = preview.get("coverage_state")
+    if coverage_state in ("stale", "failed"):
+        return "Out of date" if coverage_state == "stale" else "Check failed"
+    counts = preview.get("coverage_counts")
+    if not isinstance(counts, Mapping):
+        return ""
+    summary = " · ".join(
+        f"{counts[key]} {label}"
+        for key, label in (
+            ("locally_checked", "checked locally"),
+            ("partial_local", "partially checked"),
+            ("public_index_only", "public index only (not checked locally)"),
+            ("not_checked", "not checked"),
+        )
+        if counts.get(key)
+    )
+    return summary or "No custom integrations or cards to check"

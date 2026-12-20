@@ -16,6 +16,7 @@ const WHEN_LABELS = {
   imminent: "Imminent",
   upcoming: "Upcoming",
   unscheduled: "Unscheduled",
+  unconfirmed: "Unconfirmed",
 };
 
 const COVERAGE_STATE_META = {
@@ -44,6 +45,33 @@ const INDEX_MATCH_LABELS = {
   zero_files: "Public index: 0 files scanned",
   stale: "Public index: out of date",
   none: "Public index: no match",
+};
+
+const INDEX_MATCH_BADGES = {
+  hash_match: "badge-info",
+  name_only: "badge-info",
+  hash_mismatch: "badge-warn",
+  unverified: "badge-warn",
+  ambiguous: "badge-warn",
+  none: "badge-muted",
+  zero_files: "badge-muted",
+  stale: "badge-muted",
+};
+
+const NEXT_STEP_LABELS = {
+  wait_for_scan: "Wait for the scan to finish",
+  review_blockers: "Review blockers in the findings table below",
+  recheck_after_updates: "Rescan after updating integrations or cards",
+  choose_target: "Target release is not set; choose a release in Options",
+  retry_download: "Index download failed; check connectivity and rescan",
+  wait_for_index: "Index is out of date; try Rescan later",
+  check_logs: "Local check failed; inspect Home Assistant logs",
+  update_radar: "Unsupported rule; check for a Breakage Radar update",
+  review_unchecked_files: "Review coverage gaps below before upgrading",
+  review_unknown_deadlines: "Some findings have unknown deadlines; review details below",
+  rescan: "No current local check; press Rescan",
+  inventory_changed: "Installed components changed; press Rescan",
+  review_unconfirmed: "Review unconfirmed matches below",
 };
 
 function escapeHtml(value) {
@@ -82,10 +110,22 @@ function formatShortTimestamp(iso, fallback = "Not yet") {
 }
 
 function scrubDraftText(text) {
-  return String(text ?? "")
+  let cleaned = String(text ?? "")
     .replace(/(https?:\/\/)[^/@\s]+:[^/@\s]+@/g, "$1<redacted>@")
+    .replace(/([?&](?:token|api_key|apikey|key|secret|password|access_token|auth)=)[^&\s#]+/gi, "$1<redacted>")
     .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]{10,}|github_pat_[A-Za-z0-9_]{10,})/g, "<redacted-token>")
+    .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "<redacted-auth>")
+    .replace(/\beyJ[A-Za-z0-9_-]{6,}\.eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\b/g, "<redacted-jwt>")
+    .replace(/\bsk-[A-Za-z0-9]{16,}\b/g, "<redacted-key>")
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, "<redacted-key>")
+    .replace(/\b(password|api_key|apikey|access_token|secret|token)\s*[:=]\s*['"]?[^\s,'";]{6,}['\"]?/gi, "$1=<redacted>")
+    .replace(/(?:[A-Za-z]:)?(?:[/\\][^/\s\\]+)+[/\\]((?:custom_components|www)[/\\][^\s`"']+)/g, "$1")
+    .replace(/(?:[A-Za-z]:\\Users\\[^\\\s]+|\/(?:home|Users)\/[^/\s]+)/g, "<home>")
     .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "<redacted-email>");
+  if (cleaned.includes("custom_components\\") || cleaned.includes("www\\")) {
+    cleaned = cleaned.replaceAll("\\", "/");
+  }
+  return cleaned;
 }
 
 class BreakageRadarPanel extends HTMLElement {
@@ -96,6 +136,9 @@ class BreakageRadarPanel extends HTMLElement {
     this._narrow = false;
     this._payload = null;
     this._loading = false;
+    this._pendingRefresh = false;
+    this._remoteProvenanceOpen = false;
+    this._copiedKey = "";
     this._error = "";
     this._notice = "";
     this._busyAction = "";
@@ -114,8 +157,9 @@ class BreakageRadarPanel extends HTMLElement {
     this._syncMenuButton();
     const affected = hass?.states?.["sensor.breakage_radar_affected"]?.last_updated || "";
     const preview = hass?.states?.["sensor.breakage_radar_upgrade_preview"]?.last_updated || "";
-    const stamp = `${affected}|${preview}`;
-    if (firstAttach || (stamp !== "|" && stamp !== this._lastEntityStamp)) {
+    const scanning = hass?.states?.["binary_sensor.breakage_radar_scan_in_progress"]?.state || "";
+    const stamp = `${affected}|${preview}|${scanning}`;
+    if (firstAttach || (stamp !== "||" && stamp !== this._lastEntityStamp)) {
       this._lastEntityStamp = stamp;
       void this._fetchReport();
     }
@@ -142,7 +186,11 @@ class BreakageRadarPanel extends HTMLElement {
   }
 
   async _fetchReport() {
-    if (!this._hass || typeof this._hass.callWS !== "function" || this._loading) {
+    if (!this._hass || typeof this._hass.callWS !== "function") {
+      return;
+    }
+    if (this._loading) {
+      this._pendingRefresh = true;
       return;
     }
     this._loading = true;
@@ -155,6 +203,10 @@ class BreakageRadarPanel extends HTMLElement {
     } finally {
       this._loading = false;
       this._render();
+      if (this._pendingRefresh) {
+        this._pendingRefresh = false;
+        void this._fetchReport();
+      }
     }
   }
 
@@ -163,6 +215,7 @@ class BreakageRadarPanel extends HTMLElement {
       return;
     }
     this._busyAction = `${domain}.${service}`;
+    this._copiedKey = "";
     this._error = "";
     this._render();
     try {
@@ -202,9 +255,9 @@ class BreakageRadarPanel extends HTMLElement {
       return;
     }
     try {
-      if (navigator?.clipboard?.writeText) {
+      if (typeof navigator !== "undefined" && navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
-      } else {
+      } else if (typeof document !== "undefined" && document?.createElement && document?.body) {
         const textarea = document.createElement("textarea");
         textarea.value = text;
         textarea.style.position = "fixed";
@@ -213,13 +266,38 @@ class BreakageRadarPanel extends HTMLElement {
         textarea.select();
         document.execCommand("copy");
         textarea.remove();
+      } else {
+        throw new Error("Clipboard API unavailable.");
       }
+      this._copiedKey = key;
       this._notice = `Copied scrubbed issue draft for ${domain}.`;
       this._error = "";
     } catch (err) {
       this._error = err?.message || "Could not copy issue draft to clipboard.";
     }
     this._render();
+  }
+
+  _restoreFocus(id, selectionStart = null, selectionEnd = null) {
+    if (!id) {
+      return;
+    }
+    const target = this.shadowRoot?.getElementById?.(id);
+    if (!target || typeof target.focus !== "function") {
+      return;
+    }
+    target.focus();
+    if (
+      selectionStart !== null
+      && selectionEnd !== null
+      && typeof target.setSelectionRange === "function"
+    ) {
+      try {
+        target.setSelectionRange(selectionStart, selectionEnd);
+      } catch {
+        // Ignore input types that do not support selection ranges.
+      }
+    }
   }
 
   _hasActiveFilters() {
@@ -360,11 +438,19 @@ class BreakageRadarPanel extends HTMLElement {
         };
         const indexMatch = String(row?.index_match || "none");
         const indexLabel = INDEX_MATCH_LABELS[indexMatch] || `Public index: ${indexMatch}`;
+        const indexBadgeClass = INDEX_MATCH_BADGES[indexMatch] || "badge-muted";
         const localSourceBadge = row?.has_local_source
           ? '<span class="badge badge-muted">Local files found</span>'
           : (rawKind === "cards" || rawKind === "card")
             ? '<span class="badge badge-muted">No local files</span>'
             : "";
+        const reasonText = String(row?.reason || "");
+        const needsOptionsHint =
+          reasonText.includes("over the byte limit")
+          || (reasonText.includes("minified") && !reasonText.includes("extra minified bundle"));
+        const reasonHint = needsOptionsHint
+          ? ' <a class="btn-link options-hint" href="/config/integrations/integration/breakage_radar">Adjust scan limits or GitHub source in Options</a>'
+          : "";
         return `
           <tr>
             <td data-label="Component"><strong>${escapeHtml(name)}</strong></td>
@@ -372,11 +458,11 @@ class BreakageRadarPanel extends HTMLElement {
             <td data-label="Coverage state"><span class="badge ${gapMeta.badgeClass} badge-nowrap">${escapeHtml(gapMeta.label)}</span></td>
             <td data-label="Source & index match">
               <div class="badge-row">
-                <span class="badge badge-muted">${escapeHtml(indexLabel)}</span>
+                <span class="badge ${indexBadgeClass}">${escapeHtml(indexLabel)}</span>
                 ${localSourceBadge}
               </div>
             </td>
-            <td data-label="Reason">${escapeHtml(row?.reason || "")}</td>
+            <td data-label="Reason">${escapeHtml(reasonText)}${reasonHint}</td>
           </tr>`;
       })
       .join("");
@@ -412,7 +498,7 @@ class BreakageRadarPanel extends HTMLElement {
         return `<span class="chip">${escapeHtml(label)}</span>`;
       });
     const remoteHtml = remoteVerified.length
-      ? `<details class="remote-provenance"><summary class="muted">Verified via GitHub source archive at installed version (${remoteVerified.length})</summary><div class="chip-row">${remoteVerified.join("")}</div></details>`
+      ? `<details class="remote-provenance"${this._remoteProvenanceOpen ? " open" : ""}><summary class="muted">Verified via GitHub source archive at installed version (${remoteVerified.length})</summary><div class="chip-row">${remoteVerified.join("")}</div></details>`
       : "";
 
     return `
@@ -436,12 +522,13 @@ class BreakageRadarPanel extends HTMLElement {
     if (!ignored.length && !snoozed.length) {
       return "";
     }
+    const busyDisabled = this._busyAction ? "disabled" : "";
     const snoozedChips = snoozed
       .map(
         ([domain, until]) => `
         <span class="chip">
           <span>${escapeHtml(domain)} (until ${escapeHtml(until)})</span>
-          <button type="button" class="btn-link" data-action="unsnooze" data-domain="${escapeHtml(domain)}" aria-label="${escapeHtml(`Unsnooze ${domain}`)}">Unsnooze</button>
+          <button type="button" class="btn-link" data-action="unsnooze" data-domain="${escapeHtml(domain)}" aria-label="${escapeHtml(`Unsnooze ${domain}`)}" ${busyDisabled}>Unsnooze</button>
         </span>`,
       )
       .join("");
@@ -450,7 +537,7 @@ class BreakageRadarPanel extends HTMLElement {
         (domain) => `
         <span class="chip">
           <span>${escapeHtml(domain)} (ignored)</span>
-          <button type="button" class="btn-link" data-action="unignore" data-domain="${escapeHtml(domain)}" aria-label="${escapeHtml(`Stop ignoring ${domain}`)}">Unignore</button>
+          <button type="button" class="btn-link" data-action="unignore" data-domain="${escapeHtml(domain)}" aria-label="${escapeHtml(`Stop ignoring ${domain}`)}" ${busyDisabled}>Unignore</button>
         </span>`,
       )
       .join("");
@@ -470,7 +557,7 @@ class BreakageRadarPanel extends HTMLElement {
     const preview = payload?.upgrade_preview || {};
     const previewStatus = preview.status || (payload?.is_scanning ? "scanning" : "incomplete");
     const verdictLabel = PREVIEW_LABELS[previewStatus] || previewStatus;
-    const targetRelease = preview.target_release || report.earliest_release || "Not set";
+    const targetRelease = preview.target_release || "Not set";
     const details = Array.isArray(report.details) ? report.details : [];
     const releases = Array.from(
       new Set(details.map((item) => String(item.breaks_in || "")).filter(Boolean)),
@@ -495,18 +582,30 @@ class BreakageRadarPanel extends HTMLElement {
       ? `<time datetime="${escapeHtml(lastCompleteCheck)}">${escapeHtml(fullCoverageText)}</time>`
       : escapeHtml(fullCoverageText);
 
+    const scanErrors = Object.values(payload?.scan_errors || {}).filter(Boolean);
+    const warnMessages = [];
+    if (payload && payload.last_update_success === false && payload.last_error) {
+      warnMessages.push(String(payload.last_error));
+    }
+    if (scanErrors.length) {
+      warnMessages.push(`Local scan issues: ${scanErrors.join("; ")}`);
+    }
+
     const statusBanner = this._error
-      ? `<div class="banner banner-error" role="alert">${escapeHtml(this._error)}</div>`
-      : payload && payload.last_update_success === false && payload.last_error
-        ? `<div class="banner banner-warn" role="alert">${escapeHtml(payload.last_error)}</div>`
+      ? `<div class="banner banner-error" role="alert"><span>${escapeHtml(this._error)}</span><button type="button" class="btn-link banner-close" data-action="dismiss-banner" aria-label="Dismiss message">Dismiss</button></div>`
+      : warnMessages.length
+        ? `<div class="banner banner-warn" role="alert"><span>${escapeHtml(warnMessages.join(" "))}</span></div>`
         : this._notice
-          ? `<div class="banner banner-info" role="status" aria-live="polite">${escapeHtml(this._notice)}</div>`
+          ? `<div class="banner banner-info" role="status" aria-live="polite"><span>${escapeHtml(this._notice)}</span><button type="button" class="btn-link banner-close" data-action="dismiss-banner" aria-label="Dismiss message">Dismiss</button></div>`
           : "";
 
+    const busyDisabled = this._busyAction ? "disabled" : "";
     const rowsHtml = filtered
       .map((item, idx) => {
         const domain = String(item.domain || "");
         const kind = item.kind === "card" ? "card" : "integration";
+        const itemKey = `${kind}:${domain}`;
+        const isCopied = this._copiedKey === itemKey;
         const when = String(item.when || "upcoming");
         const whenClass = when === "broken_now"
           ? "badge-error"
@@ -540,7 +639,7 @@ class BreakageRadarPanel extends HTMLElement {
             </td>
             <td data-label="Deadline">
               <div class="release-cell">
-                <span class="badge ${whenClass}">${escapeHtml(WHEN_LABELS[when] || when)}</span>
+                <span class="badge ${whenClass} badge-nowrap">${escapeHtml(WHEN_LABELS[when] || when)}</span>
                 <span class="release-num">${escapeHtml(item.breaks_in || "Unknown")}</span>
               </div>
             </td>
@@ -554,9 +653,9 @@ class BreakageRadarPanel extends HTMLElement {
               ${linksHtml ? `<div class="links-row">${linksHtml}</div>` : ""}
             </td>
             <td class="actions-cell" data-label="Actions">
-              <button type="button" class="btn" data-action="snooze" data-domain="${escapeHtml(domain)}" aria-label="${escapeHtml(`Snooze ${domain} for 30 days`)}">Snooze 30d</button>
-              <button type="button" class="btn" data-action="ignore" data-domain="${escapeHtml(domain)}" aria-label="${escapeHtml(`Ignore ${domain}`)}">Ignore</button>
-              <button type="button" class="btn" data-action="copy" data-index="${idx}" aria-label="${escapeHtml(`Copy issue draft for ${domain}`)}">Copy Issue Draft</button>
+              <button type="button" class="btn" data-action="snooze" data-domain="${escapeHtml(domain)}" aria-label="${escapeHtml(`Snooze ${domain} for 30 days`)}" ${busyDisabled}>Snooze 30d</button>
+              <button type="button" class="btn" data-action="ignore" data-domain="${escapeHtml(domain)}" aria-label="${escapeHtml(`Ignore ${domain}`)}" ${busyDisabled}>Ignore</button>
+              <button type="button" class="btn" data-action="copy" data-index="${idx}" aria-label="${escapeHtml(`Copy issue draft for ${domain}`)}">${isCopied ? "Copied!" : "Copy Issue Draft"}</button>
             </td>
           </tr>`;
       })
@@ -568,6 +667,9 @@ class BreakageRadarPanel extends HTMLElement {
         ? "badge-success"
         : "badge-warn";
     const hasFilters = this._hasActiveFilters();
+    const showRetryOnly = !payload && !this._loading && Boolean(this._error);
+    const nextStepKey = String(preview.next_step || "");
+    const nextStepText = NEXT_STEP_LABELS[nextStepKey] || nextStepKey;
 
     this.shadowRoot.innerHTML = `
       <style>
@@ -642,6 +744,10 @@ class BreakageRadarPanel extends HTMLElement {
           margin-top: 12px;
         }
         .stat {
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: 4px;
           padding: 10px 12px;
           border-radius: 8px;
           background: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
@@ -704,9 +810,11 @@ class BreakageRadarPanel extends HTMLElement {
           min-block-size: 32px;
         }
         .btn-primary {
-          background: var(--primary-color, #0277bd);
-          color: var(--text-primary-color, #fff);
-          border-color: transparent;
+          background: #01579b;
+          background: color-mix(in srgb, var(--primary-color, #01579b) 60%, #001f3f);
+          color: #fff;
+          border-color: rgba(0, 0, 0, 0.15);
+          font-weight: 600;
         }
         .btn:disabled {
           opacity: 0.6;
@@ -715,10 +823,14 @@ class BreakageRadarPanel extends HTMLElement {
         .btn-link {
           background: none;
           border: none;
-          color: var(--primary-color, #0288d1);
+          color: var(--primary-text-color, #01579b);
+          color: color-mix(in srgb, var(--primary-color, #01579b) 70%, var(--primary-text-color, canvastext));
           cursor: pointer;
           font: inherit;
           font-size: 13px;
+          font-weight: 500;
+          text-decoration: underline;
+          text-underline-offset: 2px;
           padding: 4px 6px;
           min-block-size: 28px;
           min-inline-size: 28px;
@@ -735,14 +847,37 @@ class BreakageRadarPanel extends HTMLElement {
           font-weight: 500;
           line-height: 1.35;
           max-width: 100%;
-          overflow-wrap: anywhere;
+          overflow-wrap: break-word;
           background: var(--secondary-background-color, rgba(127, 127, 127, 0.14));
         }
-        .badge-error { background: var(--error-color, #c62828); color: #fff; }
-        .badge-warn { background: var(--warning-color, #ffb300); color: #111; }
-        .badge-success { background: var(--success-color, #2e7d32); color: #fff; }
-        .badge-info { background: var(--info-color, #0277bd); color: #fff; }
-        .badge-muted { color: var(--secondary-text-color, graytext); }
+        .badge-error {
+          background: rgba(198, 40, 40, 0.16);
+          background: color-mix(in srgb, var(--error-color, #c62828) 18%, transparent);
+          border: 1px solid var(--error-color, #c62828);
+          color: var(--primary-text-color, canvastext);
+        }
+        .badge-warn {
+          background: rgba(255, 179, 0, 0.18);
+          background: color-mix(in srgb, var(--warning-color, #ffb300) 20%, transparent);
+          border: 1px solid var(--warning-color, #ffb300);
+          color: var(--primary-text-color, canvastext);
+        }
+        .badge-success {
+          background: rgba(46, 125, 50, 0.16);
+          background: color-mix(in srgb, var(--success-color, #2e7d32) 18%, transparent);
+          border: 1px solid var(--success-color, #2e7d32);
+          color: var(--primary-text-color, canvastext);
+        }
+        .badge-info {
+          background: rgba(2, 119, 189, 0.16);
+          background: color-mix(in srgb, var(--info-color, #0277bd) 18%, transparent);
+          border: 1px solid var(--info-color, #0277bd);
+          color: var(--primary-text-color, canvastext);
+        }
+        .badge-muted {
+          color: var(--secondary-text-color, graytext);
+          border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+        }
         .badge-row {
           display: flex;
           flex-wrap: wrap;
@@ -788,6 +923,8 @@ class BreakageRadarPanel extends HTMLElement {
         }
         .release-num {
           font-weight: 600;
+          white-space: nowrap;
+          overflow-wrap: normal;
         }
         .file-loc code {
           display: inline-block;
@@ -813,8 +950,14 @@ class BreakageRadarPanel extends HTMLElement {
           font-size: 12px;
         }
         .links-row a {
-          color: var(--primary-color, #0288d1);
-          text-decoration: none;
+          color: var(--primary-text-color, #01579b);
+          color: color-mix(in srgb, var(--primary-color, #01579b) 70%, var(--primary-text-color, canvastext));
+          font-weight: 500;
+          text-decoration: underline;
+          text-underline-offset: 2px;
+        }
+        .links-row a:hover {
+          opacity: 0.85;
         }
         .actions-cell {
           display: flex;
@@ -823,9 +966,38 @@ class BreakageRadarPanel extends HTMLElement {
           min-width: 135px;
         }
         .banner {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
           padding: 10px 14px;
           border-radius: 8px;
           font-size: 14px;
+        }
+        .banner-close {
+          margin-left: auto;
+        }
+        .truncated-banner {
+          margin-bottom: 12px;
+        }
+        .next-step {
+          margin: 10px 0 0 0;
+          font-size: 13px;
+        }
+        .empty-state {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+        }
+        .empty-state p {
+          margin: 0;
+        }
+        .options-hint {
+          display: inline-block;
+          padding-left: 0;
         }
         .banner-error { background: rgba(198, 40, 40, 0.16); border: 1px solid var(--error-color, #c62828); }
         .banner-warn { background: rgba(255, 179, 0, 0.16); border: 1px solid var(--warning-color, #ffb300); }
@@ -849,14 +1021,14 @@ class BreakageRadarPanel extends HTMLElement {
           align-items: center;
           gap: 10px;
         }
-        .section-header h2, .suppressed-card h2 {
+        .section-header h2, .suppressed-card h2, .section-title {
           margin: 0;
           font-size: 16px;
           font-weight: 500;
           text-wrap: balance;
         }
-        .suppressed-card h2 {
-          margin-bottom: 10px;
+        .suppressed-card h2, .section-title {
+          margin-bottom: 12px;
         }
         .coverage-table-wrap {
           margin-top: 14px;
@@ -878,10 +1050,26 @@ class BreakageRadarPanel extends HTMLElement {
         }
         .badge-nowrap {
           white-space: nowrap;
+          overflow-wrap: normal;
         }
         .coverage-table td:first-child {
           min-width: 150px;
           overflow-wrap: anywhere;
+        }
+        @container radar-root (width >= 760px) {
+          .findings-table th:nth-child(2),
+          .findings-table td[data-label="Deadline"] {
+            white-space: nowrap;
+            width: 1%;
+          }
+        }
+        @container radar-root (width < 960px) {
+          th, td {
+            padding: 10px 8px;
+          }
+          .coverage-table td:first-child {
+            min-width: 120px;
+          }
         }
         @container radar-root (width < 900px) {
           .filters {
@@ -968,9 +1156,9 @@ class BreakageRadarPanel extends HTMLElement {
             <h1>Breakage Radar</h1>
           </div>
           <div class="header-actions">
-            <button type="button" class="btn" id="refresh-btn" ${this._loading ? "disabled" : ""}>Refresh</button>
-            <button type="button" class="btn btn-primary" id="rescan-btn" ${isScanning || this._busyAction ? "disabled" : ""}>
-              ${isScanning ? "Scanning..." : "Rescan"}
+            <button type="button" class="btn" id="refresh-btn" aria-busy="${this._loading ? "true" : "false"}" ${this._loading ? "disabled" : ""}>${this._loading ? "Refreshing..." : "Refresh"}</button>
+            <button type="button" class="btn btn-primary" id="rescan-btn" aria-busy="${isScanning || this._busyAction === "button.press" ? "true" : "false"}" ${isScanning || this._busyAction ? "disabled" : ""}>
+              ${isScanning ? "Scanning..." : this._busyAction === "button.press" ? "Starting scan..." : "Rescan"}
             </button>
           </div>
         </header>
@@ -978,16 +1166,27 @@ class BreakageRadarPanel extends HTMLElement {
         ${statusBanner}
 
         <main class="main-sections">
+          ${
+            showRetryOnly
+              ? `
+          <section class="card retry-card" aria-label="Report unavailable">
+            <div class="empty-state">
+              <p class="muted">Could not load the Breakage Radar report. Check the error above and try again.</p>
+              <button type="button" class="btn btn-primary" data-action="retry-fetch">Retry</button>
+            </div>
+          </section>`
+              : `
           <section class="card" aria-label="Upgrade summary">
             <div class="verdict-row">
               <span class="badge ${verdictClass}">${escapeHtml(verdictLabel)}</span>
-              <span class="muted">Target release: <strong>${escapeHtml(targetRelease)}</strong></span>
+              <span class="muted">Target release: <strong>${escapeHtml(targetRelease)}</strong>${targetRelease === "Not set" ? ' <a class="btn-link" href="/config/integrations/integration/breakage_radar">Configure in Options</a>' : ""}</span>
               ${payload?.core_update_version ? `<span class="badge badge-info">HA Core update ${escapeHtml(payload.core_update_version)}</span>` : ""}
               <div class="scan-meta">
                 <span class="muted">Last scan: <strong>${lastScanValueHtml}</strong></span>
                 <span class="muted">Full coverage: <strong>${fullCoverageValueHtml}</strong></span>
               </div>
             </div>
+            ${nextStepText ? `<p class="next-step muted"><strong>Next step:</strong> ${escapeHtml(nextStepText)}</p>` : ""}
             <div class="summary-grid">
               <div class="stat">
                 <div class="stat-label">Installed integrations</div>
@@ -1050,42 +1249,60 @@ class BreakageRadarPanel extends HTMLElement {
               </select>
             </div>
             ${
-              hasFilters
-                ? `<div class="filter-meta"><span class="muted">${escapeHtml(`Showing ${filtered.length} of ${details.length} findings`)}</span><button type="button" class="btn" id="clear-filters-btn">Clear filters</button></div>`
+              details.length > 0
+                ? `<div class="filter-meta"><span class="muted" role="status" aria-live="polite">${escapeHtml(`Showing ${filtered.length} of ${details.length} findings`)}</span>${hasFilters ? '<button type="button" class="btn" id="clear-filters-btn">Clear filters</button>' : ""}</div>`
                 : ""
             }
           </section>
 
-          <section class="card table-wrap" tabindex="0" role="region" aria-label="Compatibility findings">
+          <section class="card findings-card" role="region" aria-label="Compatibility findings">
+            <h2 class="section-title">Compatibility findings</h2>
+            ${
+              report.details_truncated
+                ? `<div class="banner banner-info truncated-banner" role="note">${escapeHtml(`Showing the first ${details.length} of ${report.total_findings ?? details.length} findings (ordered by earliest deadline). Use Download diagnostics on the Breakage Radar integration page for the full list.`)}</div>`
+                : ""
+            }
             ${
               this._loading && !payload
                 ? '<p class="muted">Loading full Breakage Radar report...</p>'
                 : filtered.length === 0
-                  ? `<p class="muted">${details.length ? "No findings match the current filters." : "No compatibility findings reported."}</p>`
-                  : `<table class="responsive-table findings-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">Component &amp; Context</th>
-                          <th scope="col">Deadline</th>
-                          <th scope="col">Finding (file:line)</th>
-                          <th scope="col">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>${rowsHtml}</tbody>
-                    </table>`
+                  ? details.length
+                    ? '<div class="empty-state"><p class="muted">No findings match the current filters.</p><button type="button" class="btn" data-action="reset-filters">Reset filters</button></div>'
+                    : '<p class="muted">No compatibility findings reported.</p>'
+                  : `<div class="table-wrap table-scroll" tabindex="0">
+                      <table class="responsive-table findings-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Component &amp; Context</th>
+                            <th scope="col">Deadline</th>
+                            <th scope="col">Finding (file:line)</th>
+                            <th scope="col">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                      </table>
+                    </div>`
             }
           </section>
 
           ${this._renderCoverageSection(payload, preview, isScanning)}
 
-          ${this._renderSuppressedSection(report)}
+          ${this._renderSuppressedSection(report)}`
+          }
         </main>
       </div>
     `;
 
     this._syncMenuButton();
 
+    const provDetails = this.shadowRoot?.querySelector?.(".remote-provenance");
+    provDetails?.addEventListener?.("toggle", () => {
+      this._remoteProvenanceOpen = Boolean(provDetails.open);
+    });
+
     this.shadowRoot.getElementById("refresh-btn")?.addEventListener("click", () => {
+      this._notice = "";
+      this._copiedKey = "";
       void this._fetchReport();
     });
     this.shadowRoot.getElementById("rescan-btn")?.addEventListener("click", () => {
@@ -1099,14 +1316,11 @@ class BreakageRadarPanel extends HTMLElement {
 
     const searchInput = this.shadowRoot.getElementById("filter-search");
     searchInput?.addEventListener("input", (event) => {
+      const selStart = event.target.selectionStart;
+      const selEnd = event.target.selectionEnd;
       this._filters.search = event.target.value;
       this._render();
-      const refocused = this.shadowRoot.getElementById("filter-search");
-      if (refocused) {
-        refocused.focus();
-        const len = refocused.value.length;
-        refocused.setSelectionRange(len, len);
-      }
+      this._restoreFocus("filter-search", selStart, selEnd);
     });
 
     for (const [id, key] of [
@@ -1117,19 +1331,34 @@ class BreakageRadarPanel extends HTMLElement {
       this.shadowRoot.getElementById(id)?.addEventListener("change", (event) => {
         this._filters[key] = event.target.value;
         this._render();
+        this._restoreFocus(id);
       });
     }
 
     this.shadowRoot.getElementById("clear-filters-btn")?.addEventListener("click", () => {
       this._filters = { search: "", release: "all", severity: "all", kind: "all" };
       this._render();
+      this._restoreFocus("filter-search");
     });
 
     this.shadowRoot.querySelectorAll("[data-action]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const action = btn.getAttribute("data-action");
         const domain = btn.getAttribute("data-domain");
-        if (action === "snooze" && domain) {
+        if (action === "dismiss-banner") {
+          this._error = "";
+          this._notice = "";
+          this._copiedKey = "";
+          this._render();
+        } else if (action === "retry-fetch") {
+          this._notice = "";
+          this._copiedKey = "";
+          void this._fetchReport();
+        } else if (action === "reset-filters") {
+          this._filters = { search: "", release: "all", severity: "all", kind: "all" };
+          this._render();
+          this._restoreFocus("filter-search");
+        } else if (action === "snooze" && domain) {
           void this._runService(
             "breakage_radar",
             "snooze",

@@ -589,16 +589,17 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
   color-scheme: light dark;
   --bg: #0f1216; --panel: #171c22; --line: #262d36; --ink: #e6edf3;
   --muted: #8b98a5; --accent: #38bdf8; --warn: #f59e0b; --bad: #ef4444;
-  --ok: #22c55e;
+  --ok: #22c55e; --pill-bg: #f59e0b; --pill-ink: #000;
 }}
 @media (prefers-color-scheme: light) {{
   :root {{ --bg:#f6f8fa; --panel:#fff; --line:#d8dee4; --ink:#1f2328;
-           --muted:#57606a; --accent:#0969da; }}
+           --muted:#57606a; --accent:#0969da; --warn:#9a5b00; --bad:#cf222e;
+           --ok:#1a7f37; }}
 }}
 * {{ box-sizing: border-box; }}
 body {{ margin:0; background:var(--bg); color:var(--ink); overflow-wrap:break-word;
   font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }}
-:where(a, code) {{ overflow-wrap: anywhere; }}
+:where(a, code, td.mono) {{ overflow-wrap: anywhere; }}
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {{
   outline: 2px solid var(--accent); outline-offset: 2px;
 }}
@@ -613,14 +614,24 @@ main {{ max-width:1180px; margin:0 auto; padding:0 clamp(14px, 3vw, 20px) max(50
 .stat b {{ display:block; font-size:22px; }}
 .stat span {{ color:var(--muted); font-size:12px; text-transform:uppercase;
   letter-spacing:.06em; }}
-.controls {{ display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:10px; margin-bottom:18px; }}
+.controls {{ display:grid; grid-template-columns:minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap:10px; margin-bottom:10px; }}
+.controls > * {{ min-width:0; }}
 input, select {{ background:var(--panel); color:var(--ink); border:1px solid var(--line);
   border-radius:8px; padding:9px 12px; font:inherit; width:100%; min-block-size:38px; }}
-section.release {{ margin-bottom:34px; }}
+select {{ text-overflow:ellipsis; }}
+.filter-bar {{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:0 0 18px; min-height:22px; }}
+.filter-bar .note {{ margin:0; }}
+.btn-link {{ background:transparent; border:1px solid var(--line); color:var(--accent);
+  border-radius:6px; padding:4px 10px; font:inherit; font-size:12.5px; cursor:pointer; }}
+.btn-link:hover {{ border-color:var(--accent); }}
+#filter-empty button {{ background:var(--panel); color:var(--ink); border:1px solid var(--line);
+  border-radius:8px; padding:6px 12px; font:inherit; cursor:pointer; margin-left:8px; }}
+#filter-empty button:hover {{ border-color:var(--accent); }}
+section.release {{ margin-bottom:34px; content-visibility:auto; contain-intrinsic-size:auto 420px; }}
 section.release > h2 {{ font-size:19px; margin:0 0 4px;
   display:flex; flex-wrap:wrap; align-items:center; gap:10px; }}
 .pill {{ font-size:12px; font-weight:600; padding:2px 9px; border-radius:999px;
-  background:var(--warn); color:#000; }}
+  background:var(--pill-bg); color:var(--pill-ink); }}
 .rulelist {{ margin:6px 0 14px; padding:0; list-style:none; color:var(--muted);
   font-size:13px; }}
 .rulelist li {{ margin:3px 0; }}
@@ -631,9 +642,19 @@ section.release > h2 {{ font-size:19px; margin:0 0 4px;
 table {{ width:100%; border-collapse:collapse; background:var(--panel); }}
 th, td {{ text-align:left; padding:9px 12px; border-bottom:1px solid var(--line);
   vertical-align:top; font-size:14px; }}
-th {{ cursor:pointer; user-select:none; font-size:12px; text-transform:uppercase;
+th {{ user-select:none; font-size:12px; text-transform:uppercase;
   letter-spacing:.05em; color:var(--muted); white-space:nowrap; }}
-th:hover {{ color:var(--ink); }}
+.th-sort {{ background:none; border:0; padding:0; font:inherit; text-transform:inherit;
+  letter-spacing:inherit; color:inherit; cursor:pointer; display:inline-flex;
+  align-items:center; gap:4px; }}
+.th-sort:hover, th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort {{ color:var(--ink); }}
+th[aria-sort="ascending"] .th-sort::after {{ content:"▲"; font-size:10px; }}
+th[aria-sort="descending"] .th-sort::after {{ content:"▼"; font-size:10px; }}
+@media (min-width: 960px) {{
+  .table-wrap {{ overflow-x:clip; }}
+  thead th {{ position:sticky; top:0; background:var(--panel); z-index:2;
+    box-shadow:inset 0 -1px 0 var(--line); }}
+}}
 tr:last-child td {{ border-bottom:none; }}
 td.mono, code {{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   font-size:12.5px; }}
@@ -646,15 +667,18 @@ footer {{ max-width:1180px; margin:0 auto; padding:0 clamp(14px, 3vw, 20px) max(
   font-size:13px; }}
 .conf-high {{ color:var(--bad); }} .conf-medium {{ color:var(--warn); }}
 .conf-low {{ color:var(--muted); }}
+.conf-tag {{ font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; opacity:.9; margin-left:3px; }}
 .cat {{ font-size:11px; font-weight:600; padding:1px 7px; border-radius:999px;
-  border:1px solid var(--line); color:var(--muted); margin-left:6px;
-  text-transform:uppercase; letter-spacing:.05em; }}
+  border:1px solid var(--line); color:var(--muted); margin:3px 6px 0 0;
+  text-transform:uppercase; letter-spacing:.05em; display:inline-block; }}
 .badge {{ font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px;
-  border:1px solid var(--line); color:var(--muted); margin-left:6px;
+  border:1px solid var(--line); color:var(--muted); margin:3px 6px 0 0;
   display:inline-flex; align-items:center; vertical-align:middle; }}
+td[data-label="Repository"] > a {{ margin-right:6px; }}
 .badge-archived {{ color:var(--bad); border-color:var(--bad); }}
 .badge-issue {{ color:var(--warn); border-color:var(--warn); }}
 .badge-pr {{ color:var(--ok); border-color:var(--ok); }}
+.badge-closed {{ color:var(--muted); border-color:var(--line); border-style:dashed; }}
 .badge-draft {{ color:var(--accent); border-color:var(--accent); background:transparent; cursor:pointer; font-family:inherit; min-block-size:24px; }}
 .replacement {{ display:block; color:var(--ok); margin-top:2px; }}
 .hint {{ color:var(--ok); }}
@@ -695,19 +719,21 @@ details.bucket[open] > summary {{ margin-bottom:16px; }}
 }}
 @container table-wrap (width < 720px) {{
   .table-wrap {{ border:none; background:transparent; }}
-  table, thead, tbody, tr, td {{ display:block; width:100%; }}
+  table, thead, tbody, td {{ display:block; width:100%; }}
   thead {{ display:none; }}
   table {{ background:transparent; }}
-  tr {{ background:var(--panel); border:1px solid var(--line); border-radius:10px;
+  tr {{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px 12px;
+    width:100%; background:var(--panel); border:1px solid var(--line); border-radius:10px;
     padding:10px 12px; margin-bottom:10px; }}
   tr:last-child {{ margin-bottom:0; }}
-  td {{ border-bottom:none; padding:5px 0; }}
+  td {{ border-bottom:none; padding:3px 0; min-width:0; }}
+  td:nth-child(1), td:nth-child(2), td:nth-child(6) {{ grid-column:1 / -1; }}
   td[data-label]::before {{ content:attr(data-label); display:block; font-size:11px;
     font-weight:600; text-transform:uppercase; letter-spacing:.05em;
     color:var(--muted); margin-bottom:2px; }}
 }}
 @media (pointer: coarse) {{
-  input, select, .stack-actions button, .stack-panel summary, details.bucket > summary {{
+  input, select, .stack-actions button, .stack-panel summary, details.bucket > summary, .btn-link, #filter-empty button, .th-sort {{
     min-block-size:44px;
   }}
   .badge-draft {{
@@ -745,12 +771,12 @@ details.bucket[open] > summary {{ margin-bottom:16px; }}
       <button type="button" id="stack-apply">Apply Stack</button>
       <button type="button" id="stack-clear">Clear</button>
       <button type="button" id="stack-share">Copy Share Link</button>
-      <span id="stack-share-status" class="note" style="margin:0;"></span>
+      <span id="stack-share-status" class="note" aria-live="polite" style="margin:0;"></span>
     </div>
-    <div id="stack-verdict" class="verdict" hidden></div>
+    <div id="stack-verdict" class="verdict" role="status" aria-live="polite" hidden></div>
   </details>
   <div class="controls">
-    <input id="q" type="search" placeholder="Filter by repository, domain or rule&hellip;"
+    <input id="q" type="search" placeholder="Filter by repository, domain or rule&hellip; (press /)"
            aria-label="Filter">
     <select id="cat" aria-label="Category">
       <option value="">Integrations + cards</option>
@@ -767,14 +793,17 @@ details.bucket[open] > summary {{ margin-bottom:16px; }}
       {rule_options}
     </select>
   </div>
+  <div id="filter-bar" class="filter-bar"><span id="filter-status" class="note" aria-live="polite"></span><button type="button" id="filters-reset" class="btn-link" hidden>Reset filters</button></div>
 {sections}
+  <div id="filter-empty" class="empty" hidden>No repositories or announced removals match the active filters.<button type="button" id="empty-reset">Reset all filters</button></div>
 </main>
 <footer>
   <p>Index generated <strong>{generated}</strong> against Home Assistant core
   <strong>{core}</strong>. Machine-readable:
   <a href="index.json">index.json</a> (schema 1).</p>
   <p>Source, rules and install steps:
-  <a href="https://github.com/Booyaka101/hass-breakage-radar">Booyaka101/hass-breakage-radar</a>.</p>
+  <a href="https://github.com/Booyaka101/hass-breakage-radar">Booyaka101/hass-breakage-radar</a>
+  &middot; <a href="https://github.com/sponsors/Booyaka101">Sponsor on GitHub</a>.</p>
   <p>A finding is a static-analysis result, not a guarantee of breakage. Rules
   marked <span class="conf-medium">medium</span> can match a same-named symbol
   from a different module when the receiver is only known at runtime.</p>
@@ -848,23 +877,101 @@ function saveStackState() {{
     if (ruleFilter) localStorage.setItem('hbr_rule_filter', ruleFilter.value);
   }} catch (_err) {{}}
 }}
-function loadStackState() {{
-  const params = new URLSearchParams(location.hash.replace(/^#/, ''));
-  let hasHash = false;
-  if (params.has('stack')) {{ stackInput.value = params.get('stack') || ''; hasHash = true; }}
-  if (params.has('target')) {{ targetRelease.value = params.get('target') || ''; hasHash = true; }}
-  if (params.has('rule') && ruleFilter) {{ ruleFilter.value = params.get('rule') || ''; }}
-  if (!hasHash) {{
+const cleanSet = new Set([...(stackMeta.clean_domains || []), ...(stackMeta.clean_cards || [])]);
+const minSet = new Set(stackMeta.unverified_minified_cards || []);
+const unreachSet = new Set(stackMeta.unreachable_domains || []);
+const affectedTokenSet = new Set();
+const allRepoKeys = new Set();
+let totalRows = 0;
+const releaseSections = Array.from(document.querySelectorAll('section.release:not(.deadline)')).map(section => {{
+  const rows = Array.from(section.querySelectorAll('tbody tr')).map(row => {{
+    const rulesArr = (row.dataset.rules || '').split(' ').filter(Boolean);
+    const domain = row.dataset.domain || '';
+    const repo = row.dataset.repo || '';
+    const card = row.dataset.card || '';
+    const repoKey = repo || domain;
+    if (domain) affectedTokenSet.add(domain);
+    if (repo) affectedTokenSet.add(repo);
+    if (card) affectedTokenSet.add(card);
+    if (repoKey) allRepoKeys.add(repoKey);
+    totalRows++;
+    return {{
+      el: row,
+      search: row.dataset.search || '',
+      confRank: RANK[row.dataset.conf] || 0,
+      cat: row.dataset.cat || '',
+      rulesSet: new Set(rulesArr),
+      release: row.dataset.release || '',
+      hasValidRel: /^\\d{{4}}\\.\\d+/.test(row.dataset.release || ''),
+      domain,
+      repo,
+      card,
+      repoKey
+    }};
+  }});
+  return {{ el: section, pill: section.querySelector('.pill'), rows }};
+}});
+const totalRepos = allRepoKeys.size;
+let totalRemovals = 0;
+const deadlineSections = Array.from(document.querySelectorAll('section.deadline')).map(section => {{
+  const items = Array.from(section.querySelectorAll('li'));
+  totalRemovals += items.length;
+  return {{ el: section, pill: section.querySelector('.pill'), items }};
+}});
+const bucketEls = Array.from(document.querySelectorAll('.bucket')).map(bucket => ({{
+  el: bucket,
+  isDetails: bucket.tagName === 'DETAILS',
+  sections: Array.from(bucket.querySelectorAll('section.release'))
+}}));
+const shareStatus = document.getElementById('stack-share-status');
+const filterStatus = document.getElementById('filter-status');
+const filtersReset = document.getElementById('filters-reset');
+const filterEmpty = document.getElementById('filter-empty');
+const emptyReset = document.getElementById('empty-reset');
+
+function buildFilterParams() {{
+  const params = new URLSearchParams();
+  if (stackInput && stackInput.value.trim()) params.set('stack', stackInput.value.trim());
+  if (targetRelease && targetRelease.value) params.set('target', targetRelease.value);
+  if (ruleFilter && ruleFilter.value) params.set('rule', ruleFilter.value);
+  if (q && q.value.trim()) params.set('q', q.value.trim());
+  if (cat && cat.value) params.set('cat', cat.value);
+  if (conf && conf.value) params.set('conf', conf.value);
+  return params;
+}}
+function syncHashFromFilters() {{
+  const next = buildFilterParams().toString();
+  const nextHash = next ? ('#' + next) : '';
+  if (nextHash !== location.hash) {{
+    history.replaceState(null, '', nextHash || (location.pathname + location.search));
+  }}
+}}
+function loadStackState(fromHashChange) {{
+  const rawHash = location.hash.replace(/^#/, '');
+  if (fromHashChange && rawHash && !rawHash.includes('=')) return;
+  const params = new URLSearchParams(rawHash);
+  const filterKeys = ['stack', 'target', 'rule', 'q', 'cat', 'conf'];
+  const hasHash = filterKeys.some(k => params.has(k));
+  if (hasHash || fromHashChange) {{
+    if (stackInput) stackInput.value = params.get('stack') || '';
+    if (targetRelease) targetRelease.value = params.get('target') || '';
+    if (ruleFilter) ruleFilter.value = params.get('rule') || '';
+    if (q) q.value = params.get('q') || '';
+    if (cat) cat.value = params.get('cat') || '';
+    if (conf) conf.value = params.get('conf') || '';
+  }} else {{
     try {{
       const savedStack = localStorage.getItem('hbr_installed_stack');
       const savedTarget = localStorage.getItem('hbr_target_release');
       const savedRule = localStorage.getItem('hbr_rule_filter');
-      if (savedStack) stackInput.value = savedStack;
-      if (savedTarget) targetRelease.value = savedTarget;
+      if (savedStack && stackInput) stackInput.value = savedStack;
+      if (savedTarget && targetRelease) targetRelease.value = savedTarget;
       if (savedRule && ruleFilter) ruleFilter.value = savedRule;
     }} catch (_err) {{}}
   }}
-  if (stackInput.value.trim() || targetRelease.value) stackPanel.open = true;
+  if ((stackInput && stackInput.value.trim()) || (targetRelease && targetRelease.value)) {{
+    if (stackPanel) stackPanel.open = true;
+  }}
 }}
 function updateVerdict(tokens, target, matchedRepos) {{
   if (!tokens.size && !target) {{
@@ -873,330 +980,237 @@ function updateVerdict(tokens, target, matchedRepos) {{
     stackVerdict.textContent = '';
     return;
   }}
-  const cleanSet = new Set([...(stackMeta.clean_domains || []), ...(stackMeta.clean_cards || [])]);
-  const minSet = new Set(stackMeta.unverified_minified_cards || []);
-  const unreachSet = new Set(stackMeta.unreachable_domains || []);
-  let cleanHits = 0, minHits = 0, unreachHits = 0;
+  let cleanHits = 0, minHits = 0, unreachHits = 0, affectedInIndex = 0, unknownHits = 0;
   tokens.forEach(t => {{
     const tail = t.includes('/') ? t.split('/').pop() : t;
-    if (cleanSet.has(t) || cleanSet.has(tail)) cleanHits++;
+    if (affectedTokenSet.has(t) || affectedTokenSet.has(tail)) affectedInIndex++;
+    else if (cleanSet.has(t) || cleanSet.has(tail)) cleanHits++;
     else if (minSet.has(t) || minSet.has(tail)) minHits++;
     else if (unreachSet.has(t) || unreachSet.has(tail)) unreachHits++;
+    else unknownHits++;
   }});
   stackVerdict.hidden = false;
   const scopeLabel = target ? ('up to Home Assistant ' + target) : 'across tracked releases';
   if (matchedRepos.size === 0) {{
-    stackVerdict.className = 'verdict ok';
+    const hasCaveat = unknownHits > 0 || minHits > 0 || unreachHits > 0;
+    stackVerdict.className = hasCaveat ? 'verdict warn' : 'verdict ok';
     const extra = [];
     if (cleanHits) extra.push(cleanHits + ' clean in index');
-    if (minHits) extra.push(minHits + ' unverified minified card(s)');
+    if (affectedInIndex) extra.push(affectedInIndex + ' affected outside active filters/target');
+    if (minHits) extra.push(minHits + ' unverified minified card(s) (minified JS could not be fully checked)');
     if (unreachHits) extra.push(unreachHits + ' unreachable in index');
+    if (unknownHits) extra.push(unknownHits + ' not found in HACS index');
     const detail = extra.length ? ' (' + extra.join(', ') + ')' : '';
-    stackVerdict.textContent = (tokens.size
-      ? 'No known index blockers for your ' + tokens.size + ' stack item(s) ' + scopeLabel + detail + '.'
-      : 'No known index blockers ' + scopeLabel + '.')
-      + ' Note: static index coverage is not a guarantee for local or unverified code.';
+    if (tokens.size && unknownHits === tokens.size) {{
+      stackVerdict.textContent = tokens.size + ' stack item(s) not found in HACS index (' + scopeLabel + '). Check spelling or custom repos; nothing was verified as clean.';
+    }} else {{
+      stackVerdict.textContent = (tokens.size
+        ? 'No known index blockers for your ' + tokens.size + ' stack item(s) ' + scopeLabel + detail + '.'
+        : 'No known index blockers ' + scopeLabel + '.')
+        + ' Note: static index coverage is not a guarantee for local or unverified code.';
+    }}
   }} else {{
     stackVerdict.className = 'verdict warn';
+    const unknownNote = unknownHits ? ' (' + unknownHits + ' not found in HACS index)' : '';
     stackVerdict.textContent = matchedRepos.size + ' affected repositor'
       + (matchedRepos.size === 1 ? 'y' : 'ies') + ' found ' + scopeLabel
-      + (tokens.size ? ' matching your ' + tokens.size + ' stack item(s).' : '.');
+      + (tokens.size ? ' matching your ' + tokens.size + ' stack item(s)' : '') + '.' + unknownNote;
   }}
 }}
-function apply() {{
+function apply(syncHash) {{
+  if (syncHash) syncHashFromFilters();
   const needle = q.value.trim().toLowerCase();
   const floor = conf.value ? RANK[conf.value] : 0;
   const wantedRule = ruleFilter ? ruleFilter.value : '';
   const stackTokens = parseStackTokens(stackInput ? stackInput.value : '');
   const target = targetRelease ? targetRelease.value : '';
   const matchedRepos = new Set();
-  document.querySelectorAll('section.release:not(.deadline)').forEach(section => {{
+  let shownRows = 0;
+  releaseSections.forEach(section => {{
     let shown = 0;
-    section.querySelectorAll('tbody tr').forEach(row => {{
-      const okText = !needle || row.dataset.search.includes(needle);
-      const okConf = RANK[row.dataset.conf] >= floor;
-      const okCat = !cat.value || row.dataset.cat === cat.value;
-      const okRule = !wantedRule || (row.dataset.rules || '').split(' ').includes(wantedRule);
+    section.rows.forEach(row => {{
+      const okText = !needle || row.search.includes(needle);
+      const okConf = row.confRank >= floor;
+      const okCat = !cat.value || row.cat === cat.value;
+      const okRule = !wantedRule || row.rulesSet.has(wantedRule);
       const okStack = !stackTokens.size ||
-        stackTokens.has(row.dataset.domain || '') ||
-        stackTokens.has(row.dataset.repo || '') ||
-        stackTokens.has(row.dataset.card || '');
-      const rel = row.dataset.release || '';
-      const okTarget = !target || (/^\\d{{4}}\\.\\d+/.test(rel) && cmpVer(rel, target) <= 0);
+        stackTokens.has(row.domain) ||
+        stackTokens.has(row.repo) ||
+        stackTokens.has(row.card);
+      const okTarget = !target || (row.hasValidRel && cmpVer(row.release, target) <= 0);
       const visible = okText && okConf && okCat && okRule && okStack && okTarget;
-      row.hidden = !visible;
+      row.el.hidden = !visible;
       if (visible) {{
         shown++;
-        matchedRepos.add(row.dataset.repo || row.dataset.domain || '');
+        shownRows++;
+        matchedRepos.add(row.repoKey);
       }}
     }});
-    section.hidden = shown === 0;
-    const counter = section.querySelector('.pill');
-    if (counter) counter.textContent = shown + ' repositor' + (shown === 1 ? 'y' : 'ies');
+    section.el.hidden = shown === 0;
+    if (section.pill) section.pill.textContent = shown + ' repositor' + (shown === 1 ? 'y' : 'ies');
   }});
   // Nothing under these matched a repository, and both dropdowns are about
   // matches, so either one narrows the board past what this bucket can answer.
   const deadlines = !cat.value && !conf.value;
   const extraFiltersClear = !wantedRule && !stackTokens.size && !target;
-  document.querySelectorAll('section.deadline').forEach(section => {{
+  let shownRemovals = 0;
+  deadlineSections.forEach(section => {{
     let shown = 0;
-    section.querySelectorAll('li').forEach(item => {{
+    section.items.forEach(item => {{
       const visible = deadlines && extraFiltersClear &&
         (!needle || item.dataset.search.includes(needle));
       item.hidden = !visible;
-      if (visible) shown++;
+      if (visible) {{ shown++; shownRemovals++; }}
     }});
-    section.hidden = shown === 0;
-    const counter = section.querySelector('.pill');
-    if (counter) counter.textContent = shown + ' removal' + (shown === 1 ? '' : 's');
+    section.el.hidden = shown === 0;
+    if (section.pill) section.pill.textContent = shown + ' removal' + (shown === 1 ? '' : 's');
   }});
-  document.querySelectorAll('.bucket').forEach(bucket => {{
-    const sections = bucket.querySelectorAll('section.release');
-    bucket.hidden = sections.length > 0 &&
-      Array.from(sections).every(s => s.hidden);
-    if (bucket.tagName === 'DETAILS' && (stackTokens.size || target || wantedRule || needle) && !bucket.hidden) {{
-      bucket.open = true;
+  const hasAnyFilter = Boolean(stackTokens.size || target || wantedRule || needle || cat.value || conf.value);
+  bucketEls.forEach(bucket => {{
+    bucket.el.hidden = bucket.sections.length > 0 &&
+      bucket.sections.every(s => s.hidden);
+    if (bucket.isDetails && hasAnyFilter && !bucket.el.hidden) {{
+      bucket.el.open = true;
     }}
   }});
+  if (filterStatus) {{
+    if (totalRows > 0) {{
+      if (hasAnyFilter) {{
+        let msg = 'Showing ' + shownRows.toLocaleString() + ' of ' + totalRows.toLocaleString()
+          + ' rows (' + matchedRepos.size.toLocaleString() + ' ' + (matchedRepos.size === 1 ? 'repository' : 'repositories') + ')';
+        if (shownRows === 0 && shownRemovals > 0) {{
+          msg = 'Showing 0 of ' + totalRows.toLocaleString() + ' rows (' + shownRemovals + ' announced removal' + (shownRemovals === 1 ? '' : 's') + ')';
+        }}
+        filterStatus.textContent = msg;
+      }} else {{
+        filterStatus.textContent = 'Showing all ' + totalRows.toLocaleString()
+          + ' rows (' + totalRepos.toLocaleString() + ' ' + (totalRepos === 1 ? 'repository' : 'repositories') + ')';
+      }}
+    }} else if (totalRemovals > 0) {{
+      filterStatus.textContent = hasAnyFilter
+        ? ('Showing ' + shownRemovals + ' of ' + totalRemovals + ' announced removals')
+        : ('Showing all ' + totalRemovals + ' announced removals');
+    }} else {{
+      filterStatus.textContent = '';
+    }}
+  }}
+  if (filtersReset) filtersReset.hidden = !hasAnyFilter;
+  const allBucketsHidden = bucketEls.length > 0 && bucketEls.every(b => b.el.hidden);
+  if (filterEmpty) filterEmpty.hidden = !(hasAnyFilter && allBucketsHidden);
   updateVerdict(stackTokens, target, matchedRepos);
 }}
-loadStackState();
-q.addEventListener('input', apply);
-cat.addEventListener('change', apply);
-conf.addEventListener('change', apply);
-if (ruleFilter) ruleFilter.addEventListener('change', () => {{ saveStackState(); document.addEventListener('click', ev => {{
-  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
-  if (!btn) return;
-  const row = btn.closest('tr');
-  if (!row) return;
-  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
-  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
-  if (!repoUrl) return;
-  const release = row.dataset.release || '';
-  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
-  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
-  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
-  const firstId = ruleIds[0] || '';
-  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
-  const symbol = firstMeta.symbol || firstId || 'deprecated API';
-  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
-  const lines = [
-    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
-    ''
-  ];
-  if (version) lines.push('Scanned version: `' + version + '`');
-  lines.push('', 'Findings:');
-  hitEls.forEach(el => {{
-    const code = el.querySelector('code');
-    const a = el.querySelector('a');
-    if (code && a) {{
-      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
-    }} else if (el.textContent) {{
-      lines.push('- ' + el.textContent.trim());
-    }}
-  }});
-  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
-  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
-  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
-  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
-  window.open(url, '_blank', 'noopener');
+function resetAllFilters() {{
+  if (q) q.value = '';
+  if (cat) cat.value = '';
+  if (conf) conf.value = '';
+  if (ruleFilter) ruleFilter.value = '';
+  if (stackInput) stackInput.value = '';
+  if (targetRelease) targetRelease.value = '';
+  saveStackState();
+  if (shareStatus) shareStatus.textContent = '';
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  apply(false);
+}}
+loadStackState(false);
+let qTimer = null;
+q.addEventListener('input', () => {{
+  if (qTimer) clearTimeout(qTimer);
+  qTimer = setTimeout(() => {{ qTimer = null; apply(true); }}, 100);
 }});
-apply(); }});
-if (targetRelease) targetRelease.addEventListener('change', () => {{ saveStackState(); document.addEventListener('click', ev => {{
-  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
-  if (!btn) return;
-  const row = btn.closest('tr');
-  if (!row) return;
-  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
-  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
-  if (!repoUrl) return;
-  const release = row.dataset.release || '';
-  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
-  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
-  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
-  const firstId = ruleIds[0] || '';
-  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
-  const symbol = firstMeta.symbol || firstId || 'deprecated API';
-  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
-  const lines = [
-    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
-    ''
-  ];
-  if (version) lines.push('Scanned version: `' + version + '`');
-  lines.push('', 'Findings:');
-  hitEls.forEach(el => {{
-    const code = el.querySelector('code');
-    const a = el.querySelector('a');
-    if (code && a) {{
-      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
-    }} else if (el.textContent) {{
-      lines.push('- ' + el.textContent.trim());
-    }}
-  }});
-  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
-  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
-  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
-  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
-  window.open(url, '_blank', 'noopener');
-}});
-apply(); }});
-document.getElementById('stack-apply').addEventListener('click', () => {{ saveStackState(); document.addEventListener('click', ev => {{
-  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
-  if (!btn) return;
-  const row = btn.closest('tr');
-  if (!row) return;
-  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
-  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
-  if (!repoUrl) return;
-  const release = row.dataset.release || '';
-  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
-  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
-  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
-  const firstId = ruleIds[0] || '';
-  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
-  const symbol = firstMeta.symbol || firstId || 'deprecated API';
-  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
-  const lines = [
-    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
-    ''
-  ];
-  if (version) lines.push('Scanned version: `' + version + '`');
-  lines.push('', 'Findings:');
-  hitEls.forEach(el => {{
-    const code = el.querySelector('code');
-    const a = el.querySelector('a');
-    if (code && a) {{
-      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
-    }} else if (el.textContent) {{
-      lines.push('- ' + el.textContent.trim());
-    }}
-  }});
-  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
-  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
-  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
-  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
-  window.open(url, '_blank', 'noopener');
-}});
-apply(); }});
+cat.addEventListener('change', () => apply(true));
+conf.addEventListener('change', () => apply(true));
+if (ruleFilter) ruleFilter.addEventListener('change', () => {{ saveStackState(); apply(true); }});
+if (targetRelease) targetRelease.addEventListener('change', () => {{ saveStackState(); apply(true); }});
+document.getElementById('stack-apply').addEventListener('click', () => {{ saveStackState(); apply(true); }});
 document.getElementById('stack-clear').addEventListener('click', () => {{
   stackInput.value = '';
   targetRelease.value = '';
   if (ruleFilter) ruleFilter.value = '';
   saveStackState();
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-  document.addEventListener('click', ev => {{
-  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
-  if (!btn) return;
-  const row = btn.closest('tr');
-  if (!row) return;
-  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
-  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
-  if (!repoUrl) return;
-  const release = row.dataset.release || '';
-  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
-  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
-  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
-  const firstId = ruleIds[0] || '';
-  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
-  const symbol = firstMeta.symbol || firstId || 'deprecated API';
-  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
-  const lines = [
-    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
-    ''
-  ];
-  if (version) lines.push('Scanned version: `' + version + '`');
-  lines.push('', 'Findings:');
-  hitEls.forEach(el => {{
-    const code = el.querySelector('code');
-    const a = el.querySelector('a');
-    if (code && a) {{
-      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
-    }} else if (el.textContent) {{
-      lines.push('- ' + el.textContent.trim());
-    }}
-  }});
-  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
-  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
-  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
-  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
-  window.open(url, '_blank', 'noopener');
-}});
-apply();
+  if (shareStatus) shareStatus.textContent = '';
+  apply(true);
 }});
 document.getElementById('stack-share').addEventListener('click', () => {{
   saveStackState();
-  const params = new URLSearchParams();
-  if (stackInput.value.trim()) params.set('stack', stackInput.value.trim());
-  if (targetRelease.value) params.set('target', targetRelease.value);
-  if (ruleFilter && ruleFilter.value) params.set('rule', ruleFilter.value);
-  location.hash = params.toString();
-  const status = document.getElementById('stack-share-status');
-  if (navigator.clipboard && navigator.clipboard.writeText) {{
-    navigator.clipboard.writeText(location.href).then(
-      () => {{ status.textContent = 'Link copied to clipboard.'; }},
-      () => {{ status.textContent = 'URL hash updated.'; }}
-    );
-  }} else {{
-    status.textContent = 'URL hash updated.';
+  const next = buildFilterParams().toString();
+  if (next) {{
+    location.hash = next;
+  }} else if (location.hash) {{
+    history.replaceState(null, '', location.pathname + location.search);
   }}
-  document.addEventListener('click', ev => {{
-  const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
-  if (!btn) return;
-  const row = btn.closest('tr');
-  if (!row) return;
-  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
-  const repoUrl = repoLink ? repoLink.href.replace(/\\/+$/, '') : '';
-  if (!repoUrl) return;
-  const release = row.dataset.release || '';
-  const version = (row.cells[2] && row.cells[2].textContent || '').trim();
-  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
-  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
-  const firstId = ruleIds[0] || '';
-  const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
-  const symbol = firstMeta.symbol || firstId || 'deprecated API';
-  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
-  const lines = [
-    'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
-    ''
-  ];
-  if (version) lines.push('Scanned version: `' + version + '`');
-  lines.push('', 'Findings:');
-  hitEls.forEach(el => {{
-    const code = el.querySelector('code');
-    const a = el.querySelector('a');
-    if (code && a) {{
-      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
-    }} else if (el.textContent) {{
-      lines.push('- ' + el.textContent.trim());
+  if (shareStatus) {{
+    if (navigator.clipboard && navigator.clipboard.writeText) {{
+      navigator.clipboard.writeText(location.href).then(
+        () => {{ shareStatus.textContent = 'Link copied to clipboard.'; }},
+        () => {{ shareStatus.textContent = 'URL hash updated.'; }}
+      );
+    }} else {{
+      shareStatus.textContent = 'URL hash updated.';
     }}
-  }});
-  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
-  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
-  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
-  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
-  window.open(url, '_blank', 'noopener');
+  }}
+  apply(false);
 }});
-apply();
+if (filtersReset) filtersReset.addEventListener('click', resetAllFilters);
+if (emptyReset) emptyReset.addEventListener('click', resetAllFilters);
+window.addEventListener('hashchange', () => {{
+  loadStackState(true);
+  apply(false);
+}});
+document.addEventListener('keydown', ev => {{
+  if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const tag = (ev.target && ev.target.tagName || '').toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ev.target && ev.target.isContentEditable)) return;
+  ev.preventDefault();
+  q.focus();
+  q.select();
 }});
 document.querySelectorAll('table').forEach(table => {{
-  table.querySelectorAll('th').forEach((th, column) => {{
-    th.addEventListener('click', () => {{
+  const headers = Array.from(table.querySelectorAll('th'));
+  headers.forEach((th, column) => {{
+    const btn = th.querySelector('.th-sort');
+    if (!btn) return;
+    btn.addEventListener('click', () => {{
       const body = table.tBodies[0];
       const rows = Array.from(body.rows);
-      const desc = th.dataset.dir !== 'desc';
-      table.querySelectorAll('th').forEach(o => o.dataset.dir = '');
-      th.dataset.dir = desc ? 'desc' : 'asc';
+      const desc = th.getAttribute('aria-sort') !== 'descending';
+      headers.forEach(o => o.setAttribute('aria-sort', 'none'));
+      th.setAttribute('aria-sort', desc ? 'descending' : 'ascending');
+      const useNumeric = rows.some(r => r.cells[column] && r.cells[column].dataset.sort !== undefined);
       rows.sort((a, b) => {{
-        const x = a.cells[column].dataset.sort ?? a.cells[column].textContent;
-        const y = b.cells[column].dataset.sort ?? b.cells[column].textContent;
-        const nx = parseFloat(x), ny = parseFloat(y);
-        const cmp = (!isNaN(nx) && !isNaN(ny)) ? nx - ny : String(x).localeCompare(String(y));
+        const cellA = a.cells[column];
+        const cellB = b.cells[column];
+        const x = cellA.dataset.sort ?? cellA.textContent.trim();
+        const y = cellB.dataset.sort ?? cellB.textContent.trim();
+        const cmp = useNumeric
+          ? (Number(x) || 0) - (Number(y) || 0)
+          : String(x).localeCompare(String(y), undefined, {{numeric: true, sensitivity: 'base'}});
         return desc ? -cmp : cmp;
       }});
-      rows.forEach(r => body.appendChild(r));
+      const frag = document.createDocumentFragment();
+      rows.forEach(r => frag.appendChild(r));
+      body.appendChild(frag);
     }});
   }});
 }});
+function buildDraftIssueUrl(repoUrl, title, findingLines, extraLines) {{
+  const base = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=';
+  const makeUrl = bodyLines => base + encodeURIComponent(bodyLines.join('\\n'));
+  let url = makeUrl(findingLines.concat(extraLines));
+  if (url.length <= 7500) return url;
+  const trimmedExtra = extraLines.slice();
+  while (trimmedExtra.length > 0) {{
+    trimmedExtra.pop();
+    url = makeUrl(findingLines.concat(trimmedExtra, ['', '(Additional rule details truncated to fit GitHub URL limit.)']));
+    if (url.length <= 7500) return url;
+  }}
+  const trimmedFindings = findingLines.slice();
+  while (trimmedFindings.length > 4) {{
+    trimmedFindings.pop();
+    url = makeUrl(trimmedFindings.concat(['- ... (truncated to fit GitHub URL limit)']));
+    if (url.length <= 7500) return url;
+  }}
+  return url.slice(0, 7500);
+}}
 document.addEventListener('click', ev => {{
   const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
   if (!btn) return;
@@ -1212,29 +1226,35 @@ document.addEventListener('click', ev => {{
   const firstId = ruleIds[0] || '';
   const firstMeta = (stackMeta.rules && stackMeta.rules[firstId]) || {{}};
   const symbol = firstMeta.symbol || firstId || 'deprecated API';
-  const title = 'Home Assistant ' + release + ' removal: ' + symbol;
-  const lines = [
+  const title = 'Home Assistant ' + release + ' removal: ' + symbol + (ruleIds.length > 1 ? ' (+' + (ruleIds.length - 1) + ' more)' : '');
+  const findingLines = [
     'Static analysis by Breakage Radar flagged API usage scheduled for removal in Home Assistant **' + release + '**.',
     ''
   ];
-  if (version) lines.push('Scanned version: `' + version + '`');
-  lines.push('', 'Findings:');
+  if (version) findingLines.push('Scanned version: `' + version + '`');
+  findingLines.push('', 'Findings:');
   hitEls.forEach(el => {{
     const code = el.querySelector('code');
     const a = el.querySelector('a');
     if (code && a) {{
-      lines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
+      findingLines.push('- `' + code.textContent + '` at [' + a.textContent + '](' + a.href + ')');
     }} else if (el.textContent) {{
-      lines.push('- ' + el.textContent.trim());
+      findingLines.push('- ' + el.textContent.trim());
     }}
   }});
-  if (firstMeta.message) lines.push('', 'Details: ' + firstMeta.message);
-  if (firstMeta.replacement) lines.push('Suggested replacement: `' + firstMeta.replacement + '`');
-  if (firstMeta.source) lines.push('Reference: ' + firstMeta.source);
-  const url = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(lines.join('\\n'));
-  window.open(url, '_blank', 'noopener');
+  const extraLines = [];
+  ruleIds.forEach(rid => {{
+    const meta = (stackMeta.rules && stackMeta.rules[rid]) || {{}};
+    if (!meta.message && !meta.replacement && !meta.source) return;
+    if (ruleIds.length > 1) extraLines.push('', '**' + rid + '**');
+    else extraLines.push('');
+    if (meta.message) extraLines.push('Details: ' + meta.message);
+    if (meta.replacement) extraLines.push('Suggested replacement: `' + meta.replacement + '`');
+    if (meta.source) extraLines.push('Reference: ' + meta.source);
+  }});
+  window.open(buildDraftIssueUrl(repoUrl, title, findingLines, extraLines), '_blank', 'noopener');
 }});
-apply();
+apply(false);
 </script>
 </body>
 </html>
@@ -1402,16 +1422,23 @@ def _upstream_badges(
         parts.append('<span class="badge badge-archived">archived</span>')
     report = upstream.get("report")
     if isinstance(report, dict) and report.get("url") and report.get("number"):
-        state = html.escape(str(report.get("state") or "open"))
+        raw_state = str(report.get("state") or "open")
+        state = html.escape(raw_state)
+        is_closed = raw_state.lower() == "closed"
+        cls = "badge badge-issue badge-closed" if is_closed else "badge badge-issue"
+        title_attr = ' title="Closed upstream issue"' if is_closed else ""
         parts.append(
-            f'<a class="badge badge-issue" href="{html.escape(str(report["url"]))}">'
+            f'<a class="{cls}" href="{html.escape(str(report["url"]))}"{title_attr}>'
             f'issue #{report["number"]} ({state})</a>'
         )
     fix_pr = upstream.get("fix_pr")
     if isinstance(fix_pr, dict) and fix_pr.get("url") and fix_pr.get("number"):
         pr_state = "merged" if fix_pr.get("merged_at") else str(fix_pr.get("state") or "open")
+        is_closed_unmerged = not fix_pr.get("merged_at") and pr_state.lower() == "closed"
+        cls = "badge badge-pr badge-closed" if is_closed_unmerged else "badge badge-pr"
+        title_attr = ' title="Closed without merge"' if is_closed_unmerged else ""
         parts.append(
-            f'<a class="badge badge-pr" href="{html.escape(str(fix_pr["url"]))}">'
+            f'<a class="{cls}" href="{html.escape(str(fix_pr["url"]))}"{title_attr}>'
             f'PR #{fix_pr["number"]} ({html.escape(pr_state)})</a>'
         )
     if (
@@ -1421,8 +1448,10 @@ def _upstream_badges(
         and not fix_pr
         and hits
     ):
+        repo_name = html.escape(str(integration.get("full_name") or ""))
         parts.append(
-            '<button type="button" class="badge badge-draft" data-draft="1" '
+            f'<button type="button" class="badge badge-draft" data-draft="1" '
+            f'aria-label="Open pre-filled GitHub issue for {repo_name} (opens in new tab)" '
             'title="Open a pre-filled GitHub issue">Draft GitHub Issue</button>'
         )
     return "".join(parts)
@@ -1640,7 +1669,8 @@ def render_html(payload: dict[str, Any]) -> str:
                 f'<td class="mono" data-label="Version">{html.escape(integration.get("version", ""))}</td>'
                 f'<td data-sort="{int(integration.get("stargazers_count") or 0)}" data-label="Stars">'
                 f'{integration.get("stargazers_count") or 0}</td>'
-                f'<td data-sort="{len(hits)}" class="conf-{html.escape(best)}" data-label="Findings">{len(hits)}</td>'
+                f'<td data-sort="{len(hits)}" class="conf-{html.escape(best)}" data-label="Findings">'
+                f'{len(hits)} <span class="conf-tag">{html.escape(best)}</span></td>'
                 f'<td data-label="Where">{detail}</td></tr>'
             )
 
@@ -1652,8 +1682,12 @@ def render_html(payload: dict[str, Any]) -> str:
             f'<ul class="rulelist">{rule_items}</ul>'
             f'<div class="table-wrap" tabindex="0" role="region" aria-label="{html.escape(f"Affected repositories for {release}")}">'
             "<table><thead><tr>"
-            '<th scope="col">Repository</th><th scope="col">Domain</th><th scope="col">Version</th><th scope="col">Stars</th>'
-            '<th scope="col">Findings</th><th scope="col">Where</th>'
+            '<th scope="col" aria-sort="none"><button type="button" class="th-sort">Repository</button></th>'
+            '<th scope="col" aria-sort="none"><button type="button" class="th-sort">Domain</button></th>'
+            '<th scope="col" aria-sort="none"><button type="button" class="th-sort">Version</button></th>'
+            '<th scope="col" aria-sort="none"><button type="button" class="th-sort">Stars</button></th>'
+            '<th scope="col" aria-sort="none"><button type="button" class="th-sort">Findings</button></th>'
+            '<th scope="col" aria-sort="none"><button type="button" class="th-sort">Where</button></th>'
             "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div></section>"
         )
 
@@ -1737,16 +1771,39 @@ def render_html(payload: dict[str, Any]) -> str:
     if deadlines:
         groups.append(deadlines)
 
-    rule_options = "".join(
-        f'<option value="{html.escape(rule["id"])}">'
-        f'{html.escape(rule["id"])} ({rule.get("repos_hit", 0)} repo{"s" if rule.get("repos_hit", 0) != 1 else ""})'
-        "</option>"
-        for rule in sorted(
-            payload["rules"],
-            key=lambda r: (-int(r.get("repos_hit") or 0), r["id"]),
-        )
-        if rule.get("matchable") or rule.get("repos_hit")
+    matchable_rules_sorted = sorted(
+        (
+            rule
+            for rule in payload["rules"]
+            if rule.get("matchable") or rule.get("repos_hit")
+        ),
+        key=lambda r: (-int(r.get("repos_hit") or 0), r["id"]),
     )
+    matched_rules = [r for r in matchable_rules_sorted if int(r.get("repos_hit") or 0) > 0]
+    unmatched_rules = [r for r in matchable_rules_sorted if int(r.get("repos_hit") or 0) == 0]
+
+    def _rule_opt(rule: dict[str, Any]) -> str:
+        hits_count = int(rule.get("repos_hit") or 0)
+        return (
+            f'<option value="{html.escape(rule["id"])}">'
+            f'{html.escape(rule["id"])} ({hits_count} repo{"s" if hits_count != 1 else ""})'
+            "</option>"
+        )
+
+    rule_option_groups: list[str] = []
+    if matched_rules:
+        rule_option_groups.append(
+            f'<optgroup label="Matched in catalogue ({len(matched_rules)})">'
+            + "".join(_rule_opt(r) for r in matched_rules)
+            + "</optgroup>"
+        )
+    if unmatched_rules:
+        rule_option_groups.append(
+            f'<optgroup label="Matchable rules with 0 hits ({len(unmatched_rules)})">'
+            + "".join(_rule_opt(r) for r in unmatched_rules)
+            + "</optgroup>"
+        )
+    rule_options = "".join(rule_option_groups)
     all_releases = sorted(
         {
             *by_release.keys(),

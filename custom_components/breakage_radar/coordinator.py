@@ -91,7 +91,10 @@ def _norm_hash_dict(raw: Any) -> dict[str, str]:
 
 
 def _index_card_hashes_for_repo(
-    index: Mapping[str, Any] | None, full_name: str, local_version: str
+    index: Mapping[str, Any] | None,
+    full_name: str,
+    local_version: str,
+    installed_commit: str = "",
 ) -> dict[str, str]:
     if not isinstance(index, Mapping) or not full_name:
         return {}
@@ -112,6 +115,9 @@ def _index_card_hashes_for_repo(
         return {}
     entry_ver = _norm_card_version(entry.get("version"))
     local_ver = _norm_card_version(local_version)
+    commit_norm = _norm_card_version(installed_commit)
+    if not local_ver and commit_norm and entry_ver and entry_ver != commit_norm:
+        return {}
     if entry_ver and local_ver and entry_ver != local_ver:
         return {}
     return _norm_hash_dict(entry.get("files"))
@@ -127,9 +133,12 @@ def _merged_upstream_card_hashes(
     result: Mapping[str, Any],
     full_name: str,
     local_version: str,
+    installed_commit: str = "",
 ) -> dict[str, str]:
     return {
-        **_index_card_hashes_for_repo(index, full_name, local_version),
+        **_index_card_hashes_for_repo(
+            index, full_name, local_version, installed_commit=installed_commit
+        ),
         **_norm_hash_dict(result.get("bundle_hashes")),
         **_norm_hash_dict(result.get("release_asset_hashes")),
     }
@@ -252,6 +261,17 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._available_updates: dict[str, str] = {}
         self._update_card_repositories: dict[str, dict[str, str]] = {}
         self._remote_rate_limited_until: datetime | None = None
+        self._scan_done_event = asyncio.Event()
+        self._scan_done_event.set()
+
+    def _ensure_scan_event(self) -> asyncio.Event:
+        event = getattr(self, "_scan_done_event", None)
+        if event is None:
+            event = asyncio.Event()
+            if not self.is_scanning:
+                event.set()
+            self._scan_done_event = event
+        return event
 
     def _resolve_entry_id(self) -> str:
         config_entry = getattr(self, "config_entry", None)
@@ -551,6 +571,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Refresh, bypassing the scan cache only for comparison users."""
         if self.comparison_enabled:
             self._force_next_scan = True
+        self._ensure_scan_event().clear()
         self._refresh_requests += 1
         self.async_update_listeners()
         try:
@@ -558,7 +579,46 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         finally:
             self._refresh_requests -= 1
             if not self.is_scanning:
+                self._ensure_scan_event().set()
                 self.async_update_listeners()
+
+    async def async_scan_and_wait(self, *, timeout: float = 120.0) -> dict[str, Any]:
+        """Start or join a scan and await completion of its background pass."""
+        event = self._ensure_scan_event()
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + float(timeout)
+        try:
+            if not self.is_scanning:
+                event.clear()
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    raise TimeoutError
+                await asyncio.wait_for(self.async_request_scan(), timeout=remaining)
+            while self.is_scanning:
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    raise TimeoutError
+                event.clear()
+                if not self.is_scanning:
+                    break
+                await asyncio.wait_for(event.wait(), timeout=remaining)
+        except TimeoutError as err:
+            raise HomeAssistantError(
+                "Timed out waiting for the Breakage Radar scan to finish."
+            ) from err
+        return self.data or {}
+
+    def build_report_for_target(self, target: str) -> dict[str, Any]:
+        """Re-evaluate the latest report for a specific target without mutating state."""
+        if self._index is None:
+            return dict(self.data or {})
+        return self._compose(
+            self._index,
+            self._installed,
+            self._local_scan,
+            preview_target_override=target,
+            mutate_state=False,
+        )
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -611,6 +671,9 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         index: dict[str, Any],
         installed: dict[str, str],
         local_scan: dict[str, Any] | None,
+        *,
+        preview_target_override: str = "",
+        mutate_state: bool = True,
     ) -> dict[str, Any]:
         current_version = getattr(ha_const, "__version__", "") or index.get(
             "core_version", ""
@@ -629,7 +692,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             snoozed_domains=self.snoozed_domains,
             cards=self._cards,
             local_card_scan=self._card_scan,
-            preview_target=self.preview_target or next_stable(current_version),
+            preview_target=preview_target_override or self.preview_target or next_stable(current_version),
             unavailable_scans={kind for kind, error in self.scan_errors.items() if error},
             available_updates=self._available_updates,
             core_update_version=self._core_update_version,
@@ -648,7 +711,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         if self._core_update_version:
             preview["core_update_version"] = self._core_update_version
-        if preview["full_local_scan"]:
+        if mutate_state and preview["full_local_scan"]:
             self._last_complete_check = self._last_scan
         preview["last_complete_check"] = (
             self._last_complete_check.isoformat() if self._last_complete_check else None
@@ -675,7 +738,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         report["runtime_activity"] = self.log_correlator.snapshot(
             exclude_domains=effective_ignored
         )
-        if self.comparison_enabled:
+        if self.comparison_enabled and mutate_state:
             self._comparison_used_cache = bool(
                 (local_scan or {}).get("cached_domains") or (self._card_scan or {}).get("cached_cards")
             )
@@ -697,6 +760,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return report
 
     def _schedule_local_scan(self) -> None:
+        self._ensure_scan_event().clear()
         create = getattr(self.hass, "async_create_background_task", None)
         if create is not None:
             create(self.async_run_local_scan(), name=f"{DOMAIN}_local_scan")
@@ -717,6 +781,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             index = self._index
             generation = self._scan_generation
             if index is None or self._completed_generation == generation:
+                if not self.is_scanning:
+                    self._ensure_scan_event().set()
                 return
             self._local_scan_running = True
             published = False
@@ -809,6 +875,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.async_set_updated_data(report)
             finally:
                 self._local_scan_running = False
+                if not self.is_scanning:
+                    self._ensure_scan_event().set()
                 if not published:
                     self.async_update_listeners()
 
@@ -883,7 +951,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         semaphore = asyncio.Semaphore(3)
         now = datetime.now(UTC)
 
-        candidates: list[tuple[str, str, list[str], tuple[Any, ...], str]] = []
+        candidates: list[tuple[str, str, list[str], tuple[Any, ...], str, str]] = []
         for name, local_res in cards.items():
             if not isinstance(local_res, dict):
                 continue
@@ -904,18 +972,21 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             refs = candidate_card_refs(version, commit)
             if not full_name or not refs:
                 continue
-            sig = (full_name.lower(), version or commit, fingerprint, "provenance_v2")
+            sig = (full_name.lower(), (version, commit), fingerprint, "provenance_v4")
             cache_key = f"remote_card:{name}"
             cached = self._scan_cache.get(cache_key)
             if isinstance(cached, tuple) and len(cached) == 2 and cached[0] == sig:
                 res = dict(cached[1])
                 required = _required_local_hashes(local_res)
                 known_upstream = {
-                    **_index_card_hashes_for_repo(index, full_name, version),
+                    **_index_card_hashes_for_repo(
+                        index, full_name, version, installed_commit=commit
+                    ),
                     **_norm_hash_dict(res.get("bundle_hashes")),
                 }
                 covered_without_release = bool(required) and all(
-                    fname in known_upstream for fname in required
+                    known_upstream.get(fname) == digest
+                    for fname, digest in required.items()
                 )
                 needs_release_hashes = (
                     (local_res.get("skipped_minified") or 0) > 0
@@ -925,18 +996,23 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if not needs_release_hashes:
                     res["cached"] = True
                     if self._apply_remote_card_result(
-                        cards, name, res, index=index, local_version=version
+                        cards,
+                        name,
+                        res,
+                        index=index,
+                        local_version=version,
+                        installed_commit=commit,
                     ):
                         card_scan["cached_cards"] = (card_scan.get("cached_cards") or 0) + 1
                     continue
-            candidates.append((name, full_name, refs, sig, version))
+            candidates.append((name, full_name, refs, sig, version, commit))
 
         if not candidates:
             self._recompute_card_totals(card_scan)
             return
 
         if self._remote_rate_limited_until is not None and now < self._remote_rate_limited_until:
-            for name, full_name, refs, _sig, _ver in candidates:
+            for name, full_name, refs, _sig, _ver, _commit in candidates:
                 self._note_remote_skip(
                     cards[name], full_name, refs[0], "GitHub rate limit cooldown active"
                 )
@@ -950,6 +1026,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             refs: list[str],
             sig: tuple[Any, ...],
             local_version: str,
+            installed_commit: str,
         ) -> None:
             nonlocal rate_limited
             if rate_limited:
@@ -991,16 +1068,20 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if (local_res.get("skipped_minified") or 0) > 0:
                 required = _required_local_hashes(local_res)
                 known_upstream = {
-                    **_index_card_hashes_for_repo(index, full_name, local_version),
+                    **_index_card_hashes_for_repo(
+                        index, full_name, local_version, installed_commit=installed_commit
+                    ),
                     **_norm_hash_dict(result.get("bundle_hashes")),
                 }
                 covered = bool(required) and all(
-                    fname in known_upstream for fname in required
+                    known_upstream.get(fname) == digest
+                    for fname, digest in required.items()
                 )
                 if not covered:
                     if rate_limited:
                         should_cache = False
                     else:
+                        asset_status: dict[str, Any] = {}
                         async with semaphore:
                             if rate_limited:
                                 asset_hashes = None
@@ -1010,6 +1091,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                     full_name,
                                     fetched["ref"],
                                     github_token=self.github_token,
+                                    wanted_names=required.keys(),
+                                    status_out=asset_status,
                                 )
                         if asset_hashes is None:
                             rate_limited = True
@@ -1017,12 +1100,28 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             self._remote_rate_limited_until = datetime.now(UTC) + timedelta(
                                 seconds=900
                             )
+                            self._note_remote_skip(
+                                local_res,
+                                full_name,
+                                fetched["ref"],
+                                "GitHub rate limit reached checking release hashes; retry later or add a GitHub token",
+                            )
+                            return
+                        if asset_status.get("transient_error"):
+                            should_cache = False
+                            if asset_hashes:
+                                result["release_asset_hashes"] = asset_hashes
                         else:
                             result["release_asset_hashes"] = asset_hashes
             if should_cache:
                 self._scan_cache[f"remote_card:{name}"] = (sig, dict(result))
             self._apply_remote_card_result(
-                cards, name, result, index=index, local_version=local_version
+                cards,
+                name,
+                result,
+                index=index,
+                local_version=local_version,
+                installed_commit=installed_commit,
             )
 
         await asyncio.gather(*(_fetch_one(*item) for item in candidates))
@@ -1037,6 +1136,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         *,
         index: Mapping[str, Any] | None = None,
         local_version: str = "",
+        installed_commit: str = "",
     ) -> bool:
         """Promote a verified remote card result when safe, else record skip context."""
         local_res = cards[name]
@@ -1057,7 +1157,11 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         local_hashes = _norm_hash_dict(local_res.get("file_hashes"))
         required_hashes = _required_local_hashes(local_res)
         upstream_hashes = _merged_upstream_card_hashes(
-            index, result, full_name, local_version
+            index,
+            result,
+            full_name,
+            local_version,
+            installed_commit=installed_commit,
         )
         overlap_mismatch = any(
             upstream_hashes[fname] != digest
@@ -1076,10 +1180,91 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return False
 
         if (local_res.get("skipped_minified") or 0) > 0:
-            all_covered = bool(required_hashes) and all(
-                fname in upstream_hashes for fname in required_hashes
-            )
-            if not all_covered:
+            matched_names = sorted(fname for fname in required_hashes if fname in upstream_hashes)
+            extra_names = sorted(fname for fname in required_hashes if fname not in upstream_hashes)
+            if extra_names or not matched_names:
+                if matched_names and extra_names:
+                    counts_raw = local_res.get("minified_file_counts")
+                    min_counts = (
+                        {
+                            str(k).lower(): max(1, int(v))
+                            for k, v in counts_raw.items()
+                            if isinstance(k, str)
+                        }
+                        if isinstance(counts_raw, Mapping)
+                        else {}
+                    )
+                    total_min = int(local_res.get("skipped_minified") or 0)
+                    matched_files = min(
+                        total_min,
+                        sum(min_counts.get(fname, 1) for fname in matched_names),
+                    )
+                    remaining_minified = max(0, total_min - matched_files)
+                    extra_files = remaining_minified or len(extra_names)
+                    gz_only = {
+                        str(x).lower()
+                        for x in (local_res.get("minified_gz_only") or ())
+                        if isinstance(x, str)
+                    }
+                    extra_display = [
+                        f"{fname}.gz" if fname in gz_only else fname
+                        for fname in extra_names
+                    ]
+                    listed = ", ".join(extra_display[:3]) + (
+                        f" (+{len(extra_display) - 3} more)" if len(extra_display) > 3 else ""
+                    )
+                    plural = "" if extra_files == 1 else "s"
+                    if result.get("status") in ("clean", "affected"):
+                        if not local_res.get("extra_unverified_files"):
+                            local_res["files_scanned"] = (
+                                int(local_res.get("files_scanned") or 0) + matched_files
+                            )
+                            local_res["skipped_minified"] = remaining_minified
+                        local_res["extra_unverified_files"] = extra_display[:10]
+                        local_res["extra_unverified_count"] = extra_files
+                        if result.get("status") == "affected":
+                            merged = list(local_res.get("findings") or [])
+                            seen_findings = {
+                                (f.get("rule_id"), f.get("file"), f.get("line"))
+                                for f in merged
+                                if isinstance(f, Mapping)
+                            }
+                            for finding in result.get("findings") or []:
+                                if not isinstance(finding, Mapping):
+                                    continue
+                                key = (
+                                    finding.get("rule_id"),
+                                    finding.get("file"),
+                                    finding.get("line"),
+                                )
+                                if key not in seen_findings:
+                                    seen_findings.add(key)
+                                    merged.append(dict(finding))
+                            local_res["findings"] = merged
+                            local_res["status"] = "affected"
+                        cls._note_remote_skip(
+                            local_res,
+                            result.get("remote_repo"),
+                            result.get("remote_ref"),
+                            (
+                                f"{extra_files} extra minified bundle{plural} not in the GitHub "
+                                f"release ({listed}); remove leftover files or reinstall the card"
+                            ),
+                            verification_source=result.get("verification_source"),
+                        )
+                    else:
+                        cls._note_remote_skip(
+                            local_res,
+                            result.get("remote_repo"),
+                            result.get("remote_ref"),
+                            result.get("reason")
+                            or (
+                                f"{extra_files} extra minified bundle{plural} not in the GitHub "
+                                f"release ({listed}); remove leftover files or reinstall the card"
+                            ),
+                            verification_source=None,
+                        )
+                    return False
                 cls._note_remote_skip(
                     local_res,
                     result.get("remote_repo"),

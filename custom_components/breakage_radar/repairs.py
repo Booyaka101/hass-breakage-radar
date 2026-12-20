@@ -120,11 +120,13 @@ def build_issue_draft(
         else ""
     )
     ha_version = getattr(ha_const, "__version__", "") or report.get("index_core_version") or "unknown"
-    details = [
+    all_details = [
         d
         for d in (report.get("details") or [])
         if d.get("domain") == name and d.get("kind", "integration") == component_kind
-    ][:MAX_DRAFT_FINDINGS]
+    ]
+    details = all_details[:MAX_DRAFT_FINDINGS]
+    extra_count = len(all_details) - len(details)
 
     lines = [
         f"### Home Assistant {release} compatibility: `{name}`",
@@ -151,11 +153,17 @@ def build_issue_draft(
             if learn_more := scrub_secrets(str(detail.get("learn_more") or "")):
                 if learn_more.startswith("http"):
                     lines.append(f"  Reference: {learn_more}")
+        if extra_count > 0:
+            plural_s = "" if extra_count == 1 else "s"
+            lines.append(
+                f"- ...and {extra_count} more finding{plural_s} "
+                "(see Breakage Radar diagnostics/panel)."
+            )
     elif link and link.get("symbol"):
         lines.extend(["", f"**Deprecated symbol:** `{scrub_secrets(str(link['symbol']))}`"])
 
     draft = "\n".join(lines)
-    return scrub_secrets(draft)
+    return scrub_secrets(draft).replace("```", "'''")
 
 
 def format_schedule(schedule: list[dict], only: set[str] | None = None) -> str:
@@ -567,6 +575,9 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
             for kind, name in sorted(retained)
         )
         resolutions += f"\n\n**Previous warnings awaiting a recheck:** {names}."
+    schedule_md = format_schedule(schedule, only=everything)
+    if not schedule_md:
+        resolutions = resolutions.lstrip("\n")
     ir.async_create_issue(
         hass,
         DOMAIN,
@@ -584,7 +595,7 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
             "verb": "uses" if len(members) == 1 else "use",
             "earliest": first["release"] if first else "a future release",
             "earliest_due": first["due"] if first else "",
-            "schedule": format_schedule(schedule, only=everything),
+            "schedule": schedule_md,
             "resolution_summary": resolutions,
             "window": str(report.get("alert_window_days") or 0),
             "board_url": LEARN_MORE_URL,

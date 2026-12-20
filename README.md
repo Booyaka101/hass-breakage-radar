@@ -299,6 +299,7 @@ Breakage Radar reads repository metadata from Home Assistant **Marketplace** (`.
 
 - **Public crawl requests:** If you maintain or use a public GitHub custom card or integration not in the default HACS / Marketplace catalog, open a **Custom repository request** issue (or submit a PR adding it to `data/extra_repos.json`) so the daily crawl includes it in `index.json`.
 - **Opt-in GitHub source archive scan:** In Breakage Radar's integration options, you can enable **Fetch GitHub source archives for minified cards** (off by default). When a Marketplace or HACS card only ships minified bundles locally without sourcemaps, Radar fetches its GitHub source tarball at the installed version or commit, scans the unminified source in memory, and caches the result between scans. An optional **GitHub personal access token** can be configured in the same options dialog for private custom repositories or higher GitHub rate limits (validated on save and redacted from diagnostics).
+- **Extra or leftover card bundles:** If an older release or manual install left extra `.js` or `.js.gz` bundles in `www/community/<card>/` that are not part of the installed GitHub release, Radar still verifies matching release bundles against the GitHub source and leaves the extra bundles flagged as unverified. Delete the listed leftover files (or uninstall and reinstall the card cleanly in HACS or Marketplace) and press **Scan now** to close the coverage gap.
 
 When there are current target blockers or cards Radar could not fully check,
 the **Upgrade preview** details also show a short checklist. Review blockers in
@@ -1136,7 +1137,7 @@ real package is used instead.
   4 009-repo catalogue has been visited so far. Since 1.1.0 this matters less on your
   own box: whatever the crawl has not reached, the integration scans locally with the
   same rules.
-* **The local scan is bounded.** Per integration it reads at most 600 Python files of
+* **The local scan is bounded.** Per integration it reads at most 2000 Python files of
   up to 1 MB each; anything beyond that is counted in `skipped_files` and the domain is
   reported unknown rather than clean.
 * **The local scan parses with your box's own Python.** An installed file using syntax
@@ -1280,6 +1281,12 @@ then run `python tools/blog_rules.py && python tools/scan.py --limit 50 --force`
 check the hit rate in `python tools/build_index.py` output. A rule that fires on a large
 fraction of the catalogue is a tax, not a signal — tighten it or ship it as
 `matchable: false`.
+
+---
+
+## Support
+
+If Breakage Radar caught a breaking change before upgrade day, you can support ongoing rule maintenance and the daily HACS crawl on [GitHub Sponsors](https://github.com/sponsors/Booyaka101).
 
 ---
 

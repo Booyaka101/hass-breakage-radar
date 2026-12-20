@@ -33,6 +33,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -44,6 +45,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from collections import deque
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -84,6 +86,7 @@ from tools.rules_engine import (  # noqa: E402
     load_rules,
     matchable_rules,
     scan_sources,
+    short_sha256,
 )
 from tools.upstream import (  # noqa: E402
     FACT_MAX_AGE_DAYS,
@@ -99,7 +102,7 @@ CODELOAD = "https://codeload.github.com/{full_name}/tar.gz/{ref}"
 MAX_TARBALL_BYTES = 80 * 1024 * 1024
 
 #: Archive selection changes invalidate crawler results independently of matchers.
-SCAN_VERSION = 6
+SCAN_VERSION = 7
 MAX_DECOMPRESSED_BYTES = MAX_SOURCEMAP_BYTES
 
 
@@ -477,12 +480,36 @@ def scan_repo(
 
 
 _JS_ASSET_SUFFIXES = (".js", ".mjs", ".cjs")
+_GZ_JS_ASSET_SUFFIXES = (".js.gz", ".mjs.gz", ".cjs.gz")
+_MAX_RELEASE_ASSET_BYTES = 10 * 1024 * 1024
+_MAX_FALLBACK_ASSET_DOWNLOADS = 16
+_MAX_CARD_HASH_ENTRIES = 600
+
+
+def _safe_github_download_url(url: str) -> bool:
+    if not isinstance(url, str) or len(url) > 1024:
+        return False
+    try:
+        parsed = urllib.parse.urlsplit(url)
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "https"
+        and (parsed.hostname or "").lower() == "github.com"
+        and not parsed.username
+        and not parsed.password
+        and "/releases/download/" in parsed.path
+    )
 
 
 def _fetch_release_asset_hashes(
-    full_name: str, ref: str, *, token: str | None
+    full_name: str,
+    ref: str,
+    *,
+    token: str | None,
+    status_out: dict[str, Any] | None = None,
 ) -> dict[str, str] | None:
-    """Return ``{basename: short_sha256}`` from GitHub release asset digests, or ``None`` if rate-limited."""
+    """Return ``{basename: short_sha256}`` from GitHub release assets, or ``None`` if rate-limited."""
     if not token or not ref.startswith("refs/tags/"):
         return {}
     tag = urllib.parse.quote(ref.removeprefix("refs/tags/"), safe="")
@@ -500,26 +527,97 @@ def _fetch_release_asset_hashes(
         err.close()
         if err.code in (403, 429):
             return None
+        if err.code >= 500 and status_out is not None:
+            status_out["transient_error"] = True
         return {}
     except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        if status_out is not None:
+            status_out["transient_error"] = True
         return {}
     if not isinstance(payload, dict):
         return {}
     assets = payload.get("assets")
     if not isinstance(assets, list):
         return {}
+    repo_base = full_name.rsplit("/", 1)[-1].lower()
+    repo_tokens = tuple(
+        tok
+        for tok in (
+            repo_base,
+            repo_base.removeprefix("lovelace-"),
+            repo_base.removeprefix("ha-"),
+        )
+        if tok
+    )
     hashes: dict[str, str] = {}
+    plain_candidates: list[tuple[str, bool, str]] = []
+    gz_candidates: list[tuple[str, bool, str]] = []
     for asset in assets:
         if not isinstance(asset, dict):
             continue
         name = str(asset.get("name") or "").strip().lower()
-        digest = str(asset.get("digest") or "").strip().lower()
-        if not name.endswith(_JS_ASSET_SUFFIXES) or not digest.startswith("sha256:"):
+        is_plain = name.endswith(_JS_ASSET_SUFFIXES)
+        is_gz = name.endswith(_GZ_JS_ASSET_SUFFIXES)
+        if not is_plain and not is_gz:
             continue
-        hex_part = digest.removeprefix("sha256:")
-        if len(hex_part) >= 16:
-            hashes[name] = hex_part[:16]
-    return dict(sorted(hashes.items())[:64])
+        digest = str(asset.get("digest") or "").strip().lower()
+        if is_plain and digest.startswith("sha256:"):
+            hex_part = digest.removeprefix("sha256:")
+            if len(hex_part) >= 16:
+                hashes[name] = hex_part[:16]
+                continue
+        size = asset.get("size")
+        if isinstance(size, int) and size > _MAX_RELEASE_ASSET_BYTES:
+            continue
+        dl_url = str(asset.get("browser_download_url") or "").strip()
+        if not _safe_github_download_url(dl_url):
+            continue
+        inner_name = name.removesuffix(".gz")
+        (plain_candidates if is_plain else gz_candidates).append((inner_name, is_gz, dl_url))
+
+    def _candidate_rank(item: tuple[str, bool, str]) -> tuple[int, int, int, str]:
+        inner_name, is_gz, _dl_url = item
+        stem = inner_name.rsplit(".", 1)[0]
+        is_root_bundle = stem in repo_tokens or any(tok in stem for tok in repo_tokens)
+        return (1 if is_gz else 0, 0 if is_root_bundle else 1, len(inner_name), inner_name)
+
+    downloads = 0
+    for inner_name, is_gz, dl_url in sorted(plain_candidates + gz_candidates, key=_candidate_rank):
+        if inner_name in hashes:
+            continue
+        if downloads >= _MAX_FALLBACK_ASSET_DOWNLOADS:
+            break
+        downloads += 1
+        try:
+            asset_req = urllib.request.Request(
+                dl_url, headers={"User-Agent": "hass-breakage-radar/1.0.0"}
+            )
+            with urllib.request.urlopen(asset_req, timeout=15) as asset_resp:
+                raw = asset_resp.read(_MAX_RELEASE_ASSET_BYTES + 1)
+        except urllib.error.HTTPError as err:
+            err.close()
+            if err.code in (403, 429):
+                return None
+            if err.code >= 500 and status_out is not None:
+                status_out["transient_error"] = True
+            continue
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if status_out is not None:
+                status_out["transient_error"] = True
+            continue
+        if len(raw) > _MAX_RELEASE_ASSET_BYTES:
+            continue
+        data = raw
+        if is_gz:
+            try:
+                with gzip.GzipFile(fileobj=io.BytesIO(raw)) as gz:
+                    data = gz.read(MAX_SOURCEMAP_BYTES + 1)
+            except (gzip.BadGzipFile, EOFError, OSError, zlib.error):
+                continue
+            if len(data) > MAX_SOURCEMAP_BYTES:
+                continue
+        hashes[inner_name] = short_sha256(data)
+    return dict(sorted(hashes.items())[:_MAX_CARD_HASH_ENTRIES])
 
 
 def prune_retired_findings(repos: dict[str, Any], active_ids: set[str]) -> int:
@@ -832,26 +930,30 @@ def main(argv: list[str] | None = None) -> int:
             and record.get("ref", "").startswith("refs/tags/")
         ):
             cached_assets = None
+            asset_status: dict[str, Any] = {}
             if (
                 previous
                 and previous.get("release_asset_hashes_ref") == record["ref"]
                 and isinstance(previous.get("release_asset_hashes"), dict)
+                and previous.get("release_asset_hashes_v") == 3
             ):
                 cached_assets = previous["release_asset_hashes"]
             elif not args.no_upstream and not release_asset_budget_exhausted:
                 fetched_assets = _fetch_release_asset_hashes(
-                    full_name, record["ref"], token=gh_token
+                    full_name, record["ref"], token=gh_token, status_out=asset_status
                 )
                 if fetched_assets is None:
                     release_asset_budget_exhausted = True
                 else:
                     cached_assets = fetched_assets
             if cached_assets is not None:
-                record["release_asset_hashes"] = cached_assets
-                record["release_asset_hashes_ref"] = record["ref"]
+                if not asset_status.get("transient_error"):
+                    record["release_asset_hashes"] = cached_assets
+                    record["release_asset_hashes_ref"] = record["ref"]
+                    record["release_asset_hashes_v"] = 3
                 merged = {**(record.get("file_hashes") or {}), **cached_assets}
                 if merged:
-                    record["file_hashes"] = dict(sorted(merged.items())[:64])
+                    record["file_hashes"] = dict(sorted(merged.items())[:_MAX_CARD_HASH_ENTRIES])
         if (
             previous
             and previous.get("upstream")

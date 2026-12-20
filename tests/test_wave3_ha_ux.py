@@ -114,6 +114,101 @@ def test_collect_household_impact_counts_entities_devices_entries_and_disabled(m
     }
 
 
+def test_collect_household_impact_uses_supported_device_registry_helpers(monkeypatch):
+    """#135: prefer dr.async_entries_for_config_entry without touching deprecated .devices or .config_entries."""
+    entries_by_domain = {
+        "alpha": [
+            SimpleNamespace(entry_id="ce-a1", disabled_by=None),
+            SimpleNamespace(entry_id="ce-a2", disabled_by=None),
+        ],
+        "yaml_only": [],
+    }
+    fake_er = SimpleNamespace(
+        entities={
+            "sensor.a1": SimpleNamespace(platform="alpha", config_entry_id="ce-a1", device_id="dev-1"),
+            "switch.y1": SimpleNamespace(platform="yaml_only", config_entry_id=None, device_id="dev-y"),
+        }
+    )
+
+    class _TrapDeviceEntry:
+        def __init__(self, dev_id: str, config_entry_id: str | None) -> None:
+            self.id = dev_id
+            self.config_entry_id = config_entry_id
+
+        @property
+        def config_entries(self):
+            raise AssertionError("DeviceEntry.config_entries is deprecated in HA 2027.10")
+
+    devices_by_id = {
+        "dev-1": _TrapDeviceEntry("dev-1", "ce-a1"),
+        "dev-1b": _TrapDeviceEntry("dev-1b", "ce-a2"),
+        "dev-y": _TrapDeviceEntry("dev-y", None),
+    }
+
+    class _TrapDeviceRegistry:
+        @property
+        def devices(self):
+            raise AssertionError("device_registry.devices should not be needed when helper API exists")
+
+        def async_get(self, dev_id: str):
+            return devices_by_id.get(dev_id)
+
+    def _entries_for_ce(registry, ce_id: str):
+        assert isinstance(registry, _TrapDeviceRegistry)
+        return [d for d in devices_by_id.values() if d.config_entry_id == ce_id]
+
+    monkeypatch.setattr(er, "async_get", lambda _h: fake_er)
+    monkeypatch.setattr(dr, "async_get", lambda _h: _TrapDeviceRegistry())
+    monkeypatch.setattr(dr, "async_entries_for_config_entry", _entries_for_ce, raising=False)
+
+    hass = SimpleNamespace(
+        config_entries=SimpleNamespace(async_entries=lambda d: entries_by_domain.get(d, []))
+    )
+    assert collect_household_impact(hass, ["alpha", "yaml_only"]) == {
+        "alpha": {"entity_count": 1, "device_count": 2, "config_entries": 2, "disabled": False},
+        "yaml_only": {"entity_count": 1, "device_count": 1, "config_entries": 0, "disabled": False},
+    }
+
+
+def test_collect_household_impact_iterable_devices_and_config_entry_id_fallback(monkeypatch):
+    """#135: fallback iteration uses __iter__ (never .values()) and prefers config_entry_id."""
+    entries_by_domain = {"alpha": [SimpleNamespace(entry_id="ce-a1", disabled_by=None)]}
+    fake_er = SimpleNamespace(entities={})
+
+    class _ModernDevice:
+        def __init__(self, dev_id: str, ce_id: str | None) -> None:
+            self.id = dev_id
+            self.config_entry_id = ce_id
+
+        @property
+        def config_entries(self):
+            raise AssertionError("DeviceEntry.config_entries must not be accessed")
+
+    class _DeprecatedDevicesView:
+        def __init__(self, entries) -> None:
+            self._entries = list(entries)
+
+        def __iter__(self):
+            return iter(self._entries)
+
+        def __getattr__(self, name: str):
+            raise AssertionError(f"Deprecated DeviceRegistry.devices.{name} accessed")
+
+    fake_dr = SimpleNamespace(
+        devices=_DeprecatedDevicesView([_ModernDevice("dev-1", "ce-a1")])
+    )
+    monkeypatch.setattr(er, "async_get", lambda _h: fake_er)
+    monkeypatch.setattr(dr, "async_get", lambda _h: fake_dr)
+    monkeypatch.setattr(dr, "async_entries_for_config_entry", None, raising=False)
+
+    hass = SimpleNamespace(
+        config_entries=SimpleNamespace(async_entries=lambda d: entries_by_domain.get(d, []))
+    )
+    assert collect_household_impact(hass, ["alpha"]) == {
+        "alpha": {"entity_count": 0, "device_count": 1, "config_entries": 1, "disabled": False}
+    }
+
+
 def test_runtime_log_correlator_matches_deprecation_events_without_raw_logs():
     correlator = RuntimeLogCorrelator(known_domains=["gamma_tracker"])
     assert correlator.async_subscribe(SimpleNamespace()) is None
@@ -876,3 +971,309 @@ def test_ws_payload_falls_back_to_coordinator_timestamps():
     assert payload["last_scan"] == scan_dt.isoformat()
     assert payload["last_complete_check"] == scan_dt.isoformat()
     assert payload["full_local_scan"] is True
+
+
+def test_panel_button_unique_id_lookup_target_release_and_sensor_sort(repo_root):
+    from custom_components.breakage_radar.panel import _resolve_scan_button_entity_id
+    from custom_components.breakage_radar.sensor import _checklist_attributes
+
+    seen_lookups = []
+
+    class _FakeER:
+        def async_get_entity_id(self, domain, platform, unique_id):
+            seen_lookups.append((domain, platform, unique_id))
+            if unique_id == f"{DOMAIN}_entry-9_scan_now":
+                return "button.custom_renamed_scan"
+            return None
+
+    orig_get = er.async_get
+    try:
+        er.async_get = lambda _hass: _FakeER()
+        resolved = _resolve_scan_button_entity_id(SimpleNamespace(), "entry-9")
+    finally:
+        er.async_get = orig_get
+    assert resolved == "button.custom_renamed_scan"
+    assert seen_lookups == [("button", DOMAIN, f"{DOMAIN}_entry-9_scan_now")]
+
+    attrs = _checklist_attributes(
+        {
+            "target_release": "2027.8",
+            "coverage_state": "limited",
+            "next_step": "review_unchecked_files",
+            "unchecked_details": [
+                {"kind": "cards", "name": "z-plain", "has_local_source": True, "index_match": "none"},
+                {"kind": "cards", "name": "a-hashed", "has_local_source": True, "index_match": "hash_match"},
+            ],
+        }
+    )
+    assert attrs["plan_test"].startswith("a-hashed")
+
+    js_path = repo_root / "custom_components" / "breakage_radar" / "frontend" / "breakage-radar-panel.js"
+    driver = """
+const fs = require("fs");
+let registeredCtor = null;
+global.HTMLElement = class {
+  attachShadow() {
+    this.shadowRoot = {
+      innerHTML: "",
+      getElementById() { return null; },
+      querySelectorAll() { return []; },
+    };
+    return this.shadowRoot;
+  }
+};
+global.customElements = {
+  get() { return undefined; },
+  define(_name, ctor) { registeredCtor = ctor; },
+};
+eval(fs.readFileSync(process.env.PANEL_JS, "utf8"));
+const el = new registeredCtor();
+el._payload = {
+  configured: true,
+  has_report: true,
+  is_scanning: false,
+  last_update_success: true,
+  report: { earliest_release: "2027.6", details: [] },
+  upgrade_preview: { target_release: "", status: "incomplete", coverage_state: "limited" },
+};
+el._render();
+process.stdout.write(el.shadowRoot.innerHTML);
+"""
+    proc = subprocess.run(
+        ["node", "-e", driver],
+        env={**os.environ, "PANEL_JS": str(js_path)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "Target release: <strong>Not set</strong>" in proc.stdout
+    assert "Target release: <strong>2027.6</strong>" not in proc.stdout
+
+
+def _run_panel_node(repo_root, body_js: str) -> str:
+    """Evaluate breakage-radar-panel.js under a minimal Node DOM stub and run body_js."""
+    js_path = (
+        repo_root / "custom_components" / "breakage_radar" / "frontend" / "breakage-radar-panel.js"
+    )
+    harness = """
+const fs = require("fs");
+let registeredCtor = null;
+global.HTMLElement = class {
+  attachShadow() {
+    this.shadowRoot = {
+      innerHTML: "",
+      getElementById() { return null; },
+      querySelectorAll() { return []; },
+    };
+    return this.shadowRoot;
+  }
+};
+global.customElements = {
+  get() { return undefined; },
+  define(_name, ctor) { registeredCtor = ctor; },
+};
+eval(fs.readFileSync(process.env.PANEL_JS, "utf8"));
+""" + body_js
+    proc = subprocess.run(
+        ["node", "-e", harness],
+        env={**os.environ, "PANEL_JS": str(js_path)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    return proc.stdout
+
+
+def test_panel_ux_improvements_ws_scan_errors_and_repairs_draft_polish(repo_root):
+    from custom_components.breakage_radar.panel import build_ws_report_payload
+    from custom_components.breakage_radar.repairs import build_issue_draft
+
+    # 1. panel.py surfaces non-empty scan_errors
+    coord = SimpleNamespace(
+        data={"details": [], "upgrade_preview": {"status": "incomplete"}},
+        log_correlator=None,
+        is_scanning=False,
+        last_update_success=True,
+        last_error=None,
+        scan_errors={"cards": "Card directory unreadable", "integrations": ""},
+        index_url="https://example.invalid/index.json",
+    )
+    ws_payload = build_ws_report_payload(SimpleNamespace(data={}), None, coord)
+    assert ws_payload["scan_errors"] == {"cards": "Card directory unreadable"}
+
+    # 2. repairs.py sanitizes triple backticks and notes > MAX_DRAFT_FINDINGS
+    many_details = [
+        {
+            "domain": "sample_comp",
+            "kind": "integration",
+            "rule_id": f"rule-{i}",
+            "breaks_in": "2027.5",
+            "file": "custom_components/sample_comp/init.py",
+            "line": i + 1,
+            "message": "bad ```code``` block" if i == 0 else f"msg {i}",
+        }
+        for i in range(7)
+    ]
+    draft = build_issue_draft({"details": many_details}, "sample_comp", "integration", "2027.5")
+    assert "```" not in draft
+    assert "'''code'''" in draft
+    assert "...and 2 more findings" in draft
+
+    # 3. Node tests for panel.js UX improvements
+    out_raw = _run_panel_node(
+        repo_root,
+        """
+// A: Initial error state renders retry card and omits all-zero stats
+const errEl = new registeredCtor();
+errEl._error = "WS failed";
+errEl._render();
+const errHtml = errEl.shadowRoot.innerHTML;
+
+// B: Truncation, semantic badges, next_step, options hints, live filter count, empty filter reset, scrubDraftText
+const okEl = new registeredCtor();
+okEl._remoteProvenanceOpen = true;
+okEl._filters.search = "nonexistent-filter-term";
+okEl._payload = {
+  configured: true,
+  has_report: true,
+  is_scanning: false,
+  last_update_success: true,
+  scan_errors: { cards: "Permission denied on www/community" },
+  report: {
+    total_findings: 250,
+    details_truncated: true,
+    details: [
+      {
+        domain: "my_comp",
+        kind: "integration",
+        when: "imminent",
+        breaks_in: "2027.5",
+        file: "custom_components/my_comp/init.py",
+        line: 10,
+        rule_id: "r1",
+        message: "Uses deprecated API",
+      },
+    ],
+    scan_coverage: {
+      cards: {
+        components: {
+          "remote-card": {
+            status: "clean",
+            verification_source: "github_archive",
+            remote_repo: "owner/remote-card",
+            remote_ref: "1.0.0",
+          },
+        },
+      },
+    },
+  },
+  upgrade_preview: {
+    target_release: "",
+    status: "action_needed_incomplete",
+    coverage_state: "limited",
+    next_step: "review_unchecked_files",
+    coverage_counts: { locally_checked: 1, partial_local: 1, public_index_only: 1, not_checked: 1 },
+    unchecked_details: [
+      { kind: "cards", name: "c1", state: "public_index_only", reason: "ok", index_match: "hash_match", has_local_source: true },
+      { kind: "cards", name: "c2", state: "not_checked", reason: "individual files over the byte limit", index_match: "hash_mismatch", has_local_source: true },
+      { kind: "cards", name: "c3", state: "not_checked", reason: "none", index_match: "none", has_local_source: true },
+    ],
+  },
+};
+okEl._render();
+const okHtml = okEl.shadowRoot.innerHTML;
+
+// C: Non-empty table scroll, busy disabled buttons, Starting scan..., Copied!
+okEl._filters.search = "";
+okEl._busyAction = "button.press";
+okEl._copiedKey = "integration:my_comp";
+okEl._render();
+const busyHtml = okEl.shadowRoot.innerHTML;
+const scrubbed = scrubDraftText("Bearer secret_token_12345 sk-1234567890abcdef1234 /home/alice/config/custom_components/x/a.py");
+
+process.stdout.write(JSON.stringify({ errHtml, okHtml, busyHtml, scrubbed }));
+""",
+    )
+    out = json.loads(out_raw)
+
+    err_html = out["errHtml"]
+    assert "retry-card" in err_html
+    assert 'data-action="retry-fetch"' in err_html
+    assert "Installed integrations" not in err_html
+    assert "No compatibility findings reported." not in err_html
+
+    ok_html = out["okHtml"]
+    assert "Local scan issues: Permission denied on www/community" in ok_html
+    assert "Showing the first 1 of 250 findings" in ok_html
+    assert "Configure in Options" in ok_html
+    assert "Next step:" in ok_html
+    assert "Review coverage gaps below before upgrading" in ok_html
+    assert "Adjust scan limits or GitHub source in Options" in ok_html
+    assert '<span class="badge badge-info">Public source verified (hash match)</span>' in ok_html
+    assert '<span class="badge badge-warn">Public index: hash mismatch</span>' in ok_html
+    assert '<span class="badge badge-muted">Public index: no match</span>' in ok_html
+    assert 'role="status" aria-live="polite">Showing 0 of 1 findings' in ok_html
+    assert 'data-action="reset-filters"' in ok_html
+    assert '<h2 class="section-title">Compatibility findings</h2>' in ok_html
+    assert '<div class="table-wrap table-scroll" tabindex="0">' not in ok_html  # empty filtered state
+    assert '<details class="remote-provenance" open>' in ok_html
+
+    busy_html = out["busyHtml"]
+    assert '<div class="table-wrap table-scroll" tabindex="0">' in busy_html
+    assert "Starting scan..." in busy_html
+    assert ">Copied!</button>" in busy_html
+    assert 'data-action="snooze" data-domain="my_comp" aria-label="Snooze my_comp for 30 days" disabled' in busy_html
+
+    scrubbed = out["scrubbed"]
+    assert "secret_token_12345" not in scrubbed
+    assert "sk-1234567890abcdef1234" not in scrubbed
+    assert "/home/alice" not in scrubbed
+
+
+def test_panel_deadline_column_does_not_split_words(repo_root):
+    """Deadline badges and release tags keep single words on one line (#141)."""
+    js_path = (
+        repo_root / "custom_components" / "breakage_radar" / "frontend" / "breakage-radar-panel.js"
+    )
+    js_text = js_path.read_text(encoding="utf-8")
+    assert 'unconfirmed: "Unconfirmed"' in js_text
+    assert ".badge-nowrap {\n          white-space: nowrap;\n          overflow-wrap: normal;" in js_text
+    assert ".release-num {\n          font-weight: 600;\n          white-space: nowrap;\n          overflow-wrap: normal;" in js_text
+    assert '@container radar-root (width >= 760px)' in js_text
+    assert '.findings-table td[data-label="Deadline"]' in js_text
+
+    rendered = _run_panel_node(
+        repo_root,
+        """
+const el = new registeredCtor();
+el._payload = {
+  configured: true,
+  has_report: true,
+  is_scanning: false,
+  last_update_success: true,
+  report: {
+    details: [
+      {
+        domain: "solcast_solar",
+        kind: "integration",
+        when: "unconfirmed",
+        breaks_in: "upcoming",
+        file: "custom_components/solcast_solar/very_long_module_name_with_path/coordinator.py",
+        line: 88,
+        rule_id: "very-long-rule-identifier-name",
+        message: "A very wide compatibility finding description that fills horizontal table space across the row",
+      },
+    ],
+  },
+  upgrade_preview: { target_release: "2027.8", status: "action_needed" },
+};
+el._render();
+process.stdout.write(el.shadowRoot.innerHTML);
+""",
+    )
+    assert '<span class="badge badge-info badge-nowrap">Unconfirmed</span>' in rendered
+    assert '<span class="release-num">upcoming</span>' in rendered
+    assert '<option value="unconfirmed"' in rendered
+

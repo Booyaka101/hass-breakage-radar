@@ -21,7 +21,7 @@ from .const import (
 )
 from .coordinator import BreakageRadarCoordinator
 from .entity import RadarEntity
-from .preview import DETAIL_ROWS, NEXT_STEPS, PREVIEW_STATES, valid_target
+from .preview import DETAIL_ROWS, NEXT_STEPS, PREVIEW_STATES, format_coverage_summary, valid_target
 
 _DIAGNOSTICS_HINT = (
     "On the Breakage Radar integration page, open the entry menu and choose Download diagnostics."
@@ -52,9 +52,14 @@ def _checklist_attributes(preview: dict[str, Any]) -> dict[str, str]:
             ),
         )
     if cards := [row for row in preview.get("unchecked_details", []) if row["kind"] == "cards"]:
-        # Prefer folders with source, then index name matches, without assuming
+        # Prefer folders with source, then index matches, without assuming
         # that a folder lacking either signal is not a card.
-        cards.sort(key=lambda row: (not row.get("has_local_source"), row["index_match"] != "name_only"))
+        cards.sort(
+            key=lambda row: (
+                not row.get("has_local_source"),
+                row["index_match"] not in {"hash_match", "name_only"},
+            )
+        )
         attrs["plan_test"] = summarize(cards, lambda row: row["name"][:48])
     if attrs:
         attrs["plan_recheck"] = "After changing installed integrations or cards, press Scan now."
@@ -213,19 +218,8 @@ class UpgradePreviewSensor(PreviewEntity):
         for number, row in enumerate(self._preview.get("unconfirmed_details", [])[:DETAIL_ROWS], 1):
             kind = " (card)" if row["kind"] == "card" else ""
             attributes[f"unconfirmed_{number}"] = f"{row['name'][:72]}{kind}: {row['reason'][:150]}"
-        if counts := self._preview.get("coverage_counts"):
-            summary = " · ".join(
-                f"{counts[key]} {label}" for key, label in (
-                    ("locally_checked", "checked locally"),
-                    ("partial_local", "partially checked"),
-                    ("public_index_only", "public index only (not checked locally)"),
-                    ("not_checked", "not checked"),
-                ) if counts[key]
-            )
-            attributes["coverage_summary"] = {
-                "stale": "Out of date",
-                "failed": "Check failed",
-            }.get(coverage_state) or summary or "No custom integrations or cards to check"
+        if self._preview.get("coverage_counts"):
+            attributes["coverage_summary"] = format_coverage_summary(self._preview)
         if not self._preview.get("last_complete_check"):
             attributes["full_local_scan_history"] = "Not yet"
         rows = self._preview.get("unchecked_details", [])
@@ -240,7 +234,12 @@ class UpgradePreviewSensor(PreviewEntity):
                 "zero_files": " The public index checked no files for this name.",
                 "stale": " Public index match is out of date.",
             }.get(row["index_match"], "")
-            reason = row["reason"][:150].rstrip(".")
+            reason = row["reason"][:240].rstrip(".")
+            if (
+                row["index_match"] == "hash_mismatch"
+                and "hash mismatch" in reason.lower()
+            ):
+                evidence = ""
             attributes[f"unchecked_{number}"] = f"{row['name'][:72]}{kind}: {reason}.{evidence}"
         if len(rows) > DETAIL_ROWS:
             attributes["additional_unchecked"] = len(rows) - DETAIL_ROWS

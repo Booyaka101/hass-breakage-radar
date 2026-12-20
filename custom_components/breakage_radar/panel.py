@@ -47,7 +47,7 @@ def _resolve_scan_button_entity_id(hass: HomeAssistant, entry_id: str | None) ->
     registry = er.async_get(hass)
     getter = getattr(registry, "async_get_entity_id", None)
     if callable(getter):
-        entity_id = getter("button", DOMAIN, f"{entry_id}_scan_now")
+        entity_id = getter("button", DOMAIN, f"{DOMAIN}_{entry_id}_scan_now")
         if isinstance(entity_id, str) and entity_id:
             return entity_id
     return default_id
@@ -134,6 +134,11 @@ def build_ws_report_payload(
         "is_scanning": bool(getattr(coordinator, "is_scanning", False)),
         "last_update_success": bool(getattr(coordinator, "last_update_success", True)),
         "last_error": getattr(coordinator, "last_error", None),
+        "scan_errors": {
+            k: v
+            for k, v in (getattr(coordinator, "scan_errors", None) or {}).items()
+            if v
+        },
         "index_url": getattr(coordinator, "index_url", ""),
     }
 
