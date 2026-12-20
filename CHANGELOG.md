@@ -4,8 +4,9 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
-## Unreleased
+## 1.31.0b1 - 2026-12-20
 
+- **LibCST verified codemod engine, local Repairs patch packs, & allowlist guardrail (`tools/codemods.py`, `tools/check_local.py`, `custom_components/breakage_radar/repairs.py`, `pyproject.toml`, `.github/workflows/validate.yml`)**: Add optional LibCST rewriting backend (`[codemods]` extra, automatic stdlib span-preserving fallback while keeping `manifest.json` `requirements: []` and core `dependencies = []` untouched), closed-loop patch verification (AST parse + re-scan clearing targeted findings with zero regressions + optional ephemeral read-only Docker container hook), schema-1 local Home Assistant Repairs patch pack emission and secret-scrubbed Repairs rendering (`--patch-pack-out`), and a strict fail-closed `--allowlist` guardrail for any dry-run outbound PR draft (`--pr-repo`, rejecting missing/unlisted/wildcard entries). (#144)
 - **JS compatibility receiver helper (`tools/rules_engine.py`, `custom_components/breakage_radar/rules_engine.py`)**: Replace the backtracking receiver regex flagged by CodeQL (`py/redos` alerts #1 and #2) inside `_js_compat_fallback()` with a linear-time backward scanner (`_extract_js_receiver()`), verified byte-for-byte against the previous regex output.
 
 ## 1.30.0 - 2026-12-20

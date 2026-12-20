@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hass-breakage-radar"
-version = "1.30.0"
+version = "1.31.0b1"
 description = "Find out which of your Home Assistant custom integrations stop working, and in which future release."
 readme = "README.md"
 license = { text = "MIT" }
@@ -35,6 +35,8 @@ dependencies = []
 # PyYAML only parses action.yml in the tests. Nothing shipped imports it, so
 # the integration's "requirements": [] stays honest.
 dev = ["pytest>=7.4", "pyyaml>=6", "jinja2>=3.1"]
+# Optional LibCST backend for the CLI codemod engine (stdlib fallback when absent).
+codemods = ["libcst>=1.1"]
 
 [project.urls]
 Homepage = "https://github.com/Booyaka101/hass-breakage-radar"
