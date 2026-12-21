@@ -248,3 +248,43 @@ def test_tool_result_content_ignores_negated_assert_outside_branch_and_unrelated
         "    _ = other.tool_result\n"
     )
     assert _hits(source, rule, path="custom_components/x/conversation.py") == []
+
+
+# --------------------------------------------------------------------------- #
+# Regression: nested scopes inside if blocks when narrowing is disabled
+# --------------------------------------------------------------------------- #
+
+
+def test_registry_container_rule_still_binds_nested_def_inside_if(manual_rule_map):
+    rule = manual_rule_map["device-registry-devices-mapping"]
+    source = (
+        "from homeassistant.helpers import device_registry as dr\n"
+        "\n"
+        "async def async_setup_entry(hass, entry, flag):\n"
+        "    if flag:\n"
+        "        async def handle_service(call):\n"
+        "            dev_reg = dr.async_get(hass)\n"
+        "            return list(dev_reg.devices.values())\n"
+        "        return handle_service\n"
+        "    else:\n"
+        "        async def fallback(call):\n"
+        "            device_registry = dr.async_get(hass)\n"
+        "            return device_registry.devices[call.data['id']]\n"
+        "        return fallback\n"
+    )
+    assert _hits(source, rule, path="custom_components/x/__init__.py") == [
+        (7, "devices.values", False),
+        (12, "devices[...]", False),
+    ]
+
+
+def test_module_level_if_preserves_contract_parameter_for_entry_rule(manual_rule_map):
+    rule = manual_rule_map["device-entry-config-entries"]
+    source = (
+        "if True:\n"
+        "    async def async_remove_config_entry_device(hass, config_entry, device_entry):\n"
+        "        return bool(device_entry.config_entries)\n"
+    )
+    assert _hits(source, rule, path="custom_components/x/__init__.py") == [
+        (3, "config_entries", False),
+    ]

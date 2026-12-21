@@ -101,7 +101,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 30
+ENGINE_VERSION = 31
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -1825,20 +1825,24 @@ def _walk_typed_scopes(
                     False,
                 )
                 continue
-            if use_narrowing and isinstance(stmt, ast.If):
+            if isinstance(stmt, ast.If):
                 yield stmt, receivers, cur
                 yield from emit_expr(stmt.test, receivers, cur, collections)
-                t_add, t_drop, f_add, f_drop = _narrow_from_test(
-                    stmt.test, imports, entry_types, exclude_dict
-                )
-                body_entries = (cur | t_add) - t_drop
-                else_entries = (cur | f_add) - f_drop
+                if use_narrowing:
+                    t_add, t_drop, f_add, f_drop = _narrow_from_test(
+                        stmt.test, imports, entry_types, exclude_dict
+                    )
+                    body_entries = (cur | t_add) - t_drop
+                    else_entries = (cur | f_add) - f_drop
+                else:
+                    f_add = f_drop = set()
+                    body_entries = else_entries = cur
                 yield from emit_stmts(
-                    stmt.body, receivers, body_entries, collections, False
+                    stmt.body, receivers, body_entries, collections, module_level
                 )
                 if stmt.orelse:
                     yield from emit_stmts(
-                        stmt.orelse, receivers, else_entries, collections, False
+                        stmt.orelse, receivers, else_entries, collections, module_level
                     )
                 if (f_add or f_drop) and _body_always_exits(stmt.body):
                     cur = else_entries
@@ -1870,20 +1874,20 @@ def _walk_typed_scopes(
                 yield stmt, receivers, cur
                 for field_name, field_val in ast.iter_fields(stmt):
                     if isinstance(field_val, list) and field_val and isinstance(field_val[0], ast.stmt):
-                        yield from emit_stmts(field_val, receivers, cur, collections, False)
+                        yield from emit_stmts(field_val, receivers, cur, collections, module_level)
                     elif field_name == "handlers" and isinstance(field_val, list):
                         for handler in field_val:
                             yield handler, receivers, cur
                             if handler.type is not None:
                                 yield from emit_expr(handler.type, receivers, cur, collections)
-                            yield from emit_stmts(handler.body, receivers, cur, collections, False)
+                            yield from emit_stmts(handler.body, receivers, cur, collections, module_level)
                     elif field_name == "cases" and isinstance(field_val, list):
                         for case in field_val:
                             yield case, receivers, cur
                             yield from emit_expr(case.pattern, receivers, cur, collections)
                             if case.guard is not None:
                                 yield from emit_expr(case.guard, receivers, cur, collections)
-                            yield from emit_stmts(case.body, receivers, cur, collections, False)
+                            yield from emit_stmts(case.body, receivers, cur, collections, module_level)
                     elif isinstance(field_val, ast.AST):
                         yield from emit_expr(field_val, receivers, cur, collections)
                     elif isinstance(field_val, list):
