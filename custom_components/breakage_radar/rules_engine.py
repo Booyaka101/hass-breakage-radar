@@ -101,7 +101,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 29
+ENGINE_VERSION = 30
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -668,6 +668,7 @@ def _match_attr(
 ) -> Iterator[tuple[ast.stmt, str]]:
     names = set(matcher.get("names", ()))
     methods = set(matcher.get("methods", ()))
+    assign_attrs = set(matcher.get("assign_attrs", ()))
     attr_names = {f"_attr_{name}" for name in names}
     required_bases = set(matcher.get("in_class_base", ()))
     inherited = _inherited_bases(tree, imports) if required_bases else {}
@@ -681,11 +682,14 @@ def _match_attr(
             if isinstance(item, ast.Assign):
                 for target in item.targets:
                     name = _assign_target_name(target, allow_bare=False)
-                    if name and name in attr_names:
+                    if name and (name in attr_names or name in assign_attrs):
                         yield item, name
             elif isinstance(item, ast.AnnAssign):
                 name = _assign_target_name(item.target, allow_bare=False)
-                if name and name in attr_names:
+                if name and (
+                    name in attr_names
+                    or (name in assign_attrs and item.value is not None)
+                ):
                     yield item, name
             pending.extend(reversed(list(ast.iter_child_nodes(item))))
 
@@ -1224,52 +1228,166 @@ def _annotation_resolves(
     return False
 
 
+_COLLECTION_CONTAINERS = frozenset(
+    {
+        "list",
+        "List",
+        "tuple",
+        "Tuple",
+        "set",
+        "Set",
+        "frozenset",
+        "FrozenSet",
+        "Sequence",
+        "MutableSequence",
+        "Iterable",
+        "Collection",
+    }
+)
+
+
+def _matcher_modules(matcher: dict[str, Any]) -> tuple[str, ...]:
+    modules = matcher.get("modules")
+    if modules:
+        return tuple(modules)
+    module = matcher.get("module", "")
+    return (module,) if module else ()
+
+
+def _matcher_qualified(matcher: dict[str, Any], key: str) -> set[str]:
+    names = matcher.get(key) or ()
+    return {f"{mod}.{name}" for mod in _matcher_modules(matcher) for name in names}
+
+
+def _collection_annotation_resolves(
+    annotation: ast.expr | None, imports: dict[str, str], wanted: set[str]
+) -> bool:
+    """True for ``list[T]``, ``Sequence[T]``, ``tuple[T, ...]``, or Optional thereof."""
+    if annotation is None or not wanted:
+        return False
+    if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
+        try:
+            annotation = ast.parse(annotation.value.strip(), mode="eval").body
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            return False
+    if isinstance(annotation, ast.BinOp) and isinstance(annotation.op, ast.BitOr):
+        return _collection_annotation_resolves(
+            annotation.left, imports, wanted
+        ) or _collection_annotation_resolves(annotation.right, imports, wanted)
+    if not isinstance(annotation, ast.Subscript):
+        return False
+    base = _dotted(annotation.value)
+    tail = base.rsplit(".", 1)[-1] if base else ""
+    if tail == "Optional":
+        return _collection_annotation_resolves(annotation.slice, imports, wanted)
+    if tail not in _COLLECTION_CONTAINERS:
+        return False
+    elem = annotation.slice
+    if isinstance(elem, ast.Tuple) and elem.elts:
+        elem = elem.elts[0]
+    return _annotation_resolves(elem, imports, wanted)
+
+
 def _all_args(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ast.arg]:
     return [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]
 
 
 def _bound_names(node: ast.Assign | ast.AnnAssign | ast.NamedExpr) -> list[str]:
     """Plain-``Name`` targets; attribute targets go through
-    :func:`_factory_attributes`, which scopes them to the class."""
+    :func:`_class_typed_attributes`, which scopes them to the class."""
     targets = node.targets if isinstance(node, ast.Assign) else [node.target]
     return [target.id for target in targets if isinstance(target, ast.Name)]
+
+
+def _is_qualified_call(
+    node: ast.Call, imports: dict[str, str], targets: set[str]
+) -> bool:
+    if not targets:
+        return False
+    name = _called_name(node)
+    return name is not None and _resolve_call_module(node, name, imports) in targets
 
 
 def _is_factory_call(
     matcher: dict[str, Any], node: ast.Call, imports: dict[str, str]
 ) -> bool:
-    name = _called_name(node)
-    if name is None:
-        return False
-    factory = f"{matcher.get('module', '')}.{matcher.get('registry_factory', '')}"
-    return _resolve_call_module(node, name, imports) == factory
+    factory_name = matcher.get("registry_factory", "")
+    targets = (
+        {f"{mod}.{factory_name}" for mod in _matcher_modules(matcher)}
+        if factory_name
+        else set()
+    )
+    return _is_qualified_call(node, imports, targets)
 
 
-def _factory_attributes(
+def _is_entry_constructor_call(
+    matcher: dict[str, Any], node: ast.Call, imports: dict[str, str]
+) -> bool:
+    return _is_qualified_call(
+        node, imports, _matcher_qualified(matcher, "entry_constructors")
+    )
+
+
+def _class_typed_attributes(
     matcher: dict[str, Any], node: ast.ClassDef, imports: dict[str, str]
-) -> set[str]:
-    """Attributes a class assigns the registry to, e.g. ``self._registry``.
+) -> tuple[set[str], set[str]]:
+    """Attributes a class proves as registry receivers or typed entries.
 
-    Collected across the whole class because the assignment usually sits in
-    ``__init__`` and the lookups sit in other methods. An attribute is safe to
-    prove that widely where a bare local name is not: it belongs to the class
-    rather than to whichever function happened to reuse the spelling.
+    Collected across the whole class because assignments usually sit in
+    ``__init__`` while reads sit in other methods. Plain dict literals are
+    excluded from entry attributes so a legacy TypedDict-annotated dict is not
+    mistaken for a dataclass instance.
     """
-    found: set[str] = set()
+    entry_types = _matcher_qualified(matcher, "entry_types")
+    factory_attrs: set[str] = set()
+    entry_attrs: set[str] = set()
+    plain_dict_attrs: set[str] = set()
+
+    for stmt in node.body:
+        if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+            if _annotation_resolves(stmt.annotation, imports, entry_types):
+                if isinstance(stmt.value, ast.Dict):
+                    plain_dict_attrs.add(f"self.{stmt.target.id}")
+                else:
+                    entry_attrs.add(f"self.{stmt.target.id}")
+        elif (
+            isinstance(stmt, ast.FunctionDef)
+            and decorated_as_property(stmt)
+            and _annotation_resolves(stmt.returns, imports, entry_types)
+        ):
+            entry_attrs.add(f"self.{stmt.name}")
+
     for child in ast.walk(node):
         if not isinstance(child, (ast.Assign, ast.AnnAssign)):
             continue
-        if not (
-            isinstance(child.value, ast.Call)
-            and _is_factory_call(matcher, child.value, imports)
-        ):
-            continue
         targets = child.targets if isinstance(child, ast.Assign) else [child.target]
+        value = child.value
+        is_factory = isinstance(value, ast.Call) and _is_factory_call(
+            matcher, value, imports
+        )
+        is_entry_ctor = isinstance(value, ast.Call) and _is_entry_constructor_call(
+            matcher, value, imports
+        )
+        is_entry_ann = isinstance(child, ast.AnnAssign) and _annotation_resolves(
+            child.annotation, imports, entry_types
+        )
         for target in targets:
             dotted = _dotted(target) if isinstance(target, ast.Attribute) else None
-            if dotted:
-                found.add(dotted)
-    return found
+            if not dotted:
+                continue
+            if is_factory:
+                factory_attrs.add(dotted)
+            elif is_entry_ctor:
+                entry_attrs.add(dotted)
+            elif is_entry_ann:
+                if isinstance(value, ast.Dict):
+                    plain_dict_attrs.add(dotted)
+                else:
+                    entry_attrs.add(dotted)
+            elif isinstance(value, ast.Dict):
+                plain_dict_attrs.add(dotted)
+
+    return factory_attrs, entry_attrs - plain_dict_attrs
 
 
 def _scope_nodes(body: list[ast.stmt]) -> tuple[list[ast.AST], list[ast.AST]]:
@@ -1303,9 +1421,11 @@ def _entry_call(
 
     Either a method from ``entry_methods`` on a proved receiver -- a local
     name, an attribute such as ``self._registry``, or the factory call
-    chained directly -- or a module-level function from ``entry_functions``
-    that the import map pins to the matcher module.
+    chained directly -- an entry constructor from ``entry_constructors``, or a
+    module-level function from ``entry_functions`` pinned to the matcher module.
     """
+    if _is_entry_constructor_call(matcher, node, imports):
+        return True
     name = _called_name(node)
     if name is None:
         return False
@@ -1322,8 +1442,8 @@ def _entry_call(
     if isinstance(func, ast.Attribute) and name in ("get", "values"):
         return _is_entry_container(matcher, func.value, imports, receivers)
     if name in set(matcher.get("entry_functions", ())):
-        module = matcher.get("module", "")
-        return _resolve_call_module(node, name, imports) == f"{module}.{name}"
+        resolved = _resolve_call_module(node, name, imports)
+        return resolved in {f"{mod}.{name}" for mod in _matcher_modules(matcher)}
     return False
 
 
@@ -1425,16 +1545,18 @@ def _scope_bindings(
     imports: dict[str, str],
     receivers: set[str],
     entries: set[str],
-) -> tuple[set[str], set[str]]:
+    entry_collections: set[str] | None = None,
+) -> tuple[set[str], set[str], set[str]]:
     """Names this scope proves, on top of the ones it inherits.
 
     Registry-typed names are settled first, because an entry lookup only
     counts when it happens on a receiver that is already proved.
     """
-    module = matcher.get("module", "")
-    registry_types = {f"{module}.{n}" for n in matcher.get("registry_types", ())}
-    entry_types = {f"{module}.{n}" for n in matcher.get("entry_types", ())}
-    receivers, entries = set(receivers), set(entries)
+    registry_types = _matcher_qualified(matcher, "registry_types")
+    entry_types = _matcher_qualified(matcher, "entry_types")
+    receivers = set(receivers)
+    entries = set(entries)
+    collections = set(entry_collections or ())
 
     if isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
         args = _all_args(func)
@@ -1442,11 +1564,14 @@ def _scope_bindings(
         shadowed = {arg.arg for arg in args}
         receivers -= shadowed
         entries -= shadowed
+        collections -= shadowed
         for arg in args:
             if _annotation_resolves(arg.annotation, imports, registry_types):
                 receivers.add(arg.arg)
             elif _annotation_resolves(arg.annotation, imports, entry_types):
                 entries.add(arg.arg)
+            elif _collection_annotation_resolves(arg.annotation, imports, entry_types):
+                collections.add(arg.arg)
 
     for node in nodes:
         if isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
@@ -1461,7 +1586,12 @@ def _scope_bindings(
                 if _annotation_resolves(node.annotation, imports, registry_types):
                     receivers.update(_bound_names(node))
                 elif _annotation_resolves(node.annotation, imports, entry_types):
-                    entries.update(_bound_names(node))
+                    if not isinstance(node.value, ast.Dict):
+                        entries.update(_bound_names(node))
+                elif _collection_annotation_resolves(
+                    node.annotation, imports, entry_types
+                ):
+                    collections.update(_bound_names(node))
 
     for node in nodes:
         if isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
@@ -1474,13 +1604,109 @@ def _scope_bindings(
                     if _yields_entry(matcher, value, imports, receivers):
                         entries.add(name)
         elif isinstance(node, (ast.For, ast.comprehension)):
-            # `for x in async_entries_for_area(...)` proves the same thing
-            # whether it is a statement or the generator of a comprehension.
-            if isinstance(node.target, ast.Name) and _yields_entry(
-                matcher, node.iter, imports, receivers
+            # `for x in async_entries_for_area(...)` or `for x in parts` (where
+            # `parts: list[ToolResultContent]`) proves the loop variable.
+            if isinstance(node.target, ast.Name) and (
+                _yields_entry(matcher, node.iter, imports, receivers)
+                or (
+                    isinstance(node.iter, ast.Name)
+                    and node.iter.id in collections
+                )
             ):
                 entries.add(node.target.id)
-    return receivers, entries
+    return receivers, entries, collections
+
+
+def _isinstance_type_matches(
+    type_expr: ast.expr, imports: dict[str, str], wanted: set[str]
+) -> bool:
+    if isinstance(type_expr, ast.Tuple):
+        return bool(type_expr.elts) and all(
+            _isinstance_type_matches(elt, imports, wanted) for elt in type_expr.elts
+        )
+    return _annotation_resolves(type_expr, imports, wanted)
+
+
+def _is_plain_dict_type(type_expr: ast.expr, imports: dict[str, str]) -> bool:
+    if isinstance(type_expr, ast.Tuple):
+        return any(_is_plain_dict_type(elt, imports) for elt in type_expr.elts)
+    if isinstance(type_expr, ast.Name):
+        if type_expr.id == "dict" and type_expr.id not in imports:
+            return True
+        resolved = imports.get(type_expr.id, "")
+        return resolved in {"collections.abc.Mapping", "typing.Mapping"}
+    dotted = _dotted(type_expr)
+    return bool(dotted and dotted.endswith(".Mapping"))
+
+
+def _isinstance_check(
+    expr: ast.expr,
+    imports: dict[str, str],
+    entry_types: set[str],
+    exclude_dict: bool,
+) -> tuple[str | None, str | None]:
+    """Return ``(proved_target, excluded_target)`` for a single ``isinstance`` call."""
+    if not (
+        isinstance(expr, ast.Call)
+        and isinstance(expr.func, ast.Name)
+        and expr.func.id == "isinstance"
+        and expr.func.id not in imports
+        and len(expr.args) == 2
+        and not expr.keywords
+    ):
+        return None, None
+    subject = _dotted(expr.args[0])
+    if not subject:
+        return None, None
+    type_arg = expr.args[1]
+    if entry_types and _isinstance_type_matches(type_arg, imports, entry_types):
+        return subject, None
+    if exclude_dict and _is_plain_dict_type(type_arg, imports):
+        return None, subject
+    return None, None
+
+
+def _narrow_from_test(
+    test: ast.expr,
+    imports: dict[str, str],
+    entry_types: set[str],
+    exclude_dict: bool,
+) -> tuple[set[str], set[str], set[str], set[str]]:
+    """Return ``(true_add, true_drop, false_add, false_drop)`` for a condition."""
+    true_add: set[str] = set()
+    true_drop: set[str] = set()
+    false_add: set[str] = set()
+    false_drop: set[str] = set()
+
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        proved, excluded = _isinstance_check(
+            test.operand, imports, entry_types, exclude_dict
+        )
+        if proved:
+            false_add.add(proved)
+            true_drop.add(proved)
+        if excluded:
+            false_drop.add(excluded)
+        return true_add, true_drop, false_add, false_drop
+
+    conjuncts = (
+        test.values
+        if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And)
+        else [test]
+    )
+    for part in conjuncts:
+        proved, excluded = _isinstance_check(part, imports, entry_types, exclude_dict)
+        if proved:
+            true_add.add(proved)
+        if excluded:
+            true_drop.add(excluded)
+    return true_add, true_drop, false_add, false_drop
+
+
+def _body_always_exits(stmts: list[ast.stmt]) -> bool:
+    return bool(stmts) and isinstance(
+        stmts[-1], (ast.Return, ast.Raise, ast.Continue, ast.Break)
+    )
 
 
 def _contract_parameter(
@@ -1509,47 +1735,166 @@ def _walk_typed_scopes(
     """Every node of the file, paired with what its scope proves.
 
     Yields ``(node, receivers, entries)``: the registry-typed names in scope
-    and the entry-typed ones. Inference is per scope and flow-insensitive: a
-    name proved anywhere in a function counts everywhere in it, and nested
-    scopes inherit what encloses them, the way a closure really does read
-    those names. A registry assigned to an attribute is proved for its whole
-    class, because that assignment lives in ``__init__`` and the lookups do
-    not.
-
-    Both receiver-aware matchers walk here. Which node shapes count as a
-    finding is the only part that differs between them.
+    and the entry-typed ones. Base inference is per scope and flow-insensitive,
+    layered with branch-scoped ``isinstance(...)`` narrowing (positive
+    narrowing in ``if``/``assert``/comprehensions, plus optional plain-dict
+    exclusion for cross-version ``isinstance(x, dict)`` guards).
     """
+    entry_types = _matcher_qualified(matcher, "entry_types")
+    exclude_dict = bool(matcher.get("exclude_dict_narrowing"))
+    use_narrowing = bool(entry_types) or exclude_dict
+
+    def emit_expr(
+        node: ast.AST,
+        receivers: set[str],
+        entries: set[str],
+        collections: set[str],
+    ) -> Iterator[tuple[ast.AST, set[str], set[str]]]:
+        if use_narrowing and isinstance(node, ast.BoolOp) and isinstance(node.op, ast.And):
+            yield node, receivers, entries
+            cur = entries
+            for part in node.values:
+                yield from emit_expr(part, receivers, cur, collections)
+                add, drop, _, _ = _narrow_from_test(
+                    part, imports, entry_types, exclude_dict
+                )
+                if add or drop:
+                    cur = (cur | add) - drop
+            return
+        if use_narrowing and isinstance(
+            node, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)
+        ):
+            yield node, receivers, entries
+            cur = set(entries)
+            for gen in node.generators:
+                yield gen, receivers, cur
+                yield from emit_expr(gen.iter, receivers, cur, collections)
+                yield from emit_expr(gen.target, receivers, cur, collections)
+                if isinstance(gen.target, ast.Name) and (
+                    _yields_entry(matcher, gen.iter, imports, receivers)
+                    or (
+                        isinstance(gen.iter, ast.Name)
+                        and gen.iter.id in collections
+                    )
+                ):
+                    cur = cur | {gen.target.id}
+                for cond in gen.ifs:
+                    yield from emit_expr(cond, receivers, cur, collections)
+                    add, drop, _, _ = _narrow_from_test(
+                        cond, imports, entry_types, exclude_dict
+                    )
+                    if add or drop:
+                        cur = (cur | add) - drop
+            if isinstance(node, ast.DictComp):
+                yield from emit_expr(node.key, receivers, cur, collections)
+                yield from emit_expr(node.value, receivers, cur, collections)
+            else:
+                yield from emit_expr(node.elt, receivers, cur, collections)
+            return
+        yield node, receivers, entries
+        for child in ast.iter_child_nodes(node):
+            yield from emit_expr(child, receivers, entries, collections)
+
+    def emit_stmts(
+        stmts: list[ast.stmt],
+        receivers: set[str],
+        entries: set[str],
+        collections: set[str],
+        module_level: bool,
+    ) -> Iterator[tuple[ast.AST, set[str], set[str]]]:
+        cur = entries
+        for stmt in stmts:
+            if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                inherited_r = receivers
+                inherited_e = cur
+                if isinstance(stmt, ast.ClassDef):
+                    f_attrs, e_attrs = _class_typed_attributes(matcher, stmt, imports)
+                    inherited_r = receivers | f_attrs
+                    inherited_e = cur | e_attrs
+                yield from visit(
+                    stmt,
+                    stmt.body,
+                    inherited_r,
+                    inherited_e,
+                    collections,
+                    _contract_parameter(matcher, stmt, module_level),
+                    False,
+                )
+                continue
+            if use_narrowing and isinstance(stmt, ast.If):
+                yield stmt, receivers, cur
+                yield from emit_expr(stmt.test, receivers, cur, collections)
+                t_add, t_drop, f_add, f_drop = _narrow_from_test(
+                    stmt.test, imports, entry_types, exclude_dict
+                )
+                body_entries = (cur | t_add) - t_drop
+                else_entries = (cur | f_add) - f_drop
+                yield from emit_stmts(
+                    stmt.body, receivers, body_entries, collections, False
+                )
+                if stmt.orelse:
+                    yield from emit_stmts(
+                        stmt.orelse, receivers, else_entries, collections, False
+                    )
+                if (f_add or f_drop) and _body_always_exits(stmt.body):
+                    cur = else_entries
+                continue
+            if use_narrowing and isinstance(stmt, ast.Assert):
+                yield stmt, receivers, cur
+                yield from emit_expr(stmt.test, receivers, cur, collections)
+                if stmt.msg is not None:
+                    yield from emit_expr(stmt.msg, receivers, cur, collections)
+                t_add, t_drop, _, _ = _narrow_from_test(
+                    stmt.test, imports, entry_types, exclude_dict
+                )
+                if t_add or t_drop:
+                    cur = (cur | t_add) - t_drop
+                continue
+            if isinstance(stmt, (ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try, ast.Match)):
+                yield stmt, receivers, cur
+                for field_name, field_val in ast.iter_fields(stmt):
+                    if isinstance(field_val, list) and field_val and isinstance(field_val[0], ast.stmt):
+                        yield from emit_stmts(field_val, receivers, cur, collections, False)
+                    elif field_name == "handlers" and isinstance(field_val, list):
+                        for handler in field_val:
+                            yield handler, receivers, cur
+                            if handler.type is not None:
+                                yield from emit_expr(handler.type, receivers, cur, collections)
+                            yield from emit_stmts(handler.body, receivers, cur, collections, False)
+                    elif field_name == "cases" and isinstance(field_val, list):
+                        for case in field_val:
+                            yield case, receivers, cur
+                            yield from emit_expr(case.pattern, receivers, cur, collections)
+                            if case.guard is not None:
+                                yield from emit_expr(case.guard, receivers, cur, collections)
+                            yield from emit_stmts(case.body, receivers, cur, collections, False)
+                    elif isinstance(field_val, ast.AST):
+                        yield from emit_expr(field_val, receivers, cur, collections)
+                    elif isinstance(field_val, list):
+                        for item in field_val:
+                            if isinstance(item, ast.AST):
+                                yield from emit_expr(item, receivers, cur, collections)
+                continue
+            yield from emit_expr(stmt, receivers, cur, collections)
 
     def visit(
         func: ast.AST | None,
         body: list[ast.stmt],
         receivers: set[str],
         entries: set[str],
+        collections: set[str],
         contracted: str | None,
         module_level: bool,
     ) -> Iterator[tuple[ast.AST, set[str], set[str]]]:
-        own, nested = _scope_nodes(body)
-        receivers, entries = _scope_bindings(
-            matcher, func, own, imports, receivers, entries
+        own, _nested = _scope_nodes(body)
+        receivers, entries, collections = _scope_bindings(
+            matcher, func, own, imports, receivers, entries, collections
         )
         if contracted:  # after shadowing: it is this function's own parameter
             entries.add(contracted)
-        for node in own:
-            yield node, receivers, entries
-        for child in nested:
-            inherited = receivers
-            if isinstance(child, ast.ClassDef):
-                inherited = receivers | _factory_attributes(matcher, child, imports)
-            yield from visit(
-                child,
-                child.body,
-                inherited,
-                entries,
-                _contract_parameter(matcher, child, module_level),
-                False,
-            )
+        yield from emit_stmts(body, receivers, entries, collections, module_level)
 
-    yield from visit(None, tree.body, set(), set(), None, True)
+    yield from visit(None, tree.body, set(), set(), set(), None, True)
 
 
 def _match_attr_access_typed(
@@ -1574,7 +1919,8 @@ def _match_attr_access_typed(
             continue
         value = node.value
         target = value.target if isinstance(value, ast.NamedExpr) else value
-        if isinstance(target, ast.Name) and target.id in entries:
+        dotted = _dotted(target)
+        if dotted and dotted in entries:
             yield node, node.attr
         elif _yields_entry(matcher, value, imports, receivers):
             yield node, node.attr
@@ -1598,25 +1944,21 @@ def _reads_like_a_key(node: ast.expr) -> bool:
 
 
 def _module_in_reach(matcher: dict[str, Any], imports: dict[str, str]) -> bool:
-    """Whether anything the file imports could resolve to the matcher's module.
+    """Whether anything the file imports could resolve to the matcher's module(s).
 
     A ``container_use`` receiver is proved only through the import map -- the
-    factory call or a registry annotation -- so a file that binds nothing on
-    that path cannot prove one, and walking it is wasted work on the user's own
-    Home Assistant. The test is a shared prefix, not equality, because plain
-    ``import homeassistant`` binds the package root and still reaches the
-    module through it.
-
-    ``attr_access_typed`` deliberately does not use this: ``entry_params``
-    proves a parameter from the platform contract, with no import at all.
+    factory call, entry constructor, or type annotation -- so a file that binds
+    nothing on that path cannot prove one, and walking it is wasted work on the
+    user's own Home Assistant.
     """
-    module = matcher.get("module", "")
-    if not module:
+    modules = _matcher_modules(matcher)
+    if not modules:
         return True
     return any(
         target == module
         or target.startswith(f"{module}.")
         or module.startswith(f"{target}.")
+        for module in modules
         for target in imports.values()
     )
 
@@ -1624,34 +1966,42 @@ def _module_in_reach(matcher: dict[str, Any], imports: dict[str, str]) -> bool:
 def _match_container_use(
     matcher: dict[str, Any], tree: ast.Module, imports: dict[str, str]
 ) -> Iterator[tuple[ast.AST, str]]:
-    """Deprecated *use* of a container attribute on a proved registry object.
+    """Deprecated *use* of a container attribute or typed mapping object.
 
-    ``DeviceRegistry.devices`` is not deprecated. It is a view whose
-    ``__getitem__``, ``__contains__`` and ``__getattr__`` report, while
-    ``__iter__`` and ``__len__`` do not, so ``reg.devices[device_id]``,
-    ``reg.devices.get(x)`` and ``.values()`` break in 2027.9 while
-    ``for device in reg.devices``, ``len(reg.devices)`` and handing the view
-    to somebody else stay supported. Naming the attribute would therefore be
-    wrong on most real call sites, which is why the *use* is what this
-    matcher names. ``uses: ["any"]`` is the other case, where the attribute
-    is deprecated outright: ``deleted_devices``.
-
-    The receiver is proved the way ``attr_access_typed`` proves one, and for
-    the same reason: ``devices`` is a field on half the coordinators in the
-    ecosystem.
+    Handles both proved registry containers (``DeviceRegistry.devices`` and
+    ``deleted_devices``) and proved mapping-to-dataclass types (``target:
+    "entry"``, such as ``DeviceInfo`` / ``ChildDeviceInfo``).
     """
     container = matcher.get("container")
-    if not container or not _module_in_reach(matcher, imports):
+    target_mode = matcher.get("target", "container")
+    if target_mode == "entry":
+        label = matcher.get("label") or "entry"
+    else:
+        if not container:
+            return
+        label = container
+    if not _module_in_reach(matcher, imports):
         return
-    containers = (container,)
+    containers = (container,) if container else ()
     uses = set(matcher.get("uses", ()))
     methods = set(matcher.get("methods") or ())
+    key_like_membership = matcher.get("key_like_membership", True)
 
-    def deprecated_use(node: ast.AST, receivers: set[str]) -> str | None:
+    def deprecated_use(
+        node: ast.AST, receivers: set[str], entries: set[str]
+    ) -> str | None:
         """The symbol for the deprecated use at ``node``, or None."""
 
-        def on_registry(value: ast.AST) -> bool:
-            return isinstance(value, ast.expr) and _is_registry_container(
+        def matches_target(value: ast.AST) -> bool:
+            if not isinstance(value, ast.expr):
+                return False
+            if target_mode == "entry":
+                subj = value.target if isinstance(value, ast.NamedExpr) else value
+                dotted = _dotted(subj)
+                return bool(dotted and dotted in entries) or _yields_entry(
+                    matcher, value, imports, receivers
+                )
+            return _is_registry_container(
                 matcher, value, imports, receivers, containers
             )
 
@@ -1659,38 +2009,53 @@ def _match_container_use(
             if (
                 isinstance(node, ast.Attribute)
                 and isinstance(node.ctx, ast.Load)
-                and on_registry(node)
+                and matches_target(node)
             ):
-                return container
+                return label
             return None
-        if (
-            "subscript" in uses
-            and isinstance(node, ast.Subscript)
-            and isinstance(node.ctx, ast.Load)
-            and on_registry(node.value)
-        ):
-            return f"{container}[...]"
+        if isinstance(node, ast.Subscript) and matches_target(node.value):
+            if "subscript" in uses and isinstance(node.ctx, ast.Load):
+                return f"{label}[...]"
+            if "subscript_write" in uses and isinstance(node.ctx, ast.Store):
+                return f"{label}[...] ="
         if (
             "method" in uses
             and isinstance(node, ast.Attribute)
             and isinstance(node.ctx, ast.Load)
             and node.attr in methods
-            and on_registry(node.value)
+            and matches_target(node.value)
         ):
-            return f"{container}.{node.attr}"
+            return f"{label}.{node.attr}"
         if "membership" in uses and isinstance(node, ast.Compare):
             operands = [node.left, *node.comparators]
             for index, op in enumerate(node.ops):
                 if (
                     isinstance(op, (ast.In, ast.NotIn))
-                    and on_registry(operands[index + 1])
-                    and _reads_like_a_key(operands[index])
+                    and matches_target(operands[index + 1])
+                    and (not key_like_membership or _reads_like_a_key(operands[index]))
                 ):
-                    return f"{container} in"
+                    return f"{label} in"
+        if "unpack" in uses:
+            if isinstance(node, ast.Dict):
+                for key, val in zip(node.keys, node.values, strict=False):
+                    if key is None and matches_target(val):
+                        return f"**{label}"
+            elif isinstance(node, ast.Call):
+                for kw in node.keywords:
+                    if kw.arg is None and matches_target(kw.value):
+                        return f"**{label}"
+                if (
+                    isinstance(node.func, ast.Name)
+                    and node.func.id == "dict"
+                    and node.func.id not in imports
+                    and len(node.args) == 1
+                    and matches_target(node.args[0])
+                ):
+                    return f"dict({label})"
         return None
 
-    for node, receivers, _entries in _walk_typed_scopes(matcher, tree, imports):
-        symbol = deprecated_use(node, receivers)
+    for node, receivers, entries in _walk_typed_scopes(matcher, tree, imports):
+        symbol = deprecated_use(node, receivers, entries)
         if symbol:
             yield node, symbol
 
@@ -3250,8 +3615,14 @@ def _needles(matcher: dict[str, Any]) -> list[str]:
     container = matcher.get("container")
     if container:
         return [container]
-    if matcher.get("names") or matcher.get("methods"):
-        return [*(matcher.get("names") or ()), *(matcher.get("methods") or ())]
+    if matcher.get("target") == "entry" and matcher.get("entry_types"):
+        return list(matcher["entry_types"])
+    if matcher.get("names") or matcher.get("methods") or matcher.get("assign_attrs"):
+        return [
+            *(matcher.get("names") or ()),
+            *(matcher.get("methods") or ()),
+            *(matcher.get("assign_attrs") or ()),
+        ]
     if matcher.get("bases"):
         return list(matcher["bases"])
     if matcher.get("type") == "import" and matcher.get("modules"):
@@ -5032,7 +5403,10 @@ class _MatchEvidence:
                 "homeassistant.helpers.trigger.async_initialize_triggers"
             ):
                 return "Home Assistant trigger helper not established"
-        if matcher["type"] == "attr_access_typed" or (
+        if (
+            matcher["type"] == "attr_access_typed"
+            and matcher.get("module") == _REGISTRY_MODULE
+        ) or (
             matcher["type"] == "attr_access" and rule.id == "device-entry-primary-config-entry"
         ):
             if not self._receiver(node, node.value, "entry"):

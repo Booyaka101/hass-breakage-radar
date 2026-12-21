@@ -889,6 +889,74 @@
         ],
         "minified_safe": true
       }
+    },
+    {
+      "id": "conversation-tool-result-content-tool-result",
+      "kind": "attr",
+      "symbol": "ToolResultContent.tool_result",
+      "message": "Reads ToolResultContent.tool_result, which is deprecated and removed in Home Assistant Core 2027.11. Use ToolResultContent.result (an llm.ToolResult carrying .data and .error) instead. Reported only where the receiver is proven to be a ToolResultContent via type annotation, list/sequence element annotation, constructor call, or positive isinstance check.",
+      "breaks_in": "2027.11",
+      "source": "https://developers.home-assistant.io/blog/2026/09/26/llm-tool-result/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "ToolResultContent.result",
+      "supersedes": [
+        "core-prose-accesses-toolresultcontent-tool-result-which-is-deprecated-use-toolresultco"
+      ],
+      "match": {
+        "type": "attr_access_typed",
+        "names": ["tool_result"],
+        "modules": [
+          "homeassistant.components.conversation",
+          "homeassistant.components.conversation.chat_log"
+        ],
+        "entry_types": ["ToolResultContent"],
+        "entry_constructors": ["ToolResultContent"]
+      }
+    },
+    {
+      "id": "repairs-flow-set-issue-id",
+      "kind": "attr",
+      "symbol": "RepairsFlow.issue_id",
+      "message": "Sets self.issue_id directly inside a RepairsFlow subclass. Home Assistant Core 2026.12 deprecated setting issue_id directly in a RepairsFlow and removes the setter in Core 2027.12; the flow manager populates issue_id from the flow context automatically.",
+      "breaks_in": "2027.12",
+      "source": "https://developers.home-assistant.io/blog/2026/11/04/repairs-flow-deprecations/",
+      "origin": "manual",
+      "confidence": "high",
+      "supersedes": [
+        "core-prose-sets-issue-id-directly-in-a-repairsflow-which-is-unnecessary"
+      ],
+      "match": {
+        "type": "attr",
+        "assign_attrs": ["issue_id"],
+        "in_class_base": ["RepairsFlow"]
+      }
+    },
+    {
+      "id": "device-info-mapping",
+      "kind": "attr",
+      "symbol": "DeviceInfo mapping access",
+      "message": "Uses a DeviceInfo or ChildDeviceInfo instance as a dict (subscript read/write, .get(), .keys(), .items(), .update(), membership check, or **dict unpacking). DeviceInfo became a dataclass in Home Assistant Core 2026.11 and dict-style mapping access is removed in Core 2027.12. Read and write attributes directly (for example device_info.model), check `is not Undefined`, or call device_info.as_dict() when a plain mapping is needed. Reported only where the receiver is proven to be a DeviceInfo or ChildDeviceInfo instance, never on plain dict literals or inside isinstance(..., dict) branches.",
+      "breaks_in": "2027.12",
+      "source": "https://developers.home-assistant.io/blog/2026/11/19/device-info-mapping/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "DeviceInfo attributes / DeviceInfo.as_dict()",
+      "match": {
+        "type": "container_use",
+        "target": "entry",
+        "label": "DeviceInfo",
+        "uses": ["subscript", "subscript_write", "method", "membership", "unpack"],
+        "methods": ["get", "keys", "items", "update"],
+        "key_like_membership": false,
+        "exclude_dict_narrowing": true,
+        "modules": [
+          "homeassistant.helpers.device_registry",
+          "homeassistant.helpers.entity"
+        ],
+        "entry_types": ["DeviceInfo", "ChildDeviceInfo"],
+        "entry_constructors": ["DeviceInfo", "ChildDeviceInfo"]
+      }
     }
   ]
 }
