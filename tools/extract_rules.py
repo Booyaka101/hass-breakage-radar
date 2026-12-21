@@ -997,15 +997,49 @@ def extract_from_source(
             yield {**record, "scope": {"base": scope["base"], "symbol": symbol}}
 
 
+def _deprecated_constant_fields(
+    callee: str, call: ast.Call
+) -> tuple[str | None, str]:
+    """Return ``(version, replacement)`` matching HA's deprecation NamedTuples.
+
+    ``DeprecatedConstant(value, replacement, breaks_in_ha_version)`` and
+    ``DeprecatedAlias(value, replacement, breaks_in_ha_version)`` take the
+    constant's value in slot 0, which is often itself a string (such as
+    ``"model"`` or ``"p/m³"``) and must never be misread as the replacement.
+    ``DeprecatedConstantEnum(enum, breaks_in_ha_version)`` carries no
+    replacement string.
+    """
+    kw = {k.arg: k.value for k in call.keywords if k.arg is not None}
+    args = call.args
+
+    version_node = kw.get("breaks_in_ha_version")
+    if version_node is None:
+        if callee == "DeprecatedConstantEnum":
+            version_node = args[1] if len(args) >= 2 else None
+        elif len(args) >= 3:
+            version_node = args[2]
+        elif len(args) == 2:
+            version_node = args[1]
+    version = _literal(version_node)
+    if not version or not VERSION_RE.match(version):
+        return None, ""
+
+    if callee == "DeprecatedConstantEnum":
+        return version, ""
+
+    replacement_node = kw.get("replacement")
+    if replacement_node is None and "replacement" not in kw and len(args) >= 2:
+        replacement_node = args[1]
+    replacement = _literal(replacement_node) or ""
+    if replacement == version:
+        replacement = ""
+    return version, replacement
+
+
 def extract_deprecated_constants(
     path: str, source: bytes, unparsed: list[str] | None = None
 ) -> Iterator[dict[str, Any]]:
-    """Yield one record per ``_DEPRECATED_X = DeprecatedAlias(...)`` declaration.
-
-    The release is whichever string argument looks like a release label, not a
-    fixed position: ``DeprecatedConstantEnum`` takes two arguments and
-    ``DeprecatedAlias`` three, and the replacement path is a string too.
-    """
+    """Yield one record per ``_DEPRECATED_X = DeprecatedAlias(...)`` declaration."""
     tree = _parse_if_interesting(
         path, source, _DEPRECATED_PREFIX.encode(), unparsed
     )
@@ -1030,16 +1064,10 @@ def extract_deprecated_constants(
         callee = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
         if callee not in DEPRECATED_CONSTANT_CALLS:
             continue
-        literals = [
-            arg.value
-            for arg in node.value.args
-            if isinstance(arg, ast.Constant) and isinstance(arg.value, str)
-        ]
-        version = next((v for v in reversed(literals) if VERSION_RE.match(v)), None)
+        version, replacement = _deprecated_constant_fields(callee, node.value)
         if not version:
             LOGGER.debug("%s:%d: %s carries no release label", path, node.lineno, target)
             continue
-        replacement = next((v for v in literals if v != version), "")
         yield {
             "callee": callee,
             "version": version,
@@ -1209,11 +1237,12 @@ def _import_rule(record: dict[str, Any], release: str) -> dict[str, Any]:
     module = record["module"]
     replacement = record["replacement"]
     tail = module.rsplit(".", 1)[-1]
-    advice = (
-        f" Import it from {replacement.rsplit('.', 1)[0]} instead."
-        if replacement
-        else ""
-    )
+    if not replacement:
+        advice = ""
+    elif "." in replacement and replacement.split(".", 1)[0].islower():
+        advice = f" Import it from {replacement.rsplit('.', 1)[0]} instead."
+    else:
+        advice = f" Use {replacement} instead."
     return {
         "id": f"core-import-{_slug(tail)}-{_slug(symbol)}"[:90],
         "symbol": symbol,

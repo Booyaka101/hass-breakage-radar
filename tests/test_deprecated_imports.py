@@ -249,3 +249,37 @@ def test_import_matcher_and_skip_import_error_guard():
     assert [f.line for f in match_source("custom_components/x/d.py", reraises, [rule])] == [2]
     assert [f.line for f in match_source("custom_components/x/e.py", wrong_exc, [rule])] == [2]
     assert match_source("custom_components/x/f.py", relative, [rule]) == []
+
+
+def test_deprecated_constant_replacement_never_reads_value_slot():
+    """DeprecatedConstant(value, replacement, breaks_in) puts a string value in
+    slot 0, which must never be emitted as 'Import it from <value> instead.'."""
+    source = b'''
+from homeassistant.helpers.deprecation import DeprecatedConstant, DeprecatedConstantEnum
+
+_DEPRECATED_ATTR_MODEL = DeprecatedConstant("model", None, "2027.12")
+_DEPRECATED_ATTR_VIA_DEVICE = DeprecatedConstant("via_device", "via_device_id", "2027.8")
+_DEPRECATED_CONCENTRATION_PARTS_PER_CUBIC_METER = DeprecatedConstant(
+    "p/m\xc2\xb3", "p/m\xc2\xb3", "2027.8"
+)
+_DEPRECATED_KW_ONLY = DeprecatedConstant(
+    value="legacy", replacement="modern_field", breaks_in_ha_version="2027.12"
+)
+_DEPRECATED_ENUM = DeprecatedConstantEnum(UnitOfDensity.GRAMS_PER_CUBIC_METER, "2027.8")
+'''
+    records = _records("homeassistant/const.py", source)
+    by_sym = {r["symbol"]: r for r in records}
+    assert by_sym["ATTR_MODEL"]["replacement"] == ""
+    assert by_sym["ATTR_VIA_DEVICE"]["replacement"] == "via_device_id"
+    assert by_sym["CONCENTRATION_PARTS_PER_CUBIC_METER"]["replacement"] == "p/m³"
+    assert by_sym["KW_ONLY"]["replacement"] == "modern_field"
+    assert by_sym["ENUM"]["replacement"] == ""
+
+    rules = {r["symbol"]: r for r in build_rules(records, "2026.12")}
+    assert "Import it from" not in rules["ATTR_MODEL"]["message"]
+    assert rules["ATTR_MODEL"]["message"].endswith("removed in Home Assistant 2027.12.")
+    assert "Use via_device_id instead." in rules["ATTR_VIA_DEVICE"]["message"]
+    assert "Import it from" not in rules["ATTR_VIA_DEVICE"]["message"]
+    assert "Use p/m³ instead." in rules["CONCENTRATION_PARTS_PER_CUBIC_METER"]["message"]
+    assert "Use modern_field instead." in rules["KW_ONLY"]["message"]
+    assert "Import it from" not in rules["ENUM"]["message"]

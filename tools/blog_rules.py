@@ -329,6 +329,7 @@ def _what_it_matches(match: dict[str, Any]) -> str:
     keys = (
         "type",
         "names",
+        "assign_attrs",
         "bases",
         "modules",
         "kwargs",
@@ -336,6 +337,8 @@ def _what_it_matches(match: dict[str, Any]) -> str:
         "files",
         "in_class_base",
         "container",
+        "target",
+        "entry_types",
     )
     return json.dumps({k: match[k] for k in keys if k in match}, sort_keys=True)
 
