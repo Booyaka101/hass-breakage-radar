@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.31.0b3 - 2026-12-21
+
+- **Fix nested-scope binding inside `if` blocks (`tools/rules_engine.py`, `custom_components/breakage_radar/rules_engine.py`, `tests/test_ha_2026_12_rules.py`)**: Bump `ENGINE_VERSION` to `31` (synced byte-for-byte); handle `ast.If` unconditionally inside `_walk_typed_scopes()`'s `emit_stmts()` (guarding only `_narrow_from_test()` behind `use_narrowing`) and preserve `module_level` across compound statements so nested `def` / `async def` / `class` definitions inside `if` blocks always receive their own scope bindings for rules without `entry_types` (restoring 5 `device-registry-devices-mapping` findings dropped in `v1.31.0b2`). (#146)
+
 ## 1.31.0b2 - 2026-12-21
 
 - **Fix `DeprecatedConstant` replacement advice (`tools/extract_rules.py`, `data/rules.json`)**: Read `(version, replacement)` by Home Assistant's `DeprecatedConstant` / `DeprecatedAlias` / `DeprecatedConstantEnum` field slots (including keyword arguments) instead of picking the first string literal, and format non-module replacements as `"Use <replacement> instead."` (or omit advice when `replacement` is `None`), eliminating 33 broken `"Import it from <value> instead."` messages across `data/rules.json` (including all 11 `2027.12` `ATTR_*` rules). (#145)
