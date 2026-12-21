@@ -111,7 +111,11 @@ def test_device_info_mapping_ignores_supported_uses_plain_dicts_and_dict_guards(
         "    else:\n"
         "        compat = info.model\n"
         "        compat2 = None\n"
-        "    return x, y, z, as_d, compat, compat2\n"
+        "    if isinstance(info, DeviceInfo):\n"
+        "        compat3 = info.model\n"
+        "    else:\n"
+        "        compat3 = info.get('model')\n"
+        "    return x, y, z, as_d, compat, compat2, compat3\n"
     )
     assert _hits(source, rule) == []
 

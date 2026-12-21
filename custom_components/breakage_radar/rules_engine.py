@@ -1689,12 +1689,16 @@ def _narrow_from_test(
             false_drop.add(excluded)
         return true_add, true_drop, false_add, false_drop
 
-    conjuncts = (
-        test.values
-        if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And)
-        else [test]
-    )
-    for part in conjuncts:
+    if not (isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And)):
+        proved, excluded = _isinstance_check(test, imports, entry_types, exclude_dict)
+        if proved:
+            true_add.add(proved)
+            false_drop.add(proved)
+        if excluded:
+            true_drop.add(excluded)
+        return true_add, true_drop, false_add, false_drop
+
+    for part in test.values:
         proved, excluded = _isinstance_check(part, imports, entry_types, exclude_dict)
         if proved:
             true_add.add(proved)
@@ -1850,7 +1854,19 @@ def _walk_typed_scopes(
                 if t_add or t_drop:
                     cur = (cur | t_add) - t_drop
                 continue
-            if isinstance(stmt, (ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.Try, ast.Match)):
+            if isinstance(
+                stmt,
+                (
+                    ast.For,
+                    ast.AsyncFor,
+                    ast.While,
+                    ast.With,
+                    ast.AsyncWith,
+                    ast.Try,
+                    ast.TryStar,
+                    ast.Match,
+                ),
+            ):
                 yield stmt, receivers, cur
                 for field_name, field_val in ast.iter_fields(stmt):
                     if isinstance(field_val, list) and field_val and isinstance(field_val[0], ast.stmt):
