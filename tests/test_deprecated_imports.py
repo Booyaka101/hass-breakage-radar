@@ -283,3 +283,32 @@ _DEPRECATED_ENUM = DeprecatedConstantEnum(UnitOfDensity.GRAMS_PER_CUBIC_METER, "
     assert "Use p/m³ instead." in rules["CONCENTRATION_PARTS_PER_CUBIC_METER"]["message"]
     assert "Use modern_field instead." in rules["KW_ONLY"]["message"]
     assert "Import it from" not in rules["ENUM"]["message"]
+
+
+def test_same_module_import_rename_uses_full_symbol_advice():
+    from tools.extract_rules import _import_rule
+
+    same_mod = _import_rule(
+        {
+            "symbol": "UNDEFINED",
+            "module": "homeassistant.helpers.typing",
+            "replacement": "homeassistant.helpers.typing.Undefined",
+        },
+        "2027.12",
+    )
+    assert same_mod["message"].endswith(
+        "Use homeassistant.helpers.typing.Undefined instead."
+    )
+    assert "Import it from" not in same_mod["message"]
+
+    moved_mod = _import_rule(
+        {
+            "symbol": "ScannerEntity",
+            "module": "homeassistant.components.device_tracker.config_entry",
+            "replacement": "homeassistant.components.device_tracker.ScannerEntity",
+        },
+        "2027.5",
+    )
+    assert moved_mod["message"].endswith(
+        "Import it from homeassistant.components.device_tracker instead."
+    )

@@ -1239,7 +1239,11 @@ def _import_rule(record: dict[str, Any], release: str) -> dict[str, Any]:
     tail = module.rsplit(".", 1)[-1]
     if not replacement:
         advice = ""
-    elif "." in replacement and replacement.split(".", 1)[0].islower():
+    elif (
+        "." in replacement
+        and replacement.split(".", 1)[0].islower()
+        and replacement.rsplit(".", 1)[0] != module
+    ):
         advice = f" Import it from {replacement.rsplit('.', 1)[0]} instead."
     else:
         advice = f" Use {replacement} instead."
