@@ -957,6 +957,98 @@
         "entry_types": ["DeviceInfo", "ChildDeviceInfo"],
         "entry_constructors": ["DeviceInfo", "ChildDeviceInfo"]
       }
+    },
+    {
+      "id": "passive-bluetooth-plain-device-info",
+      "kind": "call",
+      "symbol": "PassiveBluetoothDataUpdate(devices={...})",
+      "message": "Passes a plain dict literal as device info inside PassiveBluetoothDataUpdate(devices=...). 'As of Home Assistant Core 2026.12, passing a plain dict as a device info in PassiveBluetoothDataUpdate(devices=...) is deprecated. It will stop working in Home Assistant Core 2027.12.' Build and cache a DeviceInfo instance (or pass sensor_device_info_to_hass_device_info() unmodified) instead.",
+      "breaks_in": "2027.12",
+      "reports_in": "2026.12",
+      "source": "https://developers.home-assistant.io/blog/2026/11/10/bluetooth-plain-device-info/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "DeviceInfo(...)",
+      "supersedes": [
+        "core-prose-passes-a-plain-dict-as-a-device-info-in-a-passivebluetoothdataupdate-instead-of"
+      ],
+      "match": {
+        "type": "call_arg_dict",
+        "names": ["PassiveBluetoothDataUpdate"],
+        "modules": [
+          "homeassistant.components.bluetooth",
+          "homeassistant.components.bluetooth.passive_update_processor"
+        ],
+        "arg": "devices",
+        "value_is_dict": true
+      }
+    },
+    {
+      "id": "repairs-flow-async-init-data-issue-id",
+      "kind": "call",
+      "symbol": "RepairsFlowManager.async_init(data={'issue_id': ...})",
+      "message": "Passes 'issue_id' inside the data argument to RepairsFlowManager.async_init(). Home Assistant Core 2026.12 deprecated using data to supply issue_id and removes it in Core 2027.12. Pass context=RepairsFlowContext(issue_id=...) instead.",
+      "breaks_in": "2027.12",
+      "reports_in": "2026.12",
+      "source": "https://developers.home-assistant.io/blog/2026/11/04/repairs-flow-deprecations/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "context=RepairsFlowContext(issue_id=...)",
+      "supersedes": [
+        "core-prose-initiates-a-repair-flow-by-passing-issue-id-via-data-rather-than-context"
+      ],
+      "match": {
+        "type": "call_arg_dict",
+        "names": ["async_init"],
+        "modules": ["homeassistant.components.repairs"],
+        "receiver_factories": ["repairs_flow_manager"],
+        "receiver_types": ["RepairsFlowManager"],
+        "arg": "data",
+        "has_key": "issue_id"
+      }
+    },
+    {
+      "id": "ha-2026-12-2-orjson-manifest",
+      "kind": "manifest",
+      "symbol": "orjson (manifest.json requirement)",
+      "message": "Declares orjson in manifest.json requirements. Home Assistant Core 2026.12.2 (Dec 11, 2026) replaced orjson with Trail of Bits's meteorjson fork across Core, Supervisor, ESPHome, and Music Assistant due to critical unpatched vulnerabilities in orjson. Remove the orjson requirement and use homeassistant.util.json or meteorjson instead.",
+      "breaks_in": "2026.12",
+      "source": "https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/",
+      "origin": "manual",
+      "confidence": "high",
+      "replacement": "homeassistant.util.json / meteorjson",
+      "match": {
+        "type": "manifest_requirement",
+        "packages": ["orjson"]
+      }
+    },
+    {
+      "id": "ha-2026-12-2-orjson-import",
+      "kind": "import",
+      "symbol": "orjson",
+      "message": "Imports orjson directly without an ImportError fallback guard. Home Assistant Core 2026.12.2 (Dec 11, 2026) replaced orjson with meteorjson due to critical unpatched vulnerabilities in orjson. Migrate to homeassistant.util.json or meteorjson.",
+      "breaks_in": "2026.12",
+      "source": "https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/",
+      "origin": "manual",
+      "confidence": "medium",
+      "replacement": "homeassistant.util.json / meteorjson",
+      "match": {
+        "type": "import",
+        "modules": ["orjson"],
+        "skip_import_error_guard": true
+      }
+    },
+    {
+      "id": "config-entry-listener-with-reload",
+      "kind": "prose",
+      "symbol": "config entry listener + reload methods",
+      "message": "Combining a config entry update listener (entry.add_update_listener) with reloading methods in a config flow (async_update_reload_and_abort or _abort_if_unique_id_configured with reload_on_update=True) was deprecated in Home Assistant Core 2026.6 and errors from Core 2026.12. Remove the update listener, switch to async_update_and_abort(), or pass reload_on_update=False. Informational only because the listener and config flow typically live in separate files.",
+      "breaks_in": "2026.12",
+      "reports_in": "2026.6",
+      "source": "https://developers.home-assistant.io/blog/2026/05/07/config-entry-listener-together-with-reloading-methods/",
+      "origin": "manual",
+      "confidence": "medium",
+      "matchable": false
     }
   ]
 }
