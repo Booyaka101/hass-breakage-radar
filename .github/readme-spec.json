@@ -1,0 +1,142 @@
+{
+  "title": "Breakage Radar",
+  "repo_slug": "hass-breakage-radar",
+  "category": "STATIC ANALYSIS / HA",
+  "meta_right": "v1.30.0 · PYTHON 3.12+ · MIT",
+  "tagline": "Which HACS integrations and cards break next, and in which Home Assistant release.",
+  "schematic": "radar",
+  "status": "ok",
+  "metrics": [
+    [
+      "CATALOG SCANNED",
+      "8,136 / 8,136 repos"
+    ],
+    [
+      "MATCHABLE RULES",
+      "519 / 604 rules"
+    ],
+    [
+      "AFFECTED REPOS",
+      "1,713 repos"
+    ],
+    [
+      "RUNTIME DEPS",
+      "0 (stdlib only)"
+    ]
+  ],
+  "buttons": [
+    {
+      "label": "OPEN LIVE BOARD",
+      "primary": true
+    },
+    {
+      "label": "QUICK START"
+    },
+    {
+      "label": "RELEASE v1.30.0"
+    }
+  ],
+  "pipeline": [
+    {
+      "title": "Extract",
+      "lines": [
+        "HA core dev AST",
+        "blog + manual rules"
+      ]
+    },
+    {
+      "title": "Catalog",
+      "lines": [
+        "6,689 integrations",
+        "1,447 card plugins"
+      ]
+    },
+    {
+      "title": "Scan",
+      "accent": true,
+      "lines": [
+        "14 matcher types",
+        "import-resolved AST"
+      ]
+    },
+    {
+      "title": "Publish",
+      "lines": [
+        "docs/index.json v1",
+        "board + feed.xml"
+      ]
+    },
+    {
+      "title": "HA Box",
+      "lines": [
+        "12 h sync + local scan",
+        "Repairs + preview"
+      ]
+    }
+  ],
+  "telemetry_chart": {
+    "subtitle": "INDEX.JSON / 2026-12-22",
+    "rows": [
+      {
+        "label": "Catalog scanned",
+        "pct": 1.0,
+        "value": "8,136 / 8,136 (100%)",
+        "tone": "forest"
+      },
+      {
+        "label": "Matchable rules",
+        "pct": 0.859,
+        "value": "519 / 604 (85.9%)",
+        "tone": "forest"
+      },
+      {
+        "label": "Repos clean",
+        "pct": 0.789,
+        "value": "6,423 / 8,136 (78.9%)",
+        "tone": "neutral"
+      },
+      {
+        "label": "Repos affected",
+        "pct": 0.211,
+        "value": "1,713 / 8,136 (21.1%)",
+        "tone": "accent"
+      }
+    ]
+  },
+  "demo": {
+    "title": "hass-breakage-radar · bash",
+    "lines": [
+      {
+        "kind": "cmd",
+        "text": "python tools/check_local.py tests/fixtures/true_positive --rules data/rules.json"
+      },
+      {
+        "kind": "dim",
+        "text": "INFO breakage_radar.tools: 550 matchable rule(s) from data/rules.json"
+      },
+      {
+        "kind": "out",
+        "text": "custom_components/fixture_tracker/device_tracker.py:12"
+      },
+      {
+        "kind": "accent",
+        "text": "    breaks in Home Assistant 2027.5 (high confidence, rule legacy-device-tracker-platform)"
+      },
+      {
+        "kind": "out",
+        "text": "1 finding(s)."
+      },
+      {
+        "kind": "cmd",
+        "text": "python tools/check_local.py tests/fixtures/false_positive --rules data/rules.json"
+      },
+      {
+        "kind": "ok",
+        "text": "OK - no scheduled removals found in this checkout."
+      }
+    ]
+  },
+  "telemetry": {
+    "github_release": true
+  }
+}
