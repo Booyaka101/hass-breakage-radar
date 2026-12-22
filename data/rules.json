@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-20T03:21:21Z",
+  "generated_utc": "2026-12-22T03:21:13Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "99090d4d28ac48c7a8f61f648f629f27604958f79bc3634da8dd81f0ba4f144a",
+  "core_tarball_sha256": "418422e1e3b7a0a9a020b43c9c3a46cbc9cfc70f614a6fa15bd1e9665b9170bc",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 641,
-    "future": 603,
+    "total": 642,
+    "future": 604,
     "matchable_future": 519,
     "core_files_scanned": 11333,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
     "retained": 16,
-    "from_core_ast": 591,
+    "from_core_ast": 592,
     "from_manual": 50,
     "from_blog": 0
   },
@@ -870,7 +870,7 @@
           "grpcio-status": "1.85.4",
           "h11": "0.16.0",
           "ha-ffmpeg": "3.2.2",
-          "habluetooth": "9.0.0",
+          "habluetooth": "10.0.1",
           "hass-nabucasa": "2.10.0",
           "hassil": "3.13.1",
           "home-assistant-bluetooth": "2.0.0",
@@ -2679,6 +2679,20 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/lifx/manager.py#L534"
+    },
+    {
+      "id": "core-issue-light-deprecated-white-brightness-2027.7",
+      "kind": "issue",
+      "symbol": "deprecated_white_brightness",
+      "message": "`light` raises the `deprecated_white_brightness` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/light/services.py:44",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/light/services.py#L44"
     },
     {
       "id": "core-issue-nextdns-async-check-deprecated-switch-2027.7",
@@ -14296,5 +14310,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-20T03:21:22Z"
+  "blog_merged_utc": "2026-12-22T03:21:14Z"
 }
