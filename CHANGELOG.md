@@ -4,6 +4,10 @@ All notable changes to Breakage Radar. Versions follow
 [semver](https://semver.org/); the `custom_components/breakage_radar/manifest.json`
 and `pyproject.toml` versions always agree (enforced by a test).
 
+## 1.31.0b4 - 2026-12-22
+
+- **Remaining Home Assistant 2026.12 deprecation rules & 2026.12.2 `orjson` audit (`tools/rules_engine.py`, `custom_components/breakage_radar/rules_engine.py`, `tools/blog_rules.py`, `data/manual_rules.json`, `data/rules.json`, `tests/test_ha_2026_12_rules.py`)**: Bump `ENGINE_VERSION` to `32` (synced byte-for-byte); add declarative `call_arg_dict` matcher and optional `manifest_requirement` `packages` matching; add and promote `passive-bluetooth-plain-device-info` (`2027.12`), `repairs-flow-async-init-data-issue-id` (`2027.12`), `ha-2026-12-2-orjson-manifest` (`2026.12`), `ha-2026-12-2-orjson-import` (`2026.12`), and informational `config-entry-listener-with-reload` (`2026.12`, `matchable: false`), superseding both remaining prose rules (`642` -> `645` total, `522` -> `524` matchable future). (#148)
+
 ## 1.31.0b3 - 2026-12-21
 
 - **Fix nested-scope binding inside `if` blocks (`tools/rules_engine.py`, `custom_components/breakage_radar/rules_engine.py`, `tests/test_ha_2026_12_rules.py`)**: Bump `ENGINE_VERSION` to `31` (synced byte-for-byte); handle `ast.If` unconditionally inside `_walk_typed_scopes()`'s `emit_stmts()` (guarding only `_narrow_from_test()` behind `use_narrowing`) and preserve `module_level` across compound statements so nested `def` / `async def` / `class` definitions inside `if` blocks always receive their own scope bindings for rules without `entry_types` (restoring 5 `device-registry-devices-mapping` findings dropped in `v1.31.0b2`). (#146)
