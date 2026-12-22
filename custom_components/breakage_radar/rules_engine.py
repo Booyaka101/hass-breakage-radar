@@ -90,6 +90,7 @@ MATCHER_TYPES = frozenset(
         "call_kwarg",
         "call_missing_kwarg",
         "call_missing_arg_key",
+        "call_arg_dict",
         "call_hass_argument",
         "import",
         "import_from",
@@ -101,7 +102,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 31
+ENGINE_VERSION = 32
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -2283,6 +2284,122 @@ def _resolve_mapping_name(
     return None
 
 
+def _dict_has_str_key(node: ast.expr, key: str) -> bool:
+    return isinstance(node, ast.Dict) and any(
+        isinstance(k, ast.Constant) and k.value == key for k in node.keys
+    )
+
+
+def _dict_has_dict_value(node: ast.expr) -> bool:
+    if isinstance(node, ast.Dict):
+        return any(isinstance(v, ast.Dict) for v in node.values)
+    if isinstance(node, ast.DictComp):
+        return isinstance(node.value, ast.Dict)
+    return False
+
+
+def _is_matching_annotation(
+    annotation: ast.expr | None,
+    types: set[str],
+    modules: tuple[str, ...],
+    imports: dict[str, str],
+) -> bool:
+    if annotation is None:
+        return False
+    ann_name = _expr_name(annotation)
+    if ann_name not in types:
+        return False
+    return not modules or any(imports.get(ann_name, "").startswith(mod) for mod in modules)
+
+
+def _receiver_matches_repairs(
+    node: ast.Call,
+    matcher: dict[str, Any],
+    imports: dict[str, str],
+    parents: dict[ast.AST, ast.AST],
+) -> bool:
+    factories = set(matcher.get("receiver_factories", ()))
+    types = set(matcher.get("receiver_types", ()))
+    modules = tuple(matcher.get("modules", ()))
+    if not factories and not types:
+        return True
+    func = node.func
+    if not isinstance(func, ast.Attribute):
+        return False
+    recv = func.value
+    if isinstance(recv, ast.Call):
+        called = _called_name(recv)
+        return called in factories and _module_allowed(matcher, recv, called, imports)
+    if not isinstance(recv, ast.Name):
+        return False
+    scope = _enclosing_scope(node, parents)
+    while scope is not None:
+        if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for arg in _all_args(scope):
+                if arg.arg == recv.id and _is_matching_annotation(
+                    arg.annotation, types, modules, imports
+                ):
+                    return True
+        for stmt in ast.walk(scope):
+            if isinstance(stmt, ast.Assign):
+                if (
+                    any(isinstance(t, ast.Name) and t.id == recv.id for t in stmt.targets)
+                    and isinstance(stmt.value, ast.Call)
+                ):
+                    called = _called_name(stmt.value)
+                    if called in factories and _module_allowed(
+                        matcher, stmt.value, called, imports
+                    ):
+                        return True
+            elif (
+                isinstance(stmt, ast.AnnAssign)
+                and isinstance(stmt.target, ast.Name)
+                and stmt.target.id == recv.id
+            ):
+                if _is_matching_annotation(stmt.annotation, types, modules, imports):
+                    return True
+                if isinstance(stmt.value, ast.Call):
+                    called = _called_name(stmt.value)
+                    if called in factories and _module_allowed(
+                        matcher, stmt.value, called, imports
+                    ):
+                        return True
+        scope = _enclosing_scope(scope, parents)
+    return False
+
+
+def _match_call_arg_dict(
+    matcher: dict[str, Any], tree: ast.Module, imports: dict[str, str]
+) -> Iterator[tuple[ast.Call, str]]:
+    """Match calls whose mapping argument carries a deprecated key or plain dict value."""
+    names = set(matcher.get("names", ()))
+    has_key = matcher.get("has_key")
+    value_is_dict = bool(matcher.get("value_is_dict"))
+    has_receiver_constraint = bool(
+        matcher.get("receiver_factories") or matcher.get("receiver_types")
+    )
+    parents: dict[ast.AST, ast.AST] | None = None
+
+    for node in ast.walk(tree):
+        called = _called_name(node) if isinstance(node, ast.Call) else None
+        if not called or called not in names:
+            continue
+        if has_receiver_constraint:
+            if parents is None:
+                parents = _parents(tree)
+            if not _receiver_matches_repairs(node, matcher, imports, parents):
+                continue
+        elif not _module_allowed(matcher, node, called, imports):
+            continue
+        argument = _mapping_argument(node, matcher)
+        if argument is None:
+            continue
+        if has_key and _dict_has_str_key(argument, has_key):
+            yield node, f"{called}({matcher.get('arg', 'arg')}[{has_key!r}])"
+        elif value_is_dict and _dict_has_dict_value(argument):
+            yield node, f"{called}({matcher.get('arg', 'arg')}={{...}})"
+
+
 def _match_call_missing_arg_key(
     matcher: dict[str, Any], tree: ast.Module, imports: dict[str, str]
 ) -> Iterator[tuple[ast.Call, str]]:
@@ -3661,6 +3778,7 @@ _DISPATCH = {
     "call_kwarg": _match_call_kwarg,
     "call_missing_kwarg": _match_call_missing_kwarg,
     "call_missing_arg_key": _match_call_missing_arg_key,
+    "call_arg_dict": _match_call_arg_dict,
     "call_hass_argument": _match_call_hass_argument,
     "import": _match_import,
     "import_from": _match_import_from,
@@ -5776,18 +5894,50 @@ def match_manifest_source(
         return []
 
     parsed_reqs: list[tuple[str, str, list[tuple[str, str]]]] = []
+    named_reqs: list[tuple[str, str]] = []
     for entry in requirements:
         if not isinstance(entry, str):
             continue
+        cleaned = entry.strip()
+        head = _REQ_HEAD_RE.match(cleaned.split(";", 1)[0].strip())
+        if head:
+            named_reqs.append((cleaned, normalize_package_name(head.group(1))))
         parsed = _parse_requirement(entry)
         if parsed is not None:
-            parsed_reqs.append((entry.strip(), parsed[0], parsed[1]))
-    if not parsed_reqs:
+            parsed_reqs.append((cleaned, parsed[0], parsed[1]))
+    if not parsed_reqs and not named_reqs:
         return []
 
     findings: list[Finding] = []
     seen: set[tuple[str, int, str]] = set()
     for rule in manifest_rules:
+        breaks_in = normalise_version(rule.breaks_in)
+        raw_packages = rule.match.get("packages") if rule.match else None
+        if isinstance(raw_packages, list) and raw_packages:
+            banned = {
+                normalize_package_name(pkg)
+                for pkg in raw_packages
+                if isinstance(pkg, str) and pkg.strip()
+            }
+            for req_text, pkg in named_reqs:
+                if pkg not in banned:
+                    continue
+                line = _manifest_requirement_line(text, req_text)
+                key = (rule.id, line, req_text)
+                if key in seen:
+                    continue
+                seen.add(key)
+                findings.append(
+                    Finding(
+                        rule_id=rule.id,
+                        breaks_in=breaks_in,
+                        file=path,
+                        line=line,
+                        confidence=rule.confidence,
+                        symbol=req_text,
+                        uncertainty="",
+                    )
+                )
         raw_constraints = rule.match.get("constraints") if rule.match else None
         if not isinstance(raw_constraints, dict) or not raw_constraints:
             continue
@@ -5798,7 +5948,6 @@ def match_manifest_source(
         }
         if not constraints:
             continue
-        breaks_in = normalise_version(rule.breaks_in)
         for req_text, pkg, clauses in parsed_reqs:
             core_ver = constraints.get(pkg)
             if not core_ver or not _requirement_conflicts(clauses, core_ver):

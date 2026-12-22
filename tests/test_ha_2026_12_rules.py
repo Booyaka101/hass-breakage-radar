@@ -11,10 +11,14 @@ from pathlib import Path
 import pytest
 
 from tools.blog_rules import load_manual_rules
-from tools.rules_engine import Rule, match_source
+from tools.rules_engine import Rule, match_manifest_source, match_source
 
 DEVICE_INFO_RULE = "device-info-mapping"
 REPAIRS_ISSUE_ID_RULE = "repairs-flow-set-issue-id"
+REPAIRS_ASYNC_INIT_RULE = "repairs-flow-async-init-data-issue-id"
+PASSIVE_BT_DICT_RULE = "passive-bluetooth-plain-device-info"
+ORJSON_MANIFEST_RULE = "ha-2026-12-2-orjson-manifest"
+ORJSON_IMPORT_RULE = "ha-2026-12-2-orjson-import"
 TOOL_RESULT_RULE = "conversation-tool-result-content-tool-result"
 
 
@@ -288,3 +292,128 @@ def test_module_level_if_preserves_contract_parameter_for_entry_rule(manual_rule
     assert _hits(source, rule, path="custom_components/x/__init__.py") == [
         (3, "config_entries", False),
     ]
+
+
+# --------------------------------------------------------------------------- #
+# PassiveBluetoothDataUpdate plain dict device info (2027.12)
+# --------------------------------------------------------------------------- #
+
+
+def test_passive_bt_plain_device_info_flags_dict_literals_and_dictcomps(manual_rule_map):
+    rule = manual_rule_map[PASSIVE_BT_DICT_RULE]
+    source = (
+        "from homeassistant.components.bluetooth.passive_update_processor import (\n"
+        "    PassiveBluetoothDataUpdate,\n"
+        ")\n"
+        "\n"
+        "def build(addr, rows):\n"
+        "    a = PassiveBluetoothDataUpdate(devices={addr: {'name': 'Sensor'}})\n"
+        "    b = PassiveBluetoothDataUpdate(\n"
+        "        devices={k: {'manufacturer': v} for k, v in rows}\n"
+        "    )\n"
+        "    return a, b\n"
+    )
+    assert _hits(source, rule, path="custom_components/x/sensor.py") == [
+        (6, "PassiveBluetoothDataUpdate(devices={...})", False),
+        (7, "PassiveBluetoothDataUpdate(devices={...})", False),
+    ]
+
+
+def test_passive_bt_plain_device_info_ignores_device_info_helpers_and_foreign(manual_rule_map):
+    rule = manual_rule_map[PASSIVE_BT_DICT_RULE]
+    source = (
+        "from homeassistant.components.bluetooth import PassiveBluetoothDataUpdate\n"
+        "from homeassistant.helpers.device_registry import DeviceInfo\n"
+        "\n"
+        "def safe(addr, info, sensor_device_info_to_hass_device_info):\n"
+        "    a = PassiveBluetoothDataUpdate(devices={addr: DeviceInfo(name='S')})\n"
+        "    b = PassiveBluetoothDataUpdate(\n"
+        "        devices={addr: sensor_device_info_to_hass_device_info(info)}\n"
+        "    )\n"
+        "    return a, b\n"
+    )
+    assert _hits(source, rule, path="custom_components/x/sensor.py") == []
+
+    foreign = (
+        "from vendor.bt import PassiveBluetoothDataUpdate\n"
+        "def f(addr):\n"
+        "    return PassiveBluetoothDataUpdate(devices={addr: {'name': 'X'}})\n"
+    )
+    assert _hits(foreign, rule, path="custom_components/x/sensor.py") == []
+
+
+# --------------------------------------------------------------------------- #
+# RepairsFlowManager.async_init(data={'issue_id': ...}) (2027.12)
+# --------------------------------------------------------------------------- #
+
+
+def test_repairs_flow_async_init_flags_data_issue_id(manual_rule_map):
+    rule = manual_rule_map[REPAIRS_ASYNC_INIT_RULE]
+    source = (
+        "from homeassistant.components.repairs import RepairsFlowManager, repairs_flow_manager\n"
+        "\n"
+        "async def run(hass, domain, fm_typed: RepairsFlowManager):\n"
+        "    await repairs_flow_manager(hass).async_init(domain, data={'issue_id': 'a'})\n"
+        "    fm = repairs_flow_manager(hass)\n"
+        "    await fm.async_init(domain, data={'issue_id': 'b'})\n"
+        "    await fm_typed.async_init(domain, data={'issue_id': 'c'})\n"
+    )
+    assert _hits(source, rule, path="custom_components/x/repairs.py") == [
+        (4, "async_init(data['issue_id'])", False),
+        (6, "async_init(data['issue_id'])", False),
+        (7, "async_init(data['issue_id'])", False),
+    ]
+
+
+def test_repairs_flow_async_init_ignores_context_and_config_flows(manual_rule_map):
+    rule = manual_rule_map[REPAIRS_ASYNC_INIT_RULE]
+    source = (
+        "from homeassistant.components.repairs import RepairsFlowContext, repairs_flow_manager\n"
+        "\n"
+        "async def safe(hass, domain):\n"
+        "    fm = repairs_flow_manager(hass)\n"
+        "    await fm.async_init(domain, context=RepairsFlowContext(issue_id='a'))\n"
+        "    await fm.async_init(domain, data={'other': 'b'})\n"
+        "    await hass.config_entries.flow.async_init(domain, data={'issue_id': 'c'})\n"
+    )
+    assert _hits(source, rule, path="custom_components/x/repairs.py") == []
+
+
+# --------------------------------------------------------------------------- #
+# Core 2026.12.2 orjson -> meteorjson security swap
+# --------------------------------------------------------------------------- #
+
+
+def test_orjson_manifest_flags_pinned_and_unpinned_entries(manual_rule_map):
+    rule = manual_rule_map[ORJSON_MANIFEST_RULE]
+    bad = '{"domain": "demo", "requirements": ["orjson==3.10.0", "orjson", "orjson>=3.9"]}'
+    findings = match_manifest_source("custom_components/demo/manifest.json", bad, [rule])
+    assert [f.symbol for f in findings] == ["orjson", "orjson==3.10.0", "orjson>=3.9"]
+
+    clean = '{"domain": "demo", "requirements": ["meteorjson>=3.10.0", "orjson-wrapper==1.0"]}'
+    assert match_manifest_source("custom_components/demo/manifest.json", clean, [rule]) == []
+
+
+def test_orjson_import_flags_unguarded_and_ignores_guarded_or_meteorjson(manual_rule_map):
+    rule = manual_rule_map[ORJSON_IMPORT_RULE]
+    bad = "import orjson\nfrom orjson import dumps\n"
+    assert [(f.line, f.symbol) for f in match_source("custom_components/x/api.py", bad, [rule])] == [
+        (1, "orjson"),
+        (2, "orjson"),
+    ]
+
+    safe = (
+        "try:\n"
+        "    import orjson\n"
+        "except ImportError:\n"
+        "    import json as orjson\n"
+        "import meteorjson\n"
+    )
+    assert match_source("custom_components/x/api.py", safe, [rule]) == []
+
+
+def test_config_entry_listener_prose_rule_is_informational():
+    raw = load_manual_rules(Path(__file__).resolve().parent.parent / "data" / "manual_rules.json")
+    entry = next(r for r in raw if r["id"] == "config-entry-listener-with-reload")
+    assert entry["breaks_in"] == "2026.12"
+    assert entry["matchable"] is False
