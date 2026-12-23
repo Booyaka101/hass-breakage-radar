@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-22T03:21:13Z",
+  "generated_utc": "2026-12-23T03:21:41Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "418422e1e3b7a0a9a020b43c9c3a46cbc9cfc70f614a6fa15bd1e9665b9170bc",
+  "core_tarball_sha256": "80334d7996096627e30afcbbc9df14912d03b19d98228529be237c356593a303",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
     "total": 642,
     "future": 604,
     "matchable_future": 519,
-    "core_files_scanned": 11333,
+    "core_files_scanned": 11340,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
@@ -871,7 +871,7 @@
           "h11": "0.16.0",
           "ha-ffmpeg": "3.2.2",
           "habluetooth": "10.0.1",
-          "hass-nabucasa": "2.10.0",
+          "hass-nabucasa": "2.11.0",
           "hassil": "3.13.1",
           "home-assistant-bluetooth": "2.0.0",
           "home-assistant-frontend": "20261125.7",
@@ -2644,13 +2644,13 @@
       "symbol": "deprecated_yaml",
       "message": "`izone` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
       "breaks_in": "2027.7",
-      "source": "homeassistant/components/izone/__init__.py:68",
+      "source": "homeassistant/components/izone/__init__.py:69",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/izone/__init__.py#L68"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/izone/__init__.py#L69"
     },
     {
       "id": "core-issue-lifx-async-deprecate-infrared-select-async-warn-or-remove-2027.7",
@@ -14310,5 +14310,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-22T03:21:14Z"
+  "blog_merged_utc": "2026-12-23T03:21:42Z"
 }
