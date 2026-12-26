@@ -1,0 +1,20 @@
+name: README Telemetry
+
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: "2 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    permissions:
+      contents: write
+    uses: Booyaka101/.github/.github/workflows/readme-telemetry.yml@main
+    with:
+      spec_path: .github/readme-spec.json
+      out_dir: .github/assets

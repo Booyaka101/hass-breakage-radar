@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="180" viewBox="0 0 960 180" role="img" aria-label="Breakage Radar measured telemetry">
+  <style>
+    .m-dot { animation: mdot-pulse 2.6s ease-in-out infinite; }
+    .bar-sheen { animation: sheen-sweep 5.5s ease-in-out infinite; }
+    @keyframes mdot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    @keyframes sheen-sweep {
+      0%, 18% { transform: translateX(0px); }
+      72%, 100% { transform: translateX(516px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .m-dot { animation: none !important; opacity: 1 !important; }
+      .bar-sheen { animation: none !important; display: none !important; opacity: 0 !important; }
+    }
+  </style>
+  <defs>
+    <clipPath id="met-clip"><rect x="0.5" y="0.5" width="959" height="179" rx="6"/></clipPath>
+    <clipPath id="bar-clip-0"><rect x="248" y="50" width="432.0" height="10" rx="2"/></clipPath><clipPath id="bar-clip-1"><rect x="248" y="82" width="371.1" height="10" rx="2"/></clipPath><clipPath id="bar-clip-2"><rect x="248" y="114" width="340.8" height="10" rx="2"/></clipPath><clipPath id="bar-clip-3"><rect x="248" y="146" width="91.2" height="10" rx="2"/></clipPath>
+  </defs>
+  <g clip-path="url(#met-clip)">
+    <rect x="0" y="0" width="960" height="180" fill="#f6f5f0"/>
+    <rect x="0" y="0" width="960" height="30" fill="#ffffff"/>
+    <line x1="0" y1="30.5" x2="960" y2="30.5" stroke="#dfddd4" stroke-width="1"/>
+    <rect class="m-dot" x="20" y="12" width="6" height="6" rx="1" fill="#1f6f4a"/>
+    <text x="33" y="19" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="9.5" letter-spacing="1.1" fill="#5c5a54">MEASURED TELEMETRY</text>
+    <text x="940" y="19" text-anchor="end" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="9.5" letter-spacing="0.8" fill="#838077">INDEX.JSON / 2026-12-22</text>
+    <text x="20" y="59" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11" fill="#161614">Catalog scanned</text><rect x="248" y="50" width="432" height="10" rx="2" fill="#eeece5" stroke="#dfddd4" stroke-width="0.75"/><rect class="bar-fill" style="animation-delay:0.08s" x="248" y="50" width="432.0" height="10" rx="2" fill="#1f6f4a"/><g clip-path="url(#bar-clip-0)"><rect class="bar-sheen" style="animation-delay:0.00s" x="206" y="50" width="36" height="10" fill="#ffffff" opacity="0.38"/></g><text x="940" y="59" text-anchor="end" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11" font-weight="600" fill="#161614">8,136 / 8,136 (100%)</text><line x1="20" y1="71.5" x2="940" y2="71.5" stroke="#dfddd4" stroke-width="0.75" opacity="0.6"/><text x="20" y="91" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11" fill="#161614">Matchable rules</text><rect x="248" y="82" width="432" height="10" rx="2" fill="#eeece5" stroke="#dfddd4" stroke-width="0.75"/><rect class="bar-fill" style="animation-delay:0.20s" x="248" y="82" width="371.1" height="10" rx="2" fill="#1f6f4a"/><g clip-path="url(#bar-clip-1)"><rect class="bar-sheen" style="animation-delay:0.45s" x="206" y="82" width="36" height="10" fill="#ffffff" opacity="0.38"/></g><text x="940" y="91" text-anchor="end" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11" font-weight="600" fill="#161614">519 / 604 (85.9%)</text><line x1="20" y1="103.5" x2="940" y2="103.5" stroke="#dfddd4" stroke-width="0.75" opacity="0.6"/><text x="20" y="123" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11" fill="#161614">Repos clean</text><rect x="248" y="114" width="432" height="10" rx="2" fill="#eeece5" stroke="#dfddd4" stroke-width="0.75"/><rect class="bar-fill" style="animation-delay:0.32s" x="248" y="114" width="340.8" height="10" rx="2" fill="#5c5a54"/><g clip-path="url(#bar-clip-2)"><rect class="bar-sheen" style="animation-delay:0.90s" x="206" y="114" width="36" height="10" fill="#ffffff" opacity="0.38"/></g><text x="940" y="123" text-anchor="end" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11" font-weight="600" fill="#161614">6,423 / 8,136 (78.9%)</text><line x1="20" y1="135.5" x2="940" y2="135.5" stroke="#dfddd4" stroke-width="0.75" opacity="0.6"/><text x="20" y="155" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11" fill="#161614">Repos affected</text><rect x="248" y="146" width="432" height="10" rx="2" fill="#eeece5" stroke="#dfddd4" stroke-width="0.75"/><rect class="bar-fill" style="animation-delay:0.44s" x="248" y="146" width="91.2" height="10" rx="2" fill="#c24d2c"/><g clip-path="url(#bar-clip-3)"><rect class="bar-sheen" style="animation-delay:1.35s" x="206" y="146" width="36" height="10" fill="#ffffff" opacity="0.38"/></g><text x="940" y="155" text-anchor="end" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11" font-weight="600" fill="#161614">1,713 / 8,136 (21.1%)</text>
+  </g>
+  <rect x="0.5" y="0.5" width="959" height="179" rx="6" fill="none" stroke="#dfddd4" stroke-width="1"/>
+</svg>

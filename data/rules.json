@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-21T04:49:55Z",
+  "generated_utc": "2026-12-26T03:20:53Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "35b23296c08d8ed8561cf0edc8ecf305fc36a4c3744f436b2eeac68bd09f9468",
+  "core_tarball_sha256": "114e724557d9dc393cdc0fdde751a339ebc2f0289583f70ca34a8a2c735ea4c3",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 674,
-    "future": 628,
+    "total": 676,
+    "future": 630,
     "matchable_future": 525,
-    "core_files_scanned": 11333,
+    "core_files_scanned": 11357,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
     "retained": 16,
-    "from_core_ast": 587,
+    "from_core_ast": 589,
     "from_manual": 61,
     "from_blog": 26
   },
@@ -1022,7 +1022,7 @@
           "h11": "0.16.0",
           "ha-ffmpeg": "3.2.2",
           "habluetooth": "10.0.1",
-          "hass-nabucasa": "2.10.0",
+          "hass-nabucasa": "2.11.0",
           "hassil": "3.13.1",
           "home-assistant-bluetooth": "2.0.0",
           "home-assistant-frontend": "20261125.7",
@@ -1063,9 +1063,9 @@
           "pytest-rerunfailures": "16.0.1",
           "python-slugify": "9.2.1",
           "pyturbojpeg": "1.8.3",
-          "pyyaml": "6.0.4",
+          "pyyaml": "6.0.5",
           "requests": "2.34.2",
-          "securetar": "2026.10.0",
+          "securetar": "2026.12.2",
           "serialx": "1.15.1",
           "setuptools": "84.0.0",
           "sqlalchemy": "2.1.10",
@@ -1075,7 +1075,7 @@
           "typing": "1000000000.0.0",
           "ulid-transform": "2.2.9",
           "uuid": "1000000000.0.0",
-          "uv": "0.13.14",
+          "uv": "0.14.0",
           "webrtc-models": "0.3.0",
           "yarl": "1.25.1",
           "zeroconf": "0.154.1"
@@ -1577,7 +1577,7 @@
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/chat_session.py#L134",
       "retained_since": "2027.1",
-      "retained_date": "2026-12-21",
+      "retained_date": "2026-12-20",
       "retain_reason": "core_deleted"
     },
     {
@@ -2513,13 +2513,13 @@
       "symbol": "deprecated_yaml",
       "message": "`google_wifi` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.6.",
       "breaks_in": "2027.6",
-      "source": "homeassistant/components/google_wifi/sensor.py:160",
+      "source": "homeassistant/components/google_wifi/sensor.py:158",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/google_wifi/sensor.py#L160"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/google_wifi/sensor.py#L158"
     },
     {
       "id": "core-issue-hlk-sw16-deprecated-yaml-2027.6",
@@ -2765,13 +2765,13 @@
       "symbol": "that calls the MQTT publish API with `None` for qos or retain. The `qos` argumen...",
       "message": "that calls the MQTT publish API with `None` for qos or retain. The `qos` argument must be an `int`, and the `retain` argument must be a `bool`",
       "breaks_in": "2027.6",
-      "source": "homeassistant/components/mqtt/client.py:208",
+      "source": "homeassistant/components/mqtt/client.py:215",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/mqtt/client.py#L208"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/mqtt/client.py#L215"
     },
     {
       "id": "blog-device-tracker-changes-2027.7",
@@ -2895,13 +2895,13 @@
       "symbol": "deprecated_yaml",
       "message": "`izone` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
       "breaks_in": "2027.7",
-      "source": "homeassistant/components/izone/__init__.py:68",
+      "source": "homeassistant/components/izone/__init__.py:69",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/izone/__init__.py#L68"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/izone/__init__.py#L69"
     },
     {
       "id": "core-issue-lifx-async-deprecate-infrared-select-async-warn-or-remove-2027.7",
@@ -2930,6 +2930,20 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/lifx/manager.py#L534"
+    },
+    {
+      "id": "core-issue-light-deprecated-white-brightness-2027.7",
+      "kind": "issue",
+      "symbol": "deprecated_white_brightness",
+      "message": "`light` raises the `deprecated_white_brightness` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/light/services.py:44",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/light/services.py#L44"
     },
     {
       "id": "core-issue-nextdns-async-check-deprecated-switch-2027.7",
@@ -2972,6 +2986,20 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tank_utility/sensor.py#L83"
+    },
+    {
+      "id": "core-issue-vallox-async-create-deprecated-action-issue-2027.7",
+      "kind": "issue",
+      "symbol": "_async_create_deprecated_action_issue",
+      "message": "`vallox` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/vallox/services.py:111",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/vallox/services.py#L111"
     },
     {
       "id": "core-issue-zwave-js-async-check-deprecated-mains-disconnected-repair-async-do-check-2027.7",
@@ -5518,7 +5546,7 @@
       "symbol": "ATTR_LAST_TRIGGERED",
       "message": "ATTR_LAST_TRIGGERED imported from homeassistant.components.automation is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/automation/__init__.py:35",
+      "source": "homeassistant/components/automation/__init__.py:36",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -5533,7 +5561,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L35"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L36"
     },
     {
       "id": "core-import-automation-service-reload",
@@ -5541,7 +5569,7 @@
       "symbol": "SERVICE_RELOAD",
       "message": "SERVICE_RELOAD imported from homeassistant.components.automation is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/automation/__init__.py:38",
+      "source": "homeassistant/components/automation/__init__.py:39",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -5556,7 +5584,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L38"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L39"
     },
     {
       "id": "core-import-automation-service-toggle",
@@ -5564,7 +5592,7 @@
       "symbol": "SERVICE_TOGGLE",
       "message": "SERVICE_TOGGLE imported from homeassistant.components.automation is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/automation/__init__.py:41",
+      "source": "homeassistant/components/automation/__init__.py:42",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -5579,7 +5607,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L41"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L42"
     },
     {
       "id": "core-import-automation-service-turn-off",
@@ -5587,7 +5615,7 @@
       "symbol": "SERVICE_TURN_OFF",
       "message": "SERVICE_TURN_OFF imported from homeassistant.components.automation is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/automation/__init__.py:44",
+      "source": "homeassistant/components/automation/__init__.py:45",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -5602,7 +5630,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L44"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L45"
     },
     {
       "id": "core-import-automation-service-turn-on",
@@ -5610,7 +5638,7 @@
       "symbol": "SERVICE_TURN_ON",
       "message": "SERVICE_TURN_ON imported from homeassistant.components.automation is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/automation/__init__.py:47",
+      "source": "homeassistant/components/automation/__init__.py:48",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -5625,7 +5653,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L47"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/__init__.py#L48"
     },
     {
       "id": "core-import-camera-conf-filename",
@@ -6217,7 +6245,7 @@
       "symbol": "ATTR_CACHE",
       "message": "ATTR_CACHE imported from homeassistant.components.tts.const is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/tts/const.py:69",
+      "source": "homeassistant/components/tts/const.py:70",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -6232,7 +6260,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tts/const.py#L69"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tts/const.py#L70"
     },
     {
       "id": "core-import-const-attr-changed-by",
@@ -7523,7 +7551,7 @@
       "symbol": "ATTR_LANGUAGE",
       "message": "ATTR_LANGUAGE imported from homeassistant.components.tts.const is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/tts/const.py:72",
+      "source": "homeassistant/components/tts/const.py:73",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -7538,7 +7566,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tts/const.py#L72"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tts/const.py#L73"
     },
     {
       "id": "core-import-const-attr-last-reset",
@@ -8054,7 +8082,7 @@
       "symbol": "ATTR_MEDIA_PLAYER_ENTITY_ID",
       "message": "ATTR_MEDIA_PLAYER_ENTITY_ID imported from homeassistant.components.tts.const is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/tts/const.py:75",
+      "source": "homeassistant/components/tts/const.py:76",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -8069,7 +8097,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tts/const.py#L75"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tts/const.py#L76"
     },
     {
       "id": "core-import-const-attr-media-playlist",
@@ -10753,7 +10781,7 @@
       "symbol": "SERVICE_CLEAR_CACHE",
       "message": "SERVICE_CLEAR_CACHE imported from homeassistant.components.tts.const is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/tts/const.py:84",
+      "source": "homeassistant/components/tts/const.py:85",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -10768,7 +10796,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tts/const.py#L84"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tts/const.py#L85"
     },
     {
       "id": "core-import-const-service-clear-images",
@@ -14084,7 +14112,7 @@
       "symbol": "ATTR_TRANSITION",
       "message": "ATTR_TRANSITION imported from homeassistant.components.scene is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/scene/__init__.py:34",
+      "source": "homeassistant/components/scene/__init__.py:29",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -14099,7 +14127,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/scene/__init__.py#L34"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/scene/__init__.py#L29"
     },
     {
       "id": "core-import-scene-service-turn-on",
@@ -14107,7 +14135,7 @@
       "symbol": "SERVICE_TURN_ON",
       "message": "SERVICE_TURN_ON imported from homeassistant.components.scene is deprecated and is removed in Home Assistant 2028.2.",
       "breaks_in": "2028.2",
-      "source": "homeassistant/components/scene/__init__.py:37",
+      "source": "homeassistant/components/scene/__init__.py:32",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -14122,7 +14150,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/scene/__init__.py#L37"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/scene/__init__.py#L32"
     },
     {
       "id": "core-import-select-attr-option",

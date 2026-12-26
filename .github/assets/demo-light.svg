@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="232" viewBox="0 0 960 232" role="img" aria-label="Breakage Radar terminal replay">
+  <style>
+        .tl-0 { animation: tl-0 14s linear infinite; }
+    @keyframes tl-0 { 0%, 88% { opacity: 1; transform: translateY(0); } 93%, 100% { opacity: 0.22; transform: translateY(0); } }
+    .tl-1 { animation: tl-1 14s linear infinite; }
+    @keyframes tl-1 { 0%, 4.5% { opacity: 0; transform: translateY(3px); } 7.3%, 88% { opacity: 1; transform: translateY(0); } 93%, 100% { opacity: 0; transform: translateY(0); } }
+    .tl-2 { animation: tl-2 14s linear infinite; }
+    @keyframes tl-2 { 0%, 9.0% { opacity: 0; transform: translateY(3px); } 11.8%, 88% { opacity: 1; transform: translateY(0); } 93%, 100% { opacity: 0; transform: translateY(0); } }
+    .tl-3 { animation: tl-3 14s linear infinite; }
+    @keyframes tl-3 { 0%, 13.5% { opacity: 0; transform: translateY(3px); } 16.3%, 88% { opacity: 1; transform: translateY(0); } 93%, 100% { opacity: 0; transform: translateY(0); } }
+    .tl-4 { animation: tl-4 14s linear infinite; }
+    @keyframes tl-4 { 0%, 18.0% { opacity: 0; transform: translateY(3px); } 20.8%, 88% { opacity: 1; transform: translateY(0); } 93%, 100% { opacity: 0; transform: translateY(0); } }
+    .tl-5 { animation: tl-5 14s linear infinite; }
+    @keyframes tl-5 { 0%, 22.5% { opacity: 0; transform: translateY(3px); } 25.3%, 88% { opacity: 1; transform: translateY(0); } 93%, 100% { opacity: 0; transform: translateY(0); } }
+    .tl-6 { animation: tl-6 14s linear infinite; }
+    @keyframes tl-6 { 0%, 27.0% { opacity: 0; transform: translateY(3px); } 29.8%, 88% { opacity: 1; transform: translateY(0); } 93%, 100% { opacity: 0; transform: translateY(0); } }
+    .tl-7 { animation: tl-7 14s linear infinite; }
+    @keyframes tl-7 { 0%, 31.5% { opacity: 0; transform: translateY(3px); } 34.3%, 88% { opacity: 1; transform: translateY(0); } 93%, 100% { opacity: 0; transform: translateY(0); } }
+    .tcursor { animation: cur-blink 1.1s steps(1, end) infinite; }
+    @keyframes cur-blink { 50% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .tline, .tcursor { animation: none !important; opacity: 1 !important; transform: none !important; } }
+  </style>
+  <defs>
+    <clipPath id="term-clip"><rect x="0.5" y="0.5" width="959" height="231" rx="6"/></clipPath>
+  </defs>
+  <g clip-path="url(#term-clip)">
+    <rect x="0" y="0" width="960" height="232" fill="#ffffff"/>
+    <rect x="0" y="0" width="960" height="32" fill="#eeece5"/>
+    <line x1="0" y1="32.5" x2="960" y2="32.5" stroke="#dfddd4" stroke-width="1"/>
+    <rect x="14" y="13" width="6" height="6" rx="1" fill="#c24d2c"/>
+    <rect x="24" y="13" width="6" height="6" rx="1" fill="#c8c5b9"/>
+    <rect x="34" y="13" width="6" height="6" rx="1" fill="#c8c5b9"/>
+    <text x="52" y="20" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="10" fill="#5c5a54">hass-breakage-radar · bash</text>
+    <text x="940" y="20" text-anchor="end" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="9.5" letter-spacing="0.8" fill="#838077">TTY / REPLAY</text>
+    <g class="tline tl-0"><text x="20" y="56" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11.5" font-weight="700" fill="#c24d2c">$</text><text x="34" y="56" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11.5" font-weight="600" fill="#161614">python tools/check_local.py tests/fixtures/true_positive --rules data/rules.json</text></g><g class="tline tl-1"><text x="20" y="78" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#838077" xml:space="preserve">INFO breakage_radar.tools: 550 matchable rule(s) from data/rules.json</text></g><g class="tline tl-2"><text x="20" y="100" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#5c5a54" xml:space="preserve">custom_components/fixture_tracker/device_tracker.py:12</text></g><g class="tline tl-3"><text x="20" y="122" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#c24d2c" xml:space="preserve">    breaks in Home Assistant 2027.5 (high confidence, rule legacy-device-tracker-platform)</text></g><g class="tline tl-4"><text x="20" y="144" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#5c5a54" xml:space="preserve">1 finding(s).</text></g><g class="tline tl-5"><text x="20" y="166" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11.5" font-weight="700" fill="#c24d2c">$</text><text x="34" y="166" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11.5" font-weight="600" fill="#161614">python tools/check_local.py tests/fixtures/false_positive --rules data/rules.json</text></g><g class="tline tl-6"><text x="20" y="188" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#1f6f4a" xml:space="preserve">OK - no scheduled removals found in this checkout.</text></g><g class="tline tl-7"><text x="20" y="210" font-family='ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' font-size="11.5" font-weight="700" fill="#c24d2c">$</text><rect class="tcursor" x="34" y="200" width="7" height="12" fill="#c24d2c"/></g>
+  </g>
+  <rect x="0.5" y="0.5" width="959" height="231" rx="6" fill="none" stroke="#dfddd4" stroke-width="1"/>
+</svg>
