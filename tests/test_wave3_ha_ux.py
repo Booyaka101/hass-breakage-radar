@@ -1277,3 +1277,145 @@ process.stdout.write(el.shadowRoot.innerHTML);
     assert '<span class="release-num">upcoming</span>' in rendered
     assert '<option value="unconfirmed"' in rendered
 
+
+def test_panel_suppressed_jump_link_and_window_hint(repo_root):
+    base = repo_root / "custom_components" / "breakage_radar"
+    strings = json.loads((base / "strings.json").read_text(encoding="utf-8"))
+    descs = strings["options"]["step"]["init"]["data_description"]
+    assert "All deadlines" in descs["alert_window_days"]
+    assert "0" in descs["alert_window_days"]
+    assert "Defaults to 0" in descs["report_window_days"]
+    assert "alert" in descs["report_window_days"].lower() or "Alert me this far ahead" in descs["report_window_days"]
+
+    out_raw = _run_panel_node(
+        repo_root,
+        """
+function render(report) {
+  const el = new registeredCtor();
+  el._payload = {
+    configured: true,
+    has_report: true,
+    is_scanning: false,
+    last_update_success: true,
+    report,
+    upgrade_preview: { target_release: "2027.1", status: "no_known_blockers" },
+  };
+  el._render();
+  return el.shadowRoot.innerHTML;
+}
+
+const ignoredOnlyHtml = render({
+  details: [],
+  ignored_domains: ["alpha"],
+  snoozed_domains: {},
+});
+
+const snoozedOverlapHtml = render({
+  details: [],
+  ignored_domains: ["beta"],
+  snoozed_domains: { beta: "2027-02-01" },
+});
+
+const bothAndHintHtml = render({
+  alert_window_days: 60,
+  report_window_days: 0,
+  details: [
+    { domain: "near", kind: "integration", when: "imminent", days_until: 20, breaks_in: "2027.1", file: "a.py", line: 1, rule_id: "r1", message: "m1" },
+    { domain: "far1", kind: "integration", when: "upcoming", days_until: 240, breaks_in: "2027.8", file: "b.py", line: 2, rule_id: "r2", message: "m2" },
+    { domain: "far2", kind: "integration", when: "upcoming", days_until: 300, breaks_in: "2027.10", file: "c.py", line: 3, rule_id: "r3", message: "m3" },
+  ],
+  ignored_domains: ["alpha", "beta"],
+  snoozed_domains: { beta: "2027-02-01" },
+});
+
+const cappedWindowHtml = render({
+  alert_window_days: 60,
+  report_window_days: 365,
+  details: [
+    { domain: "far1", kind: "integration", when: "upcoming", days_until: 240, breaks_in: "2027.8", file: "b.py", line: 2, rule_id: "r2", message: "m2" },
+  ],
+  ignored_domains: [],
+  snoozed_domains: {},
+});
+
+const omittedWindowHtml = render({
+  alert_window_days: 60,
+  details: [
+    { domain: "far1", kind: "integration", when: "upcoming", days_until: 240, breaks_in: "2027.8", file: "b.py", line: 2, rule_id: "r2", message: "m2" },
+  ],
+  ignored_domains: [],
+  snoozed_domains: {},
+});
+
+// Verify jump-suppressed handler scrolls and focuses heading
+const jumpEl = new registeredCtor();
+let scrolled = false;
+let focused = null;
+const sectionStub = { scrollIntoView(opts) { scrolled = Boolean(opts && opts.block === "start"); }, focus() {} };
+const headingStub = { focus(opts) { focused = Boolean(opts && opts.preventScroll === true); } };
+const clickHandlers = {};
+jumpEl.shadowRoot = {
+  innerHTML: "",
+  getElementById(id) {
+    if (id === "suppressed-components") return sectionStub;
+    if (id === "suppressed-components-heading") return headingStub;
+    return null;
+  },
+  querySelector() { return null; },
+  querySelectorAll(sel) {
+    if (sel === "[data-action]") {
+      return [{
+        getAttribute(name) { return name === "data-action" ? "jump-suppressed" : null; },
+        addEventListener(evt, fn) { clickHandlers[evt] = fn; },
+      }];
+    }
+    return [];
+  },
+};
+jumpEl._payload = {
+  configured: true,
+  has_report: true,
+  is_scanning: false,
+  last_update_success: true,
+  report: { details: [], ignored_domains: ["alpha"], snoozed_domains: {} },
+  upgrade_preview: { target_release: "2027.1", status: "no_known_blockers" },
+};
+jumpEl._render();
+clickHandlers.click();
+
+process.stdout.write(JSON.stringify({
+  ignoredOnlyHtml,
+  snoozedOverlapHtml,
+  bothAndHintHtml,
+  cappedWindowHtml,
+  omittedWindowHtml,
+  scrolled,
+  focused,
+}));
+""",
+    )
+    out = json.loads(out_raw)
+    assert 'data-action="jump-suppressed"' in out["ignoredOnlyHtml"]
+    assert "1 suppressed · Show ignored" in out["ignoredOnlyHtml"]
+    assert 'id="suppressed-components"' in out["ignoredOnlyHtml"]
+    assert 'id="suppressed-components-heading" tabindex="-1"' in out["ignoredOnlyHtml"]
+
+    assert "1 suppressed · Show snoozed" in out["snoozedOverlapHtml"]
+    assert "2 suppressed" not in out["snoozedOverlapHtml"]
+    assert "beta (ignored)" not in out["snoozedOverlapHtml"]
+    assert "beta (until 2027-02-01)" in out["snoozedOverlapHtml"]
+
+    assert "2 suppressed · Show ignored &amp; snoozed" in out["bothAndHintHtml"]
+    assert "beta (ignored)" not in out["bothAndHintHtml"]
+    assert "alpha (ignored)" in out["bothAndHintHtml"]
+    assert 'class="window-hint muted"' in out["bothAndHintHtml"]
+    assert '2 shown findings are past your 60-day alert window' in out["bothAndHintHtml"]
+    assert 'All deadlines (0)' in out["bothAndHintHtml"]
+
+    assert 'class="window-hint muted"' not in out["cappedWindowHtml"]
+    assert 'data-action="jump-suppressed"' not in out["cappedWindowHtml"]
+    assert 'class="window-hint muted"' not in out["omittedWindowHtml"]
+    assert out["scrolled"] is True
+    assert out["focused"] is True
+
+

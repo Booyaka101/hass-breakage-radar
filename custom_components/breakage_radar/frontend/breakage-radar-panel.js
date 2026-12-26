@@ -514,12 +514,41 @@ class BreakageRadarPanel extends HTMLElement {
       </section>`;
   }
 
-  _renderSuppressedSection(report) {
-    const ignored = Array.isArray(report.ignored_domains) ? report.ignored_domains : [];
-    const snoozed = report.snoozed_domains && typeof report.snoozed_domains === "object"
+  _getSuppressedEntries(report) {
+    const ignored = Array.isArray(report?.ignored_domains) ? report.ignored_domains : [];
+    const snoozed = report?.snoozed_domains && typeof report.snoozed_domains === "object"
       ? Object.entries(report.snoozed_domains)
       : [];
-    if (!ignored.length && !snoozed.length) {
+    const snoozedSet = new Set(snoozed.map(([domain]) => domain));
+    const ignoredOnly = ignored.filter((domain) => !snoozedSet.has(domain));
+    const total = new Set([...ignored, ...snoozedSet]).size;
+    return { ignored, snoozed, ignoredOnly, total };
+  }
+
+  _renderWindowHint(report) {
+    if (typeof report?.report_window_days !== "number" || report.report_window_days !== 0) {
+      return "";
+    }
+    const alertWindow = Number(report?.alert_window_days);
+    if (!Number.isFinite(alertWindow) || alertWindow <= 0) {
+      return "";
+    }
+    const details = Array.isArray(report?.details) ? report.details : [];
+    const beyondCount = details.filter(
+      (item) => item?.when === "upcoming" && typeof item.days_until === "number" && item.days_until > alertWindow,
+    ).length;
+    if (!beyondCount) {
+      return "";
+    }
+    const findingPhrase = beyondCount === 1
+      ? "1 shown finding is"
+      : `${beyondCount} shown findings are`;
+    return `<p class="window-hint muted" role="note">${escapeHtml(`${findingPhrase} past your ${alertWindow}-day alert window because "Only report deadlines within" is set to All deadlines (0). Change it in `)}<a class="btn-link options-hint" href="/config/integrations/integration/breakage_radar">Options</a>${escapeHtml(" to hide further-out deadlines.")}</p>`;
+  }
+
+  _renderSuppressedSection(report) {
+    const { ignoredOnly, snoozed } = this._getSuppressedEntries(report);
+    if (!ignoredOnly.length && !snoozed.length) {
       return "";
     }
     const busyDisabled = this._busyAction ? "disabled" : "";
@@ -532,7 +561,7 @@ class BreakageRadarPanel extends HTMLElement {
         </span>`,
       )
       .join("");
-    const ignoredChips = ignored
+    const ignoredChips = ignoredOnly
       .map(
         (domain) => `
         <span class="chip">
@@ -542,8 +571,8 @@ class BreakageRadarPanel extends HTMLElement {
       )
       .join("");
     return `
-      <section class="card suppressed-card">
-        <h2>Suppressed components</h2>
+      <section class="card suppressed-card" id="suppressed-components" aria-labelledby="suppressed-components-heading">
+        <h2 id="suppressed-components-heading" tabindex="-1">Suppressed components</h2>
         <div class="chip-row">${snoozedChips}${ignoredChips}</div>
       </section>`;
   }
@@ -667,6 +696,15 @@ class BreakageRadarPanel extends HTMLElement {
         ? "badge-success"
         : "badge-warn";
     const hasFilters = this._hasActiveFilters();
+    const suppressed = this._getSuppressedEntries(report);
+    const suppressedJumpLabel = suppressed.ignoredOnly.length && suppressed.snoozed.length
+      ? `${suppressed.total} suppressed · Show ignored & snoozed`
+      : suppressed.snoozed.length
+        ? `${suppressed.total} suppressed · Show snoozed`
+        : `${suppressed.total} suppressed · Show ignored`;
+    const suppressedJumpHtml = suppressed.total > 0
+      ? `<button type="button" class="btn-link" data-action="jump-suppressed" aria-label="${escapeHtml(`Jump to ${suppressed.total} suppressed component${suppressed.total === 1 ? "" : "s"} to unignore or unsnooze`)}">${escapeHtml(suppressedJumpLabel)}</button>`
+      : "";
     const showRetryOnly = !payload && !this._loading && Boolean(this._error);
     const nextStepKey = String(preview.next_step || "");
     const nextStepText = NEXT_STEP_LABELS[nextStepKey] || nextStepKey;
@@ -786,6 +824,21 @@ class BreakageRadarPanel extends HTMLElement {
           justify-content: space-between;
           gap: 8px;
           font-size: 13px;
+        }
+        .filter-meta-actions {
+          display: inline-flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+          margin-left: auto;
+        }
+        .window-hint {
+          margin: 0 0 12px 0;
+          font-size: 13px;
+          line-height: 1.45;
+        }
+        .window-hint .options-hint {
+          min-block-size: auto;
         }
         input, select {
           width: 100%;
@@ -998,6 +1051,8 @@ class BreakageRadarPanel extends HTMLElement {
         .options-hint {
           display: inline-block;
           padding-left: 0;
+          padding-right: 0;
+          min-inline-size: auto;
         }
         .banner-error { background: rgba(198, 40, 40, 0.16); border: 1px solid var(--error-color, #c62828); }
         .banner-warn { background: rgba(255, 179, 0, 0.16); border: 1px solid var(--warning-color, #ffb300); }
@@ -1026,6 +1081,9 @@ class BreakageRadarPanel extends HTMLElement {
           font-size: 16px;
           font-weight: 500;
           text-wrap: balance;
+        }
+        .suppressed-card h2 {
+          display: inline-block;
         }
         .suppressed-card h2, .section-title {
           margin-bottom: 12px;
@@ -1249,8 +1307,8 @@ class BreakageRadarPanel extends HTMLElement {
               </select>
             </div>
             ${
-              details.length > 0
-                ? `<div class="filter-meta"><span class="muted" role="status" aria-live="polite">${escapeHtml(`Showing ${filtered.length} of ${details.length} findings`)}</span>${hasFilters ? '<button type="button" class="btn" id="clear-filters-btn">Clear filters</button>' : ""}</div>`
+              details.length > 0 || suppressed.total > 0
+                ? `<div class="filter-meta">${details.length > 0 ? `<span class="muted" role="status" aria-live="polite">${escapeHtml(`Showing ${filtered.length} of ${details.length} findings`)}</span>` : ""}<div class="filter-meta-actions">${hasFilters && details.length > 0 ? '<button type="button" class="btn" id="clear-filters-btn">Clear filters</button>' : ""}${suppressedJumpHtml}</div></div>`
                 : ""
             }
           </section>
@@ -1262,6 +1320,7 @@ class BreakageRadarPanel extends HTMLElement {
                 ? `<div class="banner banner-info truncated-banner" role="note">${escapeHtml(`Showing the first ${details.length} of ${report.total_findings ?? details.length} findings (ordered by earliest deadline). Use Download diagnostics on the Breakage Radar integration page for the full list.`)}</div>`
                 : ""
             }
+            ${this._renderWindowHint(report)}
             ${
               this._loading && !payload
                 ? '<p class="muted">Loading full Breakage Radar report...</p>'
@@ -1358,6 +1417,13 @@ class BreakageRadarPanel extends HTMLElement {
           this._filters = { search: "", release: "all", severity: "all", kind: "all" };
           this._render();
           this._restoreFocus("filter-search");
+        } else if (action === "jump-suppressed") {
+          const section = this.shadowRoot?.getElementById?.("suppressed-components");
+          if (section) {
+            section.scrollIntoView?.({ behavior: "smooth", block: "start" });
+            const heading = this.shadowRoot?.getElementById?.("suppressed-components-heading") || section;
+            heading.focus?.({ preventScroll: true });
+          }
         } else if (action === "snooze" && domain) {
           void this._runService(
             "breakage_radar",

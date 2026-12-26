@@ -30,8 +30,8 @@
           "max_file_size_mb": "Maximum file size to scan"
         },
         "data_description": {
-          "alert_window_days": "Home Assistant releases once a month, on the first Wednesday, so each 30 days is roughly one release of warning.",
-          "report_window_days": "Hide deadlines further out than this from Repairs and Affected integrations. Already-broken findings and Upgrade preview targets are still shown.",
+          "alert_window_days": "Controls when deadlines get their own individual Repairs warning (each 30 days is roughly one monthly Home Assistant release). Later deadlines still appear in the summary issue and panel unless you limit 'Only report deadlines within' below (defaults to All deadlines / 0).",
+          "report_window_days": "Defaults to 0 (All deadlines, no limit), which shows all future deadlines regardless of 'Alert me this far ahead' above. Pick a horizon to hide further-out deadlines from Repairs and Affected integrations. Already-broken findings and Upgrade preview targets are still shown.",
           "ignored_domains": "These won't appear in the preview, counts, or Repairs.",
           "snooze_domains": "Temporarily hide selected integrations or cards until their snooze expires. Remove an item here to un-snooze it early.",
           "snooze_days": "How long to suppress newly added items in the snooze list. Existing active snoozes keep their current end date.",
