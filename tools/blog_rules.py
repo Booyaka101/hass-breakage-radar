@@ -266,7 +266,10 @@ def fetch_blog_rules(
         return []
 
     posts.extend(discover_posts(first_html, base=base))
-    archives = [u for u in discover_archives(first_html, base=base) if u != index_url]
+    index_norm = index_url.rstrip("/")
+    archives = [
+        u for u in discover_archives(first_html, base=base) if u.rstrip("/") != index_norm
+    ]
 
     if archives:
         next_pages = archives[: max(pages - 1, 0)]

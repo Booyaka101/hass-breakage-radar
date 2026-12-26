@@ -73,7 +73,7 @@ import re
 import tarfile
 from bisect import bisect_right
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -6122,20 +6122,7 @@ def scan_sources(
                 if not remaining:
                     continue
                 if len(remaining) != len(tokens):
-                    rule = Rule(
-                        id=rule.id,
-                        kind=rule.kind,
-                        symbol=rule.symbol,
-                        message=rule.message,
-                        breaks_in=rule.breaks_in,
-                        source=rule.source,
-                        origin=rule.origin,
-                        confidence=rule.confidence,
-                        match={**matcher, "tokens": remaining},
-                        replacement=rule.replacement,
-                        reports_in=rule.reports_in,
-                        search=rule.search,
-                    )
+                    rule = replace(rule, match={**matcher, "tokens": remaining})
             filtered_js_rules.append(rule)
         js_rules = filtered_js_rules
     js_findings = [
