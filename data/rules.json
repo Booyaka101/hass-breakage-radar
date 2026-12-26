@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-25T03:21:49Z",
+  "generated_utc": "2026-12-26T03:20:53Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "3b4c41adad3962a36cc88b4b7d741f25487dff1b09fa0b23eebf0a16e8e41a48",
+  "core_tarball_sha256": "114e724557d9dc393cdc0fdde751a339ebc2f0289583f70ca34a8a2c735ea4c3",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 642,
-    "future": 604,
+    "total": 643,
+    "future": 605,
     "matchable_future": 519,
-    "core_files_scanned": 11347,
+    "core_files_scanned": 11357,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
     "retained": 16,
-    "from_core_ast": 592,
+    "from_core_ast": 593,
     "from_manual": 50,
     "from_blog": 0
   },
@@ -912,7 +912,7 @@
           "pytest-rerunfailures": "16.0.1",
           "python-slugify": "9.2.1",
           "pyturbojpeg": "1.8.3",
-          "pyyaml": "6.0.4",
+          "pyyaml": "6.0.5",
           "requests": "2.34.2",
           "securetar": "2026.12.2",
           "serialx": "1.15.1",
@@ -924,7 +924,7 @@
           "typing": "1000000000.0.0",
           "ulid-transform": "2.2.9",
           "uuid": "1000000000.0.0",
-          "uv": "0.13.14",
+          "uv": "0.14.0",
           "webrtc-models": "0.3.0",
           "yarl": "1.25.1",
           "zeroconf": "0.154.1"
@@ -2274,13 +2274,13 @@
       "symbol": "deprecated_yaml",
       "message": "`google_wifi` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.6.",
       "breaks_in": "2027.6",
-      "source": "homeassistant/components/google_wifi/sensor.py:160",
+      "source": "homeassistant/components/google_wifi/sensor.py:158",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/google_wifi/sensor.py#L160"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/google_wifi/sensor.py#L158"
     },
     {
       "id": "core-issue-hlk-sw16-deprecated-yaml-2027.6",
@@ -2526,13 +2526,13 @@
       "symbol": "that calls the MQTT publish API with `None` for qos or retain. The `qos` argumen...",
       "message": "that calls the MQTT publish API with `None` for qos or retain. The `qos` argument must be an `int`, and the `retain` argument must be a `bool`",
       "breaks_in": "2027.6",
-      "source": "homeassistant/components/mqtt/client.py:208",
+      "source": "homeassistant/components/mqtt/client.py:215",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/mqtt/client.py#L208"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/mqtt/client.py#L215"
     },
     {
       "id": "core-call-get-astral-location",
@@ -2735,6 +2735,20 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/tank_utility/sensor.py#L83"
+    },
+    {
+      "id": "core-issue-vallox-async-create-deprecated-action-issue-2027.7",
+      "kind": "issue",
+      "symbol": "_async_create_deprecated_action_issue",
+      "message": "`vallox` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/vallox/services.py:111",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/vallox/services.py#L111"
     },
     {
       "id": "core-issue-zwave-js-async-check-deprecated-mains-disconnected-repair-async-do-check-2027.7",
@@ -14310,5 +14324,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-25T03:21:50Z"
+  "blog_merged_utc": "2026-12-26T03:20:54Z"
 }
