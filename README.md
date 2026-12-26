@@ -184,12 +184,14 @@ the Upgrade Preview target.
 python tools/check_local.py /path/to/your-integration
 ```
 
-Or add the GitHub Action to your repository workflow:
+Or add the GitHub Action ([`action.yml`](action.yml)) to your repository workflow:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: Booyaka101/hass-breakage-radar@v1.10.0
+- uses: Booyaka101/hass-breakage-radar@v1.30.1
 ```
+
+See [For integration & card maintainers](#for-integration--card-maintainers) for a copy-paste workflow and status badge.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
@@ -554,12 +556,20 @@ Both Repairs dialogs shown here use test integrations.
 Change the window under **Settings → Devices & Services → Breakage Radar →
 Configure**: 30, 60 or 90 days, 6 months or a year. It applies immediately. However
 wide the window, at most five notifications are raised at once, since the summary
-lists every date anyway.
+lists every date anyway. Later deadlines still appear in the summary and panel
+unless you limit **Only report deadlines within** (`report_window_days`), which
+defaults to **All deadlines (no limit)** (`0`).
 
 The same dialog takes a list of integrations to leave out. It offers whatever is
 currently reported on your system, and anything you pick stops producing findings,
 notifications and counts altogether. Nothing is ever excluded on your behalf: the
 list starts empty, including for HACS itself, which is affected like anything else.
+
+To see or restore an ignored or snoozed integration or card, use the
+**suppressed** jump link below the filters in the Breakage Radar sidebar panel
+and click **Unignore** or **Unsnooze** under **Suppressed components**, edit the
+lists under **Settings → Devices & Services → Breakage Radar → Configure**, or
+call the `breakage_radar.unignore` / `breakage_radar.unsnooze` action.
 
 The point of the split is that Repairs has no snooze button. A dozen cards for
 deadlines a year away would only teach you to ignore the panel, which is where every
@@ -1369,21 +1379,59 @@ release gate in your own CI. A checkout with `custom_components/` is read as an
 integration, one without is read as a Lovelace card repository; you do not have to say
 which.
 
-The same scan runs as a GitHub Action, which is the only way this project reaches the
-person who can actually fix a finding:
+### For integration & card maintainers
+
+This repository ships a composite GitHub Action ([`action.yml`](action.yml)) so
+maintainers can run Breakage Radar directly against their own custom integration
+or Lovelace card repository, including forks and private repos the daily crawl
+never sees. Save this as `.github/workflows/breakage-radar.yml`:
 
 ```yaml
-- uses: actions/checkout@v7
-- uses: Booyaka101/hass-breakage-radar@v1.10.0
+name: Breakage Radar
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  breakage-radar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Booyaka101/hass-breakage-radar@v1.30.1
+        with:
+          # Default: annotate without failing the job.
+          # Use "imminent", "target" (with target-version), or "any" to fail.
+          fail-on: never
+          # "pinned" uses rules shipped with the tag (no network call).
+          # Use "index" to fetch the latest published daily rules instead.
+          rules: pinned
 ```
 
-It annotates the exact line and writes a job summary, and by default it does **not**
-fail the job. A removal scheduled for 2027.8 turning an unrelated pull request red is
-how a check gets deleted from a workflow file. `fail-on: imminent` gates on what is
-close; `fail-on: any` blocks on every finding. To prepare for a specific Home
-Assistant release, use `fail-on: target` with `target-version`; later removals
-still appear as warnings. Inputs are documented in
+Pin an exact release tag instead of a floating major so rule changes only enter
+your CI when you choose to bump the tag. Full inputs and outputs (`fail-on`,
+`window-days`, `target-version`, `require-complete`, `diff-base`, `baseline`,
+`sarif-file`, `findings-count`, `blocking-count`, `complete`) are listed in
+[`action.yml`](action.yml) and
 [the authors' guide](guides/for-integration-authors.md#in-your-ci-as-a-github-action).
+
+Add a workflow status badge to your repository README (replace `OWNER/REPO` with
+yours):
+
+```markdown
+[![Breakage Radar](https://github.com/OWNER/REPO/actions/workflows/breakage-radar.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/breakage-radar.yml)
+```
+
+That badge reflects the workflow's pass/fail result, so it stays green under the
+default `fail-on: never` (annotations only) and turns red only when `fail-on`
+(`imminent`, `target`, or `any`) or `require-complete: "true"` fails the job.
+For repositories in the daily HACS crawl, `docs/badges.json` also records the
+latest crawl status as JSON (`schema: 1`, keyed by `owner/repo`).
 
 <details>
 <summary><strong>Withdrawing a repository from the crawl</strong></summary>
