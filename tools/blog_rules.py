@@ -5,7 +5,7 @@ Home Assistant announces plenty of removals that never appear as a
 ``report_usage(..., breaks_in_ha_version=...)`` call in core -- the legacy
 device tracker platform API being the flagship example. Two sources cover them:
 
-1. **The developer blog index** (https://developers.home-assistant.io/blog/).
+1. **The developer blog index** (https://contributors.home-assistant.io/blog/).
    Every post is scanned for sentences naming a Core release, e.g. *"will be
    removed in the Home Assistant 2027.5 release"*. These become **informational**
    rules: they appear on the board so a user can see the deadline, but they carry
@@ -32,8 +32,9 @@ import html
 import json
 import re
 import sys
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -57,8 +58,8 @@ from tools.rules_engine import (  # noqa: E402
     reports_before_removal,
 )
 
-BLOG_INDEX = "https://developers.home-assistant.io/blog/"
-BLOG_BASE = "https://developers.home-assistant.io"
+BLOG_INDEX = "https://contributors.home-assistant.io/blog/"
+BLOG_BASE = "https://contributors.home-assistant.io"
 
 #: Sentences that name the release something stops working in, all seen live
 #: on the real blog.
@@ -98,7 +99,8 @@ _BLOCK_RE = re.compile(
     r"(?i)</?(?:p|div|li|ul|ol|h[1-6]|table|tr|td|th|blockquote|pre|section"
     r"|article|header|footer|nav|main|aside)\b[^>]*>"
 )
-_POST_HREF_RE = re.compile(r'href="(/blog/\d{4}/\d{2}/\d{2}/[a-z0-9\-._]+)"', re.I)
+_POST_HREF_RE = re.compile(r'href="(/blog/\d{4}/\d{2}/\d{2}/[a-z0-9\-._]+/?)"', re.I)
+_ARCHIVE_HREF_RE = re.compile(r'href="(/blog/\d{4}/?)"', re.I)
 _ARTICLE_RE = re.compile(r"(?is)<article\b.*?</article>")
 
 
@@ -136,14 +138,27 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:70] or "post"
 
 
-def discover_posts(index_html: str) -> list[str]:
+def _origin_base(url: str) -> str:
+    """Scheme + host from ``url``, falling back to :data:`BLOG_BASE`."""
+    match = re.match(r"^(https?://[^/]+)", url)
+    return match.group(1) if match else BLOG_BASE
+
+
+def _discover_links(
+    index_html: str, pattern: re.Pattern[str], *, base: str = BLOG_BASE
+) -> list[str]:
+    """Return unique normalized absolute URLs matched by ``pattern``."""
+    return list(dict.fromkeys(base + path.rstrip("/") + "/" for path in pattern.findall(index_html)))
+
+
+def discover_posts(index_html: str, *, base: str = BLOG_BASE) -> list[str]:
     """Return absolute URLs of every blog post linked from the index."""
-    seen: list[str] = []
-    for path in _POST_HREF_RE.findall(index_html):
-        url = BLOG_BASE + path.rstrip("/") + "/"
-        if url not in seen:
-            seen.append(url)
-    return seen
+    return _discover_links(index_html, _POST_HREF_RE, base=base)
+
+
+def discover_archives(index_html: str, *, base: str = BLOG_BASE) -> list[str]:
+    """Return yearly archive URLs (``/blog/YYYY/``) linked from the Astro blog index."""
+    return _discover_links(index_html, _ARCHIVE_HREF_RE, base=base)
 
 
 def _sentences(text: str) -> Iterable[str]:
@@ -238,20 +253,36 @@ def extract_removals(url: str, text: str) -> list[dict[str, Any]]:
 def fetch_blog_rules(
     *, index_url: str = BLOG_INDEX, limit: int = 120, pages: int = 8
 ) -> list[dict]:
-    """Crawl the paginated blog index and return informational rules.
+    """Crawl the blog index and yearly/paginated archives for informational rules.
 
     Never raises: a blog outage degrades the board, it must not fail the crawl.
     """
+    base = _origin_base(index_url)
     posts: list[str] = []
-    for page in range(1, pages + 1):
-        url = index_url if page == 1 else f"{BLOG_BASE}/blog/page/{page}"
+    try:
+        first_html = http_get(index_url, timeout=60).decode("utf-8", "replace")
+    except Exception as err:
+        LOGGER.warning("stopping blog fetch at %s: %s", index_url, err)
+        return []
+
+    posts.extend(discover_posts(first_html, base=base))
+    archives = [u for u in discover_archives(first_html, base=base) if u != index_url]
+
+    if archives:
+        next_pages = archives[: max(pages - 1, 0)]
+    else:
+        next_pages = [f"{base}/blog/page/{page}" for page in range(2, pages + 1)]
+
+    for url in next_pages:
+        if len(posts) >= limit:
+            break
         try:
             index_html = http_get(url, timeout=60).decode("utf-8", "replace")
         except Exception as err:
             LOGGER.warning("stopping blog pagination at %s: %s", url, err)
             break
-        found = [p for p in discover_posts(index_html) if p not in posts]
-        if not found:
+        found = [p for p in discover_posts(index_html, base=base) if p not in posts]
+        if not found and not archives:
             break
         posts.extend(found)
 

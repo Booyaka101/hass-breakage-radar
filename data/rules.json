@@ -11,17 +11,17 @@
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 645,
-    "future": 604,
-    "matchable_future": 524,
+    "total": 674,
+    "future": 628,
+    "matchable_future": 525,
     "core_files_scanned": 11333,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
     "retained": 16,
     "from_core_ast": 587,
-    "from_manual": 58,
-    "from_blog": 0
+    "from_manual": 61,
+    "from_blog": 26
   },
   "unparsed_core_files": [],
   "discarded_markers": [
@@ -565,6 +565,18 @@
       "expired": true
     },
     {
+      "id": "blog-frontend-component-updates-2026-4-2026.5",
+      "kind": "prose",
+      "symbol": "frontend component updates 2026.4",
+      "message": "ha-textfield API stays but the component is migrated to use ha-input internally and will be removed in 2026.5",
+      "breaks_in": "2026.5",
+      "source": "https://contributors.home-assistant.io/blog/2026/03/25/frontend-component-updates-2026.4/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": true
+    },
+    {
       "id": "frontend-element-ha-textfield",
       "kind": "js",
       "symbol": "ha-textfield",
@@ -605,6 +617,30 @@
         "minified_safe": true
       },
       "matchable": true,
+      "expired": true
+    },
+    {
+      "id": "blog-media-player-standby-state-deprecated-2026.8",
+      "kind": "prose",
+      "symbol": "media player standby state deprecated",
+      "message": "The media player state MediaPlayerState.STANDBY has been deprecated as decided in home-assistant/architecture#799 and will be removed in Home Assistant Core 2026.8.",
+      "breaks_in": "2026.8",
+      "source": "https://contributors.home-assistant.io/blog/2025/07/16/media-player-standby-state-deprecated/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": true
+    },
+    {
+      "id": "blog-updated-pattern-for-helpers-linking-to-devices-2026.8",
+      "kind": "prose",
+      "symbol": "updated pattern for helpers linking to devices",
+      "message": "Adding the helper config entry to another integration's device is no longer supported and will stop working in Home Assistant Core 2026.8.",
+      "breaks_in": "2026.8",
+      "source": "https://contributors.home-assistant.io/blog/2025/07/18/updated-pattern-for-helpers-linking-to-devices/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
       "expired": true
     },
     {
@@ -716,6 +752,18 @@
       "expired": true
     },
     {
+      "id": "blog-recorder-statistics-api-changes-2026.11",
+      "kind": "prose",
+      "symbol": "recorder statistics api changes",
+      "message": "Not specifying the unit_class is deprecated and will stop working in Home Assistant Core 2026.11.",
+      "breaks_in": "2026.11",
+      "source": "https://contributors.home-assistant.io/blog/2025/10/16/recorder-statistics-api-changes/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": true
+    },
+    {
       "id": "core-issue-homeassistant-unsupported-local-deps-2026.11",
       "kind": "issue",
       "symbol": "unsupported_local_deps",
@@ -786,6 +834,57 @@
           "ha-radio-list-item"
         ],
         "minified_safe": true
+      },
+      "matchable": true,
+      "expired": true
+    },
+    {
+      "id": "frontend-element-mwc-removed",
+      "kind": "js",
+      "symbol": "mwc-* (Material Web Components)",
+      "message": "Uses a Material Web Components (mwc-*) custom element without bundling @material/mwc-* or defining the element locally. 'ha-list, ha-list-item, ha-check-list-item and ha-radio-list-item were removed. They were the last components built on Material Web Components, so the frontend no longer includes @material/mwc-list or any other mwc-* element.' Removed in Home Assistant 2026.12; migrate to Home Assistant ha-* components or bundle the dependency directly.",
+      "breaks_in": "2026.12",
+      "source": "https://contributors.home-assistant.io/blog/2026/11/25/frontend-component-updates-2026.12/",
+      "origin": "manual",
+      "confidence": "high",
+      "surface": "frontend",
+      "replacement": "ha-* components (ha-button, ha-icon-button, ha-list-base, ha-input, ha-switch, ha-dialog)",
+      "match": {
+        "type": "js",
+        "pattern": "custom_element",
+        "tokens": [
+          "mwc-list",
+          "mwc-list-item",
+          "mwc-button",
+          "mwc-icon-button",
+          "mwc-textfield",
+          "mwc-switch",
+          "mwc-formfield",
+          "mwc-select",
+          "mwc-menu",
+          "mwc-menu-surface",
+          "mwc-tab-bar",
+          "mwc-tab",
+          "mwc-checkbox",
+          "mwc-dialog",
+          "mwc-drawer",
+          "mwc-circular-progress",
+          "mwc-linear-progress",
+          "mwc-ripple",
+          "mwc-radio",
+          "mwc-slider",
+          "mwc-snackbar",
+          "mwc-icon",
+          "mwc-notched-outline"
+        ],
+        "minified_safe": true,
+        "skip_if_defined": true,
+        "exclude_any": [
+          "@material/mwc-"
+        ],
+        "exclude_repo_any": [
+          "@material/mwc-"
+        ]
       },
       "matchable": true,
       "expired": true
@@ -985,6 +1084,51 @@
       "expired": false,
       "occurrences": 112,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/package_constraints.txt#L1"
+    },
+    {
+      "id": "ha-2027-1-lazy-hass-states-advisory",
+      "kind": "prose",
+      "symbol": "hass.states (lazy getter on root hass)",
+      "message": "Home Assistant 2027.1 (frontend PR #57067) stops recreating the root hass object on every entity state change and turns root hass.states into a lazy getter. Standard custom cards, badges, rows, features, panels, editors, and legacy strategies keep receiving fixed hass.states snapshots via LegacyHassStatesController. Code that patches internal frontend elements (such as hui-view comparing oldHass.states !== newHass.states) or copies root hass with object spread ({ ...hass }) loses live reactivity; migrate to context-request ('states'), statesContext, or connection.subscribeEntities().",
+      "breaks_in": "2027.1",
+      "source": "https://contributors.home-assistant.io/frontend/architecture/hass-and-contexts/",
+      "origin": "manual",
+      "confidence": "info",
+      "surface": "frontend",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "ha-2027-1-provide-hass-root-states",
+      "kind": "js",
+      "symbol": "home-assistant.provideHass()",
+      "message": "Calls provideHass() on the root Home Assistant element without subscribing to statesContext or connection.subscribeEntities. In Home Assistant 2027.1 (frontend PR #57067, 'Stop rebuilding hass on every entity state change'), root hass is no longer recreated when entity states change, so HassBaseEl.provideHass(el) stops pushing entity state updates to registered popups, overlays, and custom wrappers. Standard Lovelace cards and panels remain covered by LegacyHassStatesController; detached plugins must subscribe via context-request ('states') or connection.subscribeEntities().",
+      "breaks_in": "2027.1",
+      "source": "https://github.com/home-assistant/frontend/pull/57067",
+      "origin": "manual",
+      "confidence": "high",
+      "surface": "frontend",
+      "replacement": "context-request ('states') / connection.subscribeEntities()",
+      "match": {
+        "type": "js",
+        "pattern": "method_call",
+        "token": "provideHass",
+        "minified_safe": true,
+        "exclude_any": [
+          "statesContext",
+          "entityStatesHubContext",
+          "subscribeEntities",
+          "context-request"
+        ],
+        "exclude_repo_any": [
+          "statesContext",
+          "entityStatesHubContext",
+          "subscribeEntities",
+          "context-request"
+        ]
+      },
+      "matchable": true,
+      "expired": false
     },
     {
       "id": "core-call-async-generate-entity-id",
@@ -1202,6 +1346,18 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity_platform.py#L1018"
     },
     {
+      "id": "blog-labs-async-listen-deprecation-2027.3",
+      "kind": "prose",
+      "symbol": "labs async listen deprecation",
+      "message": "async_listen will be removed in Home Assistant 2027.3.",
+      "breaks_in": "2027.3",
+      "source": "https://contributors.home-assistant.io/blog/2026/02/16/labs-async-listen-deprecation/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
       "id": "core-call-async-listen",
       "kind": "call",
       "symbol": "async_listen",
@@ -1295,6 +1451,18 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/volkszaehler/sensor.py#L126"
     },
     {
+      "id": "blog-doorbell-standard-event-type-2027.4",
+      "kind": "prose",
+      "symbol": "doorbell standard event type",
+      "message": "Doorbell entities that do not include DoorbellEventType.RING will log a deprecation warning and will stop working in Home Assistant 2027.4.",
+      "breaks_in": "2027.4",
+      "source": "https://contributors.home-assistant.io/blog/2026/04/15/doorbell-standard-event-type/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
       "id": "core-issue-geonetnz-quakes-deprecated-yaml-2027.4",
       "kind": "issue",
       "symbol": "deprecated_yaml",
@@ -1349,6 +1517,42 @@
       "expired": false,
       "occurrences": 1,
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/xbox/entity.py#L218"
+    },
+    {
+      "id": "blog-button-event-types-revised-2027.5",
+      "kind": "prose",
+      "symbol": "button event types revised",
+      "message": "Using them logs a warning, and they are removed in Home Assistant 2027.5.0.",
+      "breaks_in": "2027.5",
+      "source": "https://contributors.home-assistant.io/blog/2026/11/09/button-event-types-revised/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "blog-entity-id-mismatched-domain-deprecated-2027.5",
+      "kind": "prose",
+      "symbol": "entity id mismatched domain deprecated",
+      "message": "Setting an entity ID with the wrong domain will log a deprecation warning and will stop working in Home Assistant 2027.5.",
+      "breaks_in": "2027.5",
+      "source": "https://contributors.home-assistant.io/blog/2026/04/07/entity-id-mismatched-domain-deprecated/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "blog-legacy-device-tracker-deprecation-2027.5",
+      "kind": "prose",
+      "symbol": "legacy device tracker deprecation",
+      "message": "The legacy (non-config-entry) device tracker platform API is deprecated and will be removed in the Home Assistant 2027.5 release.",
+      "breaks_in": "2027.5",
+      "source": "https://contributors.home-assistant.io/blog/2026/04/20/legacy-device-tracker-deprecation/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
     },
     {
       "id": "core-call-async-get-chat-session",
@@ -2570,6 +2774,18 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/mqtt/client.py#L208"
     },
     {
+      "id": "blog-device-tracker-changes-2027.7",
+      "kind": "prose",
+      "symbol": "device tracker changes",
+      "message": "The battery_level property has been deprecated in all device tracker base classes, and will stop working in Home Assistant Core 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "https://contributors.home-assistant.io/blog/2026/06/15/device-tracker-changes/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
       "id": "core-call-get-astral-location",
       "kind": "call",
       "symbol": "get_astral_location",
@@ -2841,6 +3057,66 @@
         ]
       },
       "matchable": true,
+      "expired": false
+    },
+    {
+      "id": "blog-async-initialize-triggers-home-assistant-start-deprecated-2027.8",
+      "kind": "prose",
+      "symbol": "async initialize triggers home assistant start deprecated",
+      "message": "The dedicated home_assistant_start flag of async_initialize_triggers is deprecated and will be removed in Home Assistant Core 2027.8.",
+      "breaks_in": "2027.8",
+      "source": "https://contributors.home-assistant.io/blog/2026/06/30/async-initialize-triggers-home-assistant-start-deprecated/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "blog-device-info-class-2027.8",
+      "kind": "prose",
+      "symbol": "device info class",
+      "message": "They are not part of the typed fields, and will be removed in Home Assistant Core 2027.8 ( via_device ) and 2027.9 (the others).",
+      "breaks_in": "2027.8",
+      "source": "https://contributors.home-assistant.io/blog/2026/10/13/device-info-class/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "blog-device-registry-follow-up-changes-2027.8",
+      "kind": "prose",
+      "symbol": "device registry follow up changes",
+      "message": "Unless noted otherwise, deprecated functionality logs a warning at runtime and remains supported until Home Assistant Core 2027.8.",
+      "breaks_in": "2027.8",
+      "source": "https://contributors.home-assistant.io/blog/2026/08/24/device-registry-follow-up-changes/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "blog-device-registry-single-config-entry-2027.8",
+      "kind": "prose",
+      "symbol": "device registry single config entry",
+      "message": "Unless noted otherwise, deprecated functionality remains supported until Home Assistant Core 2027.8.",
+      "breaks_in": "2027.8",
+      "source": "https://contributors.home-assistant.io/blog/2026/07/21/device-registry-single-config-entry/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "blog-device-registry-websocket-api-changes-2027.8",
+      "kind": "prose",
+      "symbol": "device registry websocket api changes",
+      "message": "The old fields are kept for backwards compatibility and are deprecated; they are scheduled for removal in Home Assistant Core 2027.8.",
+      "breaks_in": "2027.8",
+      "source": "https://contributors.home-assistant.io/blog/2026/08/19/device-registry-websocket-api-changes/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
       "expired": false
     },
     {
@@ -3428,6 +3704,42 @@
       "expired": false
     },
     {
+      "id": "blog-device-info-constants-2027.9",
+      "kind": "prose",
+      "symbol": "device info constants",
+      "message": "The default_name field is deprecated too, and will be removed in Home Assistant Core 2027.9.",
+      "breaks_in": "2027.9",
+      "source": "https://contributors.home-assistant.io/blog/2026/11/10/device-info-constants/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "blog-device-registry-follow-up-changes-2027.9",
+      "kind": "prose",
+      "symbol": "device registry follow up changes",
+      "message": "It is removed in Home Assistant Core 2027.9.",
+      "breaks_in": "2027.9",
+      "source": "https://contributors.home-assistant.io/blog/2026/08/24/device-registry-follow-up-changes/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "blog-device-registry-websocket-api-changes-2027.9",
+      "kind": "prose",
+      "symbol": "device registry websocket api changes",
+      "message": "That command still works but is deprecated: it logs a warning and will be removed in Home Assistant Core 2027.9.",
+      "breaks_in": "2027.9",
+      "source": "https://contributors.home-assistant.io/blog/2026/08/19/device-registry-websocket-api-changes/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
       "id": "core-call-async-is-composite-device-id",
       "kind": "call",
       "symbol": "async_is_composite_device_id",
@@ -3688,6 +4000,18 @@
       "expired": false
     },
     {
+      "id": "blog-deprecate-configurator-2027.10",
+      "kind": "prose",
+      "symbol": "deprecate configurator",
+      "message": "The Configurator integration has been deprecated and will be removed in Home Assistant 2027.10.",
+      "breaks_in": "2027.10",
+      "source": "https://contributors.home-assistant.io/blog/2026/08/31/deprecate-configurator/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
       "id": "core-call-is-closed",
       "kind": "call",
       "symbol": "is_closed",
@@ -3814,6 +4138,54 @@
         ]
       },
       "matchable": true,
+      "expired": false
+    },
+    {
+      "id": "blog-climate-native-temperature-2027.11",
+      "kind": "prose",
+      "symbol": "climate native temperature",
+      "message": "Support for the old names will be removed in Home Assistant Core 2027.11.",
+      "breaks_in": "2027.11",
+      "source": "https://contributors.home-assistant.io/blog/2026/10/08/climate-native-temperature/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "blog-new-entity-lifecycle-hooks-2027.11",
+      "kind": "prose",
+      "symbol": "new entity lifecycle hooks",
+      "message": "This backwards compatibility will be removed in Home Assistant Core 2027.11.",
+      "breaks_in": "2027.11",
+      "source": "https://contributors.home-assistant.io/blog/2026/10/12/new-entity-lifecycle-hooks/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "blog-scanner-entity-devices-2027.11",
+      "kind": "prose",
+      "symbol": "scanner entity devices",
+      "message": "Do not rely on the default device info from the base class, it will be removed in 2027.11.",
+      "breaks_in": "2027.11",
+      "source": "https://contributors.home-assistant.io/blog/2026/10/28/scanner-entity-devices/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "blog-water-heater-native-temperature-2027.11",
+      "kind": "prose",
+      "symbol": "water heater native temperature",
+      "message": "Support for the old names will be removed in Home Assistant Core 2027.11.",
+      "breaks_in": "2027.11",
+      "source": "https://contributors.home-assistant.io/blog/2026/10/08/water-heater-native-temperature/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
       "expired": false
     },
     {
@@ -4461,6 +4833,30 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/conversation/chat_log.py#L759"
     },
     {
+      "id": "blog-device-info-constants-2027.12",
+      "kind": "prose",
+      "symbol": "device info constants",
+      "message": "They will be removed in Home Assistant Core 2027.12.",
+      "breaks_in": "2027.12",
+      "source": "https://contributors.home-assistant.io/blog/2026/11/10/device-info-constants/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
+      "id": "blog-ingress-path-deprecation-2027.12",
+      "kind": "prose",
+      "symbol": "ingress path deprecation",
+      "message": "Until now, apps usually got that path from X-Ingress-Path, which is deprecated and will be removed in Home Assistant 2027.12.",
+      "breaks_in": "2027.12",
+      "source": "https://contributors.home-assistant.io/blog/2026/12/09/ingress-path-deprecation/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
+      "expired": false
+    },
+    {
       "id": "core-import-const-attr-configuration-url",
       "kind": "import",
       "symbol": "ATTR_CONFIGURATION_URL",
@@ -4771,6 +5167,9 @@
       "origin": "manual",
       "confidence": "high",
       "replacement": "DeviceInfo attributes / DeviceInfo.as_dict()",
+      "supersedes": [
+        "blog-device-info-mapping-2027.12"
+      ],
       "match": {
         "type": "container_use",
         "target": "entry",
@@ -4818,7 +5217,8 @@
       "confidence": "high",
       "replacement": "DeviceInfo(...)",
       "supersedes": [
-        "core-prose-passes-a-plain-dict-as-a-device-info-in-a-passivebluetoothdataupdate-instead-of"
+        "core-prose-passes-a-plain-dict-as-a-device-info-in-a-passivebluetoothdataupdate-instead-of",
+        "blog-bluetooth-plain-device-info-2027.12"
       ],
       "match": {
         "type": "call_arg_dict",
@@ -4891,6 +5291,18 @@
         ]
       },
       "matchable": true,
+      "expired": false
+    },
+    {
+      "id": "blog-platform-constants-2028.2",
+      "kind": "prose",
+      "symbol": "platform constants",
+      "message": "They will be removed in Home Assistant Core 2028.2.",
+      "breaks_in": "2028.2",
+      "source": "https://contributors.home-assistant.io/blog/2026/12/18/platform-constants/",
+      "origin": "blog",
+      "confidence": "info",
+      "matchable": false,
       "expired": false
     },
     {
@@ -14427,5 +14839,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-22T10:38:27Z"
+  "blog_merged_utc": "2026-12-26T00:59:53Z"
 }
