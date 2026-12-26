@@ -317,7 +317,7 @@ def test_manual_frontend_rules_match_unminified_and_minified_without_false_posit
         r for r in load_rules(manual) if r.id.startswith("frontend-element-")
     ]
 
-    # All four are pending for a laggard upgrader on HA 2026.4.
+    # All five are pending for a laggard upgrader on HA 2026.4.
     pending_2026_4 = {
         r.id for r in matchable_rules(frontend_rules, current_version="2026.4")
     }
@@ -326,6 +326,7 @@ def test_manual_frontend_rules_match_unminified_and_minified_without_false_posit
         "frontend-element-ha-textfield",
         "frontend-element-ha-md-list",
         "frontend-element-ha-list",
+        "frontend-element-mwc-removed",
     }
 
     unminified_card = (

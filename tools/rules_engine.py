@@ -73,7 +73,7 @@ import re
 import tarfile
 from bisect import bisect_right
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -102,7 +102,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 32
+ENGINE_VERSION = 33
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -2564,7 +2564,49 @@ _JS_WS_SEND_RE = re.compile(r"\.\s*(?:callWS|sendMessagePromise|sendMessage)\s*\
 
 _JS_TOKEN_RES: dict[str, re.Pattern[str]] = {}
 _JS_CUSTOM_ELEMENT_RES: dict[str, tuple[re.Pattern[str], re.Pattern[str]]] = {}
+_JS_CUSTOM_ELEMENT_DEF_RES: dict[str, re.Pattern[str]] = {}
 _JS_IMPORT_RES: dict[str, tuple[re.Pattern[str], re.Pattern[str], re.Pattern[str]]] = {}
+_JS_METHOD_CALL_RES: dict[str, re.Pattern[str]] = {}
+_JS_EXCLUDE_RES: dict[str, re.Pattern[str]] = {}
+_JS_IDENT_RE = re.compile(r"^[A-Za-z_$][\w$]*$")
+
+
+def _js_custom_element_defined_re(token: str) -> re.Pattern[str]:
+    pattern = _JS_CUSTOM_ELEMENT_DEF_RES.get(token)
+    if pattern is None:
+        escaped = re.escape(token)
+        pattern = re.compile(
+            r"""(?:\bcustomElements\s*\.\s*define|@?customElement|\bdefine)"""
+            rf"""\s*\(\s*(?P<quote>["'`]){escaped}(?P=quote)"""
+        )
+        _JS_CUSTOM_ELEMENT_DEF_RES[token] = pattern
+    return pattern
+
+
+def _js_method_call_re(token: str) -> re.Pattern[str]:
+    pattern = _JS_METHOD_CALL_RES.get(token)
+    if pattern is None:
+        pattern = re.compile(
+            r"""(?:\?\.\s*|\.\s*)(?P<token>""" + re.escape(token) + r""")\s*\("""
+        )
+        _JS_METHOD_CALL_RES[token] = pattern
+    return pattern
+
+
+def _js_text_has_any(text: str, needles: Collection[str]) -> bool:
+    for needle in needles:
+        if not needle:
+            continue
+        if _JS_IDENT_RE.fullmatch(needle):
+            regex = _JS_EXCLUDE_RES.get(needle)
+            if regex is None:
+                regex = re.compile(rf"(?<![\w$]){re.escape(needle)}(?![\w$])")
+                _JS_EXCLUDE_RES[needle] = regex
+            if regex.search(text):
+                return True
+        elif needle in text:
+            return True
+    return False
 
 
 def _js_custom_element_res(token: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
@@ -2642,7 +2684,12 @@ def _js_ws_command_hit(text: str, token: str) -> tuple[int, str] | None:
 
 
 def _js_declarative_hit(
-    pattern: str, text: str, token: str, matcher: dict[str, Any], has_ws: bool
+    pattern: str,
+    text: str,
+    token: str,
+    matcher: dict[str, Any],
+    has_ws: bool,
+    spans: list[tuple[int, int]] | None = None,
 ) -> tuple[int, str] | None:
     if pattern == "ws_command":
         if not (has_ws or _JS_WS_SEND_RE.search(text)):
@@ -2653,10 +2700,22 @@ def _js_declarative_hit(
     if pattern == "custom_element":
         if "-" not in token:
             return None
+        skip_defined = bool(matcher.get("skip_if_defined"))
+        if skip_defined and _js_custom_element_defined_re(token).search(text):
+            return None
         for regex in _js_custom_element_res(token):
             hit = regex.search(text)
             if hit:
                 return hit.start("token"), ""
+        return None
+    if pattern == "method_call":
+        if len(token) < 6:
+            return None
+        string_spans = _js_string_spans(text) if spans is None else spans
+        for hit in _js_method_call_re(token).finditer(text):
+            if _enclosing_span(hit.start("token"), string_spans) is not None:
+                continue
+            return hit.start("token"), ""
         return None
     if pattern == "js_import":
         if len(token) < 3:
@@ -3582,8 +3641,8 @@ def match_js_source(
     Text matching, not parsing: one finding per rule at its first occurrence,
     comments stripped first. Legacy WS rules require ``_JS_CONTEXT_RE``;
     declarative ``pattern`` rules support ``ws_command``, ``custom_element``,
-    and ``js_import``, with ``minified_safe`` enabling scanning on minified
-    bundles. Non-``js`` rules are ignored, the mirror of :func:`match_source`
+    ``method_call``, and ``js_import``, with ``minified_safe`` enabling scanning
+    on minified bundles. Non-``js`` rules are ignored, the mirror of :func:`match_source`
     ignoring ``js`` ones.
     """
     if isinstance(source, bytes):
@@ -3670,8 +3729,17 @@ def match_js_source(
                     break
             continue
 
+        exclude_tokens = tuple(matcher.get("exclude_any") or ()) + tuple(
+            matcher.get("exclude_repo_any") or ()
+        )
+        if exclude_tokens and _js_text_has_any(text, exclude_tokens):
+            continue
+        if pattern == "method_call" and spans is None:
+            spans = _js_string_spans(text)
         for token in tokens:
-            result = _js_declarative_hit(pattern, text, token, matcher, has_ws_context)
+            result = _js_declarative_hit(
+                pattern, text, token, matcher, has_ws_context, spans
+            )
             if result is None:
                 continue
             offset, uncertainty = result
@@ -6021,10 +6089,46 @@ def scan_sources(
         )
     for scan in scans.values():
         findings.extend(scan.findings())
+    js_files = list(javascript)
+    js_rules = rules
+    if js_files and any(
+        r.match
+        and r.match.get("type") == "js"
+        and (r.match.get("exclude_repo_any") or r.match.get("skip_if_defined"))
+        for r in rules
+    ):
+        stripped_js = [strip_js_comments(text) for _, text in js_files]
+        filtered_js_rules: list[Rule] = []
+        for rule in rules:
+            matcher = rule.match
+            if not matcher or matcher.get("type") != "js":
+                filtered_js_rules.append(rule)
+                continue
+            repo_ex = matcher.get("exclude_repo_any") or ()
+            if repo_ex and any(_js_text_has_any(chunk, repo_ex) for chunk in stripped_js):
+                continue
+            if matcher.get("skip_if_defined"):
+                tokens = matcher.get("tokens") or (
+                    [matcher["token"]] if matcher.get("token") else []
+                )
+                remaining = [
+                    tok
+                    for tok in tokens
+                    if not any(
+                        _js_custom_element_defined_re(tok).search(chunk)
+                        for chunk in stripped_js
+                    )
+                ]
+                if not remaining:
+                    continue
+                if len(remaining) != len(tokens):
+                    rule = replace(rule, match={**matcher, "tokens": remaining})
+            filtered_js_rules.append(rule)
+        js_rules = filtered_js_rules
     js_findings = [
         finding
-        for path, text in javascript
-        for finding in match_js_source(path, text, rules, stats)
+        for path, text in js_files
+        for finding in match_js_source(path, text, js_rules, stats)
     ]
     findings.extend(dedupe_js_findings(js_findings))
     for path, text in manifest_sources:

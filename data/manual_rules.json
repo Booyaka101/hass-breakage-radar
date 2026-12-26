@@ -942,6 +942,9 @@
       "origin": "manual",
       "confidence": "high",
       "replacement": "DeviceInfo attributes / DeviceInfo.as_dict()",
+      "supersedes": [
+        "blog-device-info-mapping-2027.12"
+      ],
       "match": {
         "type": "container_use",
         "target": "entry",
@@ -970,7 +973,8 @@
       "confidence": "high",
       "replacement": "DeviceInfo(...)",
       "supersedes": [
-        "core-prose-passes-a-plain-dict-as-a-device-info-in-a-passivebluetoothdataupdate-instead-of"
+        "core-prose-passes-a-plain-dict-as-a-device-info-in-a-passivebluetoothdataupdate-instead-of",
+        "blog-bluetooth-plain-device-info-2027.12"
       ],
       "match": {
         "type": "call_arg_dict",
@@ -1048,6 +1052,93 @@
       "source": "https://developers.home-assistant.io/blog/2026/05/07/config-entry-listener-together-with-reloading-methods/",
       "origin": "manual",
       "confidence": "medium",
+      "matchable": false
+    },
+    {
+      "id": "frontend-element-mwc-removed",
+      "kind": "js",
+      "symbol": "mwc-* (Material Web Components)",
+      "message": "Uses a Material Web Components (mwc-*) custom element without bundling @material/mwc-* or defining the element locally. 'ha-list, ha-list-item, ha-check-list-item and ha-radio-list-item were removed. They were the last components built on Material Web Components, so the frontend no longer includes @material/mwc-list or any other mwc-* element.' Removed in Home Assistant 2026.12; migrate to Home Assistant ha-* components or bundle the dependency directly.",
+      "breaks_in": "2026.12",
+      "source": "https://contributors.home-assistant.io/blog/2026/11/25/frontend-component-updates-2026.12/",
+      "origin": "manual",
+      "confidence": "high",
+      "surface": "frontend",
+      "replacement": "ha-* components (ha-button, ha-icon-button, ha-list-base, ha-input, ha-switch, ha-dialog)",
+      "match": {
+        "type": "js",
+        "pattern": "custom_element",
+        "tokens": [
+          "mwc-list",
+          "mwc-list-item",
+          "mwc-button",
+          "mwc-icon-button",
+          "mwc-textfield",
+          "mwc-switch",
+          "mwc-formfield",
+          "mwc-select",
+          "mwc-menu",
+          "mwc-menu-surface",
+          "mwc-tab-bar",
+          "mwc-tab",
+          "mwc-checkbox",
+          "mwc-dialog",
+          "mwc-drawer",
+          "mwc-circular-progress",
+          "mwc-linear-progress",
+          "mwc-ripple",
+          "mwc-radio",
+          "mwc-slider",
+          "mwc-snackbar",
+          "mwc-icon",
+          "mwc-notched-outline"
+        ],
+        "minified_safe": true,
+        "skip_if_defined": true,
+        "exclude_any": ["@material/mwc-"],
+        "exclude_repo_any": ["@material/mwc-"]
+      }
+    },
+    {
+      "id": "ha-2027-1-provide-hass-root-states",
+      "kind": "js",
+      "symbol": "home-assistant.provideHass()",
+      "message": "Calls provideHass() on the root Home Assistant element without subscribing to statesContext or connection.subscribeEntities. In Home Assistant 2027.1 (frontend PR #57067, 'Stop rebuilding hass on every entity state change'), root hass is no longer recreated when entity states change, so HassBaseEl.provideHass(el) stops pushing entity state updates to registered popups, overlays, and custom wrappers. Standard Lovelace cards and panels remain covered by LegacyHassStatesController; detached plugins must subscribe via context-request ('states') or connection.subscribeEntities().",
+      "breaks_in": "2027.1",
+      "source": "https://github.com/home-assistant/frontend/pull/57067",
+      "origin": "manual",
+      "confidence": "high",
+      "surface": "frontend",
+      "replacement": "context-request ('states') / connection.subscribeEntities()",
+      "match": {
+        "type": "js",
+        "pattern": "method_call",
+        "token": "provideHass",
+        "minified_safe": true,
+        "exclude_any": [
+          "statesContext",
+          "entityStatesHubContext",
+          "subscribeEntities",
+          "context-request"
+        ],
+        "exclude_repo_any": [
+          "statesContext",
+          "entityStatesHubContext",
+          "subscribeEntities",
+          "context-request"
+        ]
+      }
+    },
+    {
+      "id": "ha-2027-1-lazy-hass-states-advisory",
+      "kind": "prose",
+      "symbol": "hass.states (lazy getter on root hass)",
+      "message": "Home Assistant 2027.1 (frontend PR #57067) stops recreating the root hass object on every entity state change and turns root hass.states into a lazy getter. Standard custom cards, badges, rows, features, panels, editors, and legacy strategies keep receiving fixed hass.states snapshots via LegacyHassStatesController. Code that patches internal frontend elements (such as hui-view comparing oldHass.states !== newHass.states) or copies root hass with object spread ({ ...hass }) loses live reactivity; migrate to context-request ('states'), statesContext, or connection.subscribeEntities().",
+      "breaks_in": "2027.1",
+      "source": "https://contributors.home-assistant.io/frontend/architecture/hass-and-contexts/",
+      "origin": "manual",
+      "confidence": "info",
+      "surface": "frontend",
       "matchable": false
     }
   ]

@@ -7,7 +7,14 @@ what a user reads unless it is stripped here.
 
 from __future__ import annotations
 
-from tools.blog_rules import _post_body, _text, extract_removals
+from tools.blog_rules import (
+    _post_body,
+    _text,
+    discover_archives,
+    discover_posts,
+    extract_removals,
+    fetch_blog_rules,
+)
 
 URL = "https://developers.home-assistant.io/blog/2026/08/31/deprecate-widget-helper/"
 
@@ -279,3 +286,53 @@ def test_two_removals_in_one_sentence_come_back_in_the_order_it_says_them():
         ),
     )
     assert [rule["breaks_in"] for rule in rules] == ["2027.5", "2027.9"]
+
+
+def test_discover_posts_and_archives_support_astro_trailing_slashes():
+    astro_index = """<!doctype html><html><body>
+    <a href="/blog/2026/12/18/platform-constants/">Platform constants</a>
+    <a href="/blog/2026/12/09/ingress-path-deprecation/">Ingress path</a>
+    <a href="/blog/2026/12/18/platform-constants/">Duplicate link</a>
+    <a href="/blog/2025/">2025 archive</a>
+    <a href="/blog/2024/">2024 archive</a>
+    <a href="/blog/2025/">Duplicate archive</a>
+    </body></html>"""
+    assert discover_posts(astro_index) == [
+        "https://contributors.home-assistant.io/blog/2026/12/18/platform-constants/",
+        "https://contributors.home-assistant.io/blog/2026/12/09/ingress-path-deprecation/",
+    ]
+    assert discover_archives(astro_index) == [
+        "https://contributors.home-assistant.io/blog/2025/",
+        "https://contributors.home-assistant.io/blog/2024/",
+    ]
+
+
+def test_fetch_blog_rules_follows_astro_yearly_archives(monkeypatch):
+    pages = {
+        "https://contributors.home-assistant.io/blog/": (
+            '<a href="/blog/2026/12/09/ingress-path-deprecation/">Ingress</a>'
+            '<a href="/blog/2025/">2025</a>'
+        ),
+        "https://contributors.home-assistant.io/blog/2025/": (
+            '<a href="/blog/2025/11/01/old-helper/">Old helper</a>'
+        ),
+        "https://contributors.home-assistant.io/blog/2026/12/09/ingress-path-deprecation/": (
+            "<article><p>X-Ingress-Path will be removed in Home Assistant 2027.12.</p></article>"
+        ),
+        "https://contributors.home-assistant.io/blog/2025/11/01/old-helper/": (
+            "<article><p>Old helper will stop working in Home Assistant 2027.3.</p></article>"
+        ),
+    }
+    requested: list[str] = []
+
+    def fake_get(url: str, timeout: int = 60) -> bytes:
+        requested.append(url)
+        return pages[url].encode("utf-8")
+
+    monkeypatch.setattr("tools.blog_rules.http_get", fake_get)
+    rules = fetch_blog_rules(pages=2)
+    assert [r["id"] for r in rules] == [
+        "blog-ingress-path-deprecation-2027.12",
+        "blog-old-helper-2027.3",
+    ]
+    assert "https://contributors.home-assistant.io/blog/page/2" not in requested
