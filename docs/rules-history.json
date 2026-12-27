@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_utc": "2026-12-26T03:35:10Z",
+ "generated_utc": "2026-12-27T03:44:15Z",
  "core_version": "2027.1",
  "pending_floor": "2027.1",
  "pending_floor_source": "pypi",
- "rules_count": 38,
+ "rules_count": 46,
  "rules": [
   {
    "id": "core-issue-kitchen-sink-out-of-blinker-fluid-2023.1",
@@ -538,6 +538,18 @@
    "expired": true
   },
   {
+   "id": "blog-frontend-component-updates-2026-4-2026.5",
+   "kind": "prose",
+   "symbol": "frontend component updates 2026.4",
+   "message": "ha-textfield API stays but the component is migrated to use ha-input internally and will be removed in 2026.5",
+   "breaks_in": "2026.5",
+   "source": "https://contributors.home-assistant.io/blog/2026/03/25/frontend-component-updates-2026.4/",
+   "origin": "blog",
+   "confidence": "info",
+   "matchable": false,
+   "expired": true
+  },
+  {
    "id": "frontend-element-ha-textfield",
    "kind": "js",
    "symbol": "ha-textfield",
@@ -578,6 +590,30 @@
     "minified_safe": true
    },
    "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "blog-media-player-standby-state-deprecated-2026.8",
+   "kind": "prose",
+   "symbol": "media player standby state deprecated",
+   "message": "The media player state MediaPlayerState.STANDBY has been deprecated as decided in home-assistant/architecture#799 and will be removed in Home Assistant Core 2026.8.",
+   "breaks_in": "2026.8",
+   "source": "https://contributors.home-assistant.io/blog/2025/07/16/media-player-standby-state-deprecated/",
+   "origin": "blog",
+   "confidence": "info",
+   "matchable": false,
+   "expired": true
+  },
+  {
+   "id": "blog-updated-pattern-for-helpers-linking-to-devices-2026.8",
+   "kind": "prose",
+   "symbol": "updated pattern for helpers linking to devices",
+   "message": "Adding the helper config entry to another integration's device is no longer supported and will stop working in Home Assistant Core 2026.8.",
+   "breaks_in": "2026.8",
+   "source": "https://contributors.home-assistant.io/blog/2025/07/18/updated-pattern-for-helpers-linking-to-devices/",
+   "origin": "blog",
+   "confidence": "info",
+   "matchable": false,
    "expired": true
   },
   {
@@ -689,6 +725,18 @@
    "expired": true
   },
   {
+   "id": "blog-recorder-statistics-api-changes-2026.11",
+   "kind": "prose",
+   "symbol": "recorder statistics api changes",
+   "message": "Not specifying the unit_class is deprecated and will stop working in Home Assistant Core 2026.11.",
+   "breaks_in": "2026.11",
+   "source": "https://contributors.home-assistant.io/blog/2025/10/16/recorder-statistics-api-changes/",
+   "origin": "blog",
+   "confidence": "info",
+   "matchable": false,
+   "expired": true
+  },
+  {
    "id": "core-issue-homeassistant-unsupported-local-deps-2026.11",
    "kind": "issue",
    "symbol": "unsupported_local_deps",
@@ -726,6 +774,19 @@
    "expired": true
   },
   {
+   "id": "config-entry-listener-with-reload",
+   "kind": "prose",
+   "symbol": "config entry listener + reload methods",
+   "message": "Combining a config entry update listener (entry.add_update_listener) with reloading methods in a config flow (async_update_reload_and_abort or _abort_if_unique_id_configured with reload_on_update=True) was deprecated in Home Assistant Core 2026.6 and errors from Core 2026.12. Remove the update listener, switch to async_update_and_abort(), or pass reload_on_update=False. Informational only because the listener and config flow typically live in separate files.",
+   "breaks_in": "2026.12",
+   "reports_in": "2026.6",
+   "source": "https://developers.home-assistant.io/blog/2026/05/07/config-entry-listener-together-with-reloading-methods/",
+   "origin": "manual",
+   "confidence": "medium",
+   "matchable": false,
+   "expired": true
+  },
+  {
    "id": "frontend-element-ha-list",
    "kind": "js",
    "symbol": "ha-list",
@@ -746,6 +807,96 @@
      "ha-radio-list-item"
     ],
     "minified_safe": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "frontend-element-mwc-removed",
+   "kind": "js",
+   "symbol": "mwc-* (Material Web Components)",
+   "message": "Uses a Material Web Components (mwc-*) custom element without bundling @material/mwc-* or defining the element locally. 'ha-list, ha-list-item, ha-check-list-item and ha-radio-list-item were removed. They were the last components built on Material Web Components, so the frontend no longer includes @material/mwc-list or any other mwc-* element.' Removed in Home Assistant 2026.12; migrate to Home Assistant ha-* components or bundle the dependency directly.",
+   "breaks_in": "2026.12",
+   "source": "https://contributors.home-assistant.io/blog/2026/11/25/frontend-component-updates-2026.12/",
+   "origin": "manual",
+   "confidence": "high",
+   "surface": "frontend",
+   "replacement": "ha-* components (ha-button, ha-icon-button, ha-list-base, ha-input, ha-switch, ha-dialog)",
+   "match": {
+    "type": "js",
+    "pattern": "custom_element",
+    "tokens": [
+     "mwc-list",
+     "mwc-list-item",
+     "mwc-button",
+     "mwc-icon-button",
+     "mwc-textfield",
+     "mwc-switch",
+     "mwc-formfield",
+     "mwc-select",
+     "mwc-menu",
+     "mwc-menu-surface",
+     "mwc-tab-bar",
+     "mwc-tab",
+     "mwc-checkbox",
+     "mwc-dialog",
+     "mwc-drawer",
+     "mwc-circular-progress",
+     "mwc-linear-progress",
+     "mwc-ripple",
+     "mwc-radio",
+     "mwc-slider",
+     "mwc-snackbar",
+     "mwc-icon",
+     "mwc-notched-outline"
+    ],
+    "minified_safe": true,
+    "skip_if_defined": true,
+    "exclude_any": [
+     "@material/mwc-"
+    ],
+    "exclude_repo_any": [
+     "@material/mwc-"
+    ]
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "ha-2026-12-2-orjson-import",
+   "kind": "import",
+   "symbol": "orjson",
+   "message": "Imports orjson directly without an ImportError fallback guard. Home Assistant Core 2026.12.2 (Dec 11, 2026) replaced orjson with meteorjson due to critical unpatched vulnerabilities in orjson. Migrate to homeassistant.util.json or meteorjson.",
+   "breaks_in": "2026.12",
+   "source": "https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/",
+   "origin": "manual",
+   "confidence": "medium",
+   "replacement": "homeassistant.util.json / meteorjson",
+   "match": {
+    "type": "import",
+    "modules": [
+     "orjson"
+    ],
+    "skip_import_error_guard": true
+   },
+   "matchable": true,
+   "expired": true
+  },
+  {
+   "id": "ha-2026-12-2-orjson-manifest",
+   "kind": "manifest",
+   "symbol": "orjson (manifest.json requirement)",
+   "message": "Declares orjson in manifest.json requirements. Home Assistant Core 2026.12.2 (Dec 11, 2026) replaced orjson with Trail of Bits's meteorjson fork across Core, Supervisor, ESPHome, and Music Assistant due to critical unpatched vulnerabilities in orjson. Remove the orjson requirement and use homeassistant.util.json or meteorjson instead.",
+   "breaks_in": "2026.12",
+   "source": "https://www.home-assistant.io/blog/2026/12/11/critical-security-update-in-home-assistant-2026-12-2/",
+   "origin": "manual",
+   "confidence": "high",
+   "replacement": "homeassistant.util.json / meteorjson",
+   "match": {
+    "type": "manifest_requirement",
+    "packages": [
+     "orjson"
+    ]
    },
    "matchable": true,
    "expired": true

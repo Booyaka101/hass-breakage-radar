@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-26T03:20:53Z",
+  "generated_utc": "2026-12-27T03:22:52Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "114e724557d9dc393cdc0fdde751a339ebc2f0289583f70ca34a8a2c735ea4c3",
+  "core_tarball_sha256": "798dfdb74b47660701326d3f5a6b234ed6731e5e27c53f6cdb15bb99d30689e1",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
     "total": 676,
     "future": 630,
     "matchable_future": 525,
-    "core_files_scanned": 11357,
+    "core_files_scanned": 11362,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
@@ -1054,7 +1054,7 @@
           "pydantic": "2.14.4",
           "pyjwt": "2.15.1",
           "pymicro-vad": "1.0.1",
-          "pymodbus": "3.13.1",
+          "pymodbus": "3.17.0",
           "pynacl": "1.6.2",
           "pyopenssl": "26.5.1",
           "pyserial": "3.5",
@@ -2216,13 +2216,13 @@
       "symbol": "deprecated_yaml",
       "message": "`ubus` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.5.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/components/ubus/device_tracker.py:95",
+      "source": "homeassistant/components/ubus/device_tracker.py:86",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ubus/device_tracker.py#L95"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ubus/device_tracker.py#L86"
     },
     {
       "id": "core-prose-calls-without-passing-a-step-id",
@@ -14867,5 +14867,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-26T00:59:53Z"
+  "blog_merged_utc": "2026-12-27T03:23:26Z"
 }
