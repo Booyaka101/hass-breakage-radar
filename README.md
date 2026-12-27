@@ -21,7 +21,7 @@
   <a href="https://github.com/Booyaka101/hass-breakage-radar/releases/latest">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-3-dark.svg">
-      <img alt="Release v1.30.0" src=".github/assets/btn-3-light.svg" height="34">
+      <img alt="Release v1.31.0" src=".github/assets/btn-3-light.svg" height="34">
     </picture>
   </a>
 </p>
