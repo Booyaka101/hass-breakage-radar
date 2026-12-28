@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-27T03:22:52Z",
+  "generated_utc": "2026-12-28T03:24:10Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "798dfdb74b47660701326d3f5a6b234ed6731e5e27c53f6cdb15bb99d30689e1",
+  "core_tarball_sha256": "f18fa61e06e6b81bbca65692bfd1a45464c5be9f01340b4a577e20258b69b75f",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
     "total": 676,
     "future": 630,
     "matchable_future": 525,
-    "core_files_scanned": 11362,
+    "core_files_scanned": 11363,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
@@ -1025,7 +1025,7 @@
           "hass-nabucasa": "2.11.0",
           "hassil": "3.13.1",
           "home-assistant-bluetooth": "2.0.0",
-          "home-assistant-frontend": "20261125.7",
+          "home-assistant-frontend": "20261223.0",
           "home-assistant-intents": "2026.12.1",
           "httpcore": "1.0.9",
           "httpx": "0.28.1",
@@ -3007,13 +3007,13 @@
       "symbol": "_async_check_deprecated_mains_disconnected_repair._async_do_check",
       "message": "`zwave_js` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
       "breaks_in": "2027.7",
-      "source": "homeassistant/components/zwave_js/binary_sensor.py:427",
+      "source": "homeassistant/components/zwave_js/binary_sensor.py:425",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L427"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L425"
     },
     {
       "id": "device-tracker-battery-level",
@@ -14867,5 +14867,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-27T03:23:26Z"
+  "blog_merged_utc": "2026-12-28T03:24:37Z"
 }
