@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-28T03:24:10Z",
+  "generated_utc": "2026-12-29T03:29:40Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "f18fa61e06e6b81bbca65692bfd1a45464c5be9f01340b4a577e20258b69b75f",
+  "core_tarball_sha256": "2fd08aca5ad3dbd802578684ca32522f3363ca2ac79759c34ab3841c055760a1",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
     "total": 676,
     "future": 630,
     "matchable_future": 525,
-    "core_files_scanned": 11363,
+    "core_files_scanned": 11365,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
@@ -1022,11 +1022,11 @@
           "h11": "0.16.0",
           "ha-ffmpeg": "3.2.2",
           "habluetooth": "10.0.1",
-          "hass-nabucasa": "2.11.0",
+          "hass-nabucasa": "2.11.1",
           "hassil": "3.13.1",
           "home-assistant-bluetooth": "2.0.0",
           "home-assistant-frontend": "20261223.0",
-          "home-assistant-intents": "2026.12.1",
+          "home-assistant-intents": "2026.12.28",
           "httpcore": "1.0.9",
           "httpx": "0.28.1",
           "httpx2": "2.18.1",
@@ -3007,13 +3007,13 @@
       "symbol": "_async_check_deprecated_mains_disconnected_repair._async_do_check",
       "message": "`zwave_js` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
       "breaks_in": "2027.7",
-      "source": "homeassistant/components/zwave_js/binary_sensor.py:425",
+      "source": "homeassistant/components/zwave_js/binary_sensor.py:428",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L425"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L428"
     },
     {
       "id": "device-tracker-battery-level",
@@ -3523,13 +3523,13 @@
       "symbol": "passes `home_assistant_start` to `async_initialize_triggers`, which is deprecate...",
       "message": "passes `home_assistant_start` to `async_initialize_triggers`, which is deprecated and will be removed in Home Assistant 2027.8; the parameter no longer has any effect",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/trigger/__init__.py:702",
+      "source": "homeassistant/helpers/trigger/__init__.py:705",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/trigger/__init__.py#L702"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/trigger/__init__.py#L705"
     },
     {
       "id": "core-prose-passes-the-id-of-a-pre-migration-composite-device-as-via-device-id-pass",
@@ -14867,5 +14867,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-28T03:24:37Z"
+  "blog_merged_utc": "2026-12-29T03:30:10Z"
 }
