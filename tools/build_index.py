@@ -196,7 +196,10 @@ def build_payload(
     custom_repos = sum(
         1 for entry in catalog_by_name.values() if entry.get("source") == "extra"
     )
-    hacs_catalog_total = len(catalog_by_name) - custom_repos
+    blueprint_repos = sum(
+        1 for entry in catalog_by_name.values() if entry.get("source") == "blueprint"
+    )
+    hacs_catalog_total = len(catalog_by_name) - custom_repos - blueprint_repos
 
     # Confidence is a property of the rule, not of the hit. A crawl record
     # keeps whatever it was rated when that repository was last scanned, and
