@@ -66,6 +66,17 @@ def has_coverage_gaps(item: dict) -> bool:
     return any(item.get(field) for field in _COVERAGE_GAPS)
 
 
+def _format_blocker_label(kind: str, name: str, year: int, month: int) -> str:
+    clipped = name[:45]
+    if kind == "card":
+        return f"{clipped} card ({year}.{month})"
+    if kind == "blueprint":
+        return f"{clipped} blueprint ({year}.{month})"
+    if kind == "config":
+        return f"{clipped} ({year}.{month})"
+    return f"{clipped} ({year}.{month})"
+
+
 def target_findings(
     deadlines: Iterable[tuple[str, str, str]], target: str
 ) -> dict[str, Any]:
@@ -85,7 +96,7 @@ def target_findings(
             else:
                 later.add(component)
     names = [
-        f"{name[:45]} ({year}.{month})" if kind == "integration" else f"{name[:45]} card ({year}.{month})"
+        _format_blocker_label(kind, name, year, month)
         for (kind, name), (year, month) in sorted(blockers.items(), key=lambda item: (item[1], item[0]))[:8]
     ]
     return {

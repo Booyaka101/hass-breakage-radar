@@ -25,6 +25,7 @@ from typing import Any
 from .discovery import (
     IGNORED_DIRECTORIES,
     discover_card_inventory,
+    discover_yaml_inventory,
     read_component_manifest,
 )
 from .rules_engine import (
@@ -41,6 +42,7 @@ from .rules_engine import (
     load_rules,
     looks_minified_js,
     match_js_source,
+    match_yaml_source,
     scan_sources,
     short_sha256,
     sourcemap_comment_target,
@@ -397,7 +399,7 @@ def scan_installed(
     fingerprint = rules_fingerprint(rules_payload, current_version)
     rules = [
         rule for rule in load_rules(rules_payload)
-        if rule.matchable and rule.match.get("type") != "js"
+        if rule.matchable and rule.match.get("type") not in ("js", "yaml")
     ]
 
     domains: dict[str, dict[str, Any]] = {}
@@ -1064,4 +1066,145 @@ def scan_remote_card_tarball(
             if js_telemetry.get("bundle_hashes")
             else {}
         ),
+    }
+
+
+def _scan_one_yaml(
+    relative_path: str,
+    absolute_path: str,
+    rules: list[Any],
+    *,
+    max_bytes: int,
+) -> dict[str, Any]:
+    """Run ``yaml`` rules over one blueprint or config YAML file."""
+    stats = ScanStats()
+    counts: dict[str, Any] = {"file_count_skips": 0, "file_size_skips": 0, "unreadable": 0}
+    findings: list[dict[str, Any]] = []
+    for rel, raw in _read_files(
+        [(absolute_path, relative_path)],
+        max_files=1,
+        max_bytes=max_bytes,
+        counts=counts,
+    ):
+        findings.extend(
+            finding.to_dict()
+            for finding in match_yaml_source(rel, raw, rules, stats)
+        )
+
+    skipped_files = counts["file_count_skips"] + counts["file_size_skips"]
+    unparsed = len(stats.syntax_errors) + counts["unreadable"]
+    reason = ""
+    if findings:
+        status = "affected"
+    elif not rules:
+        status = "unknown"
+        reason = "the index shipped no YAML or blueprint rules"
+    elif unparsed:
+        status = "unknown"
+        reason = "YAML file could not be read as UTF-8"
+    elif skipped_files:
+        status = "unknown"
+        reason = "YAML file exceeded the scan size limit"
+    else:
+        status = "clean"
+
+    return {
+        "status": status,
+        "reason": reason,
+        "findings": findings,
+        "files_scanned": stats.files_scanned,
+        "unparsed_files": unparsed,
+        "unreadable_directories": 0,
+        "skipped_files": skipped_files,
+        "file_count_skips": counts["file_count_skips"],
+        "file_size_skips": counts["file_size_skips"],
+        "source_files": 1,
+        "cached": False,
+        **(
+            {
+                "largest_skipped_file": counts["largest_skipped_file"],
+                "largest_skipped_bytes": counts["largest_skipped_bytes"],
+            }
+            if counts["file_size_skips"] and counts.get("largest_skipped_file")
+            else {}
+        ),
+    }
+
+
+def scan_yaml_files(
+    config_dir: str,
+    rules_payload: list[dict[str, Any]],
+    *,
+    current_version: str,
+    max_files: int = 600,
+    max_bytes: int = 5_000_000,
+    cache: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    """Scan installed Blueprints and local HA YAML files against ``yaml`` rules."""
+    fingerprint = rules_fingerprint(rules_payload, current_version)
+    rules = [
+        rule
+        for rule in load_rules(rules_payload)
+        if rule.matchable and rule.match.get("type") == "yaml"
+    ]
+    inventory = discover_yaml_inventory(config_dir)
+    discovery_incomplete = bool(inventory["discovery_incomplete"])
+    blueprints: dict[str, dict[str, Any]] = {}
+    config_yaml: dict[str, dict[str, Any]] = {}
+    totals = {"files_scanned": 0, "unparsed_files": 0, "skipped_files": 0}
+    cached_items = 0
+
+    for bucket_key, target_map, items in (
+        ("blueprint", blueprints, inventory["blueprints"]),
+        ("config", config_yaml, inventory["config_yaml"]),
+    ):
+        for position, item in enumerate(items):
+            name = item["name"]
+            if position >= max_files:
+                result = {
+                    "status": "unknown",
+                    "reason": f"scan truncated: file-count limit ({max_files}) reached",
+                    "findings": [],
+                    "files_scanned": 0,
+                    "unparsed_files": 0,
+                    "unreadable_directories": 0,
+                    "skipped_files": 1,
+                    "file_count_skips": 1,
+                    "file_size_skips": 0,
+                    "source_files": 1,
+                    "cached": False,
+                }
+            else:
+                sig_files = [(item["path"], name)]
+                result, was_cached = _cached(
+                    cache,
+                    f"{bucket_key}:{name}",
+                    _signature(sig_files, 0, fingerprint, 1, max_bytes),
+                    partial(
+                        _scan_one_yaml,
+                        name,
+                        item["path"],
+                        rules,
+                        max_bytes=max_bytes,
+                    ),
+                    content_sig_files=sig_files,
+                    content_scope=bucket_key,
+                    max_files=1,
+                    max_bytes=max_bytes,
+                )
+                cached_items += was_cached
+            target_map[name] = result
+            for key in totals:
+                totals[key] += result.get(key, 0)
+
+    return {
+        "blueprints": blueprints,
+        "config_yaml": config_yaml,
+        "discovery_incomplete": discovery_incomplete,
+        **totals,
+        "cached_yaml": cached_items,
+        "rules_matchable": len(rules),
+        "rule_ids": sorted(rule.id for rule in rules),
+        "rules_fingerprint": fingerprint,
+        "engine_version": ENGINE_VERSION,
     }

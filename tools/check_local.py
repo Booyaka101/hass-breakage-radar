@@ -205,6 +205,35 @@ def read_manifests(
     return collected
 
 
+def _read_text_candidates(
+    candidates: list[tuple[Path, str]],
+    skipped: dict[str, int],
+    *,
+    prefix: str = "",
+    skip_minified: bool = False,
+) -> list[tuple[str, str]]:
+    """Read UTF-8 text sources under the card/YAML caps."""
+    collected: list[tuple[str, str]] = []
+    for position, (path, name) in enumerate(candidates):
+        if position >= CARD_MAX_FILES:
+            skipped["capped"] += len(candidates) - position
+            break
+        source = _read_bytes(path, skipped, max_bytes=CARD_MAX_BYTES)
+        if source is None:
+            continue
+        try:
+            text = source.decode("utf-8")
+        except UnicodeDecodeError:
+            LOGGER.warning("could not decode %s as UTF-8", path)
+            skipped["undecodable"] += 1
+            continue
+        if skip_minified and looks_minified_js(name, text):
+            skipped["minified"] += 1
+            continue
+        collected.append((prefix + name, text))
+    return collected
+
+
 def read_javascript(
     root: Path, skipped: dict[str, int], *, has_matchers: bool
 ) -> list[tuple[str, str]]:
@@ -223,25 +252,7 @@ def read_javascript(
     if not has_matchers:
         skipped["no_matchers"] += len(candidates)
         return []
-    collected: list[tuple[str, str]] = []
-    for position, (path, name) in enumerate(candidates):
-        if position >= CARD_MAX_FILES:
-            skipped["capped"] += len(candidates) - position
-            break
-        source = _read_bytes(path, skipped, max_bytes=CARD_MAX_BYTES)
-        if source is None:
-            continue
-        try:
-            text = source.decode("utf-8")
-        except UnicodeDecodeError:
-            LOGGER.warning("could not decode %s as UTF-8", path)
-            skipped["undecodable"] += 1
-            continue
-        if looks_minified_js(name, text):
-            skipped["minified"] += 1
-            continue
-        collected.append((prefix + name, text))
-    return collected
+    return _read_text_candidates(candidates, skipped, prefix=prefix, skip_minified=True)
 
 
 def _component_dirs(components: Path) -> list[Path]:
@@ -269,6 +280,27 @@ def _read_bytes(
         return None
 
 
+_IGNORED_YAML_NAMES = frozenset({"secrets.yaml", "secrets.yml"})
+
+
+def read_yaml(
+    root: Path, skipped: dict[str, int], *, has_matchers: bool
+) -> list[tuple[str, str]]:
+    """``(path, text)`` for scannable YAML/Blueprint files below ``root``.
+
+    Skips ``secrets*.yaml`` so credentials are never read into memory.
+    """
+    if not has_matchers:
+        return []
+    candidates = [
+        (path, name)
+        for path, name in _source_files(root, (".yaml", ".yml"), skipped)
+        if path.name.lower() not in _IGNORED_YAML_NAMES
+        and not path.name.lower().startswith("secrets")
+    ]
+    return _read_text_candidates(candidates, skipped)
+
+
 def collect_checkout_sources(
     target: Path, rules: Iterable[Rule]
 ) -> tuple[list[tuple[str, bytes]], list[tuple[str, str]], dict[str, int], Path | None] | None:
@@ -290,7 +322,7 @@ def collect_checkout_sources(
         return None
     else:
         python_sources = read_python(
-            components, skipped, has_matchers=bool(matcher_types - {"js"})
+            components, skipped, has_matchers=bool(matcher_types - {"js", "yaml"})
         )
     js_sources = read_javascript(
         components or target, skipped, has_matchers="js" in matcher_types
@@ -1343,10 +1375,16 @@ def _run_scan_and_filter(
     baseline_counts: Counter[tuple[str, str, str, str]] | None,
     write_baseline_path: Path | None,
     manifest_sources: Iterable[tuple[str, str]] = (),
+    yaml_sources: Iterable[tuple[str, str]] = (),
 ) -> tuple[list[Finding], ScanStats]:
     stats = ScanStats()
     findings = scan_sources(
-        python_sources, js_sources, rules, stats, manifest_sources=manifest_sources
+        python_sources,
+        js_sources,
+        rules,
+        stats,
+        manifest_sources=manifest_sources,
+        yaml_sources=yaml_sources,
     )
     findings, inline_suppressed = filter_inline_ignores(findings, sources_text)
     if inline_suppressed:
@@ -1441,6 +1479,12 @@ def _check(args: argparse.Namespace) -> int:
         else []
     )
     sources_text.update(manifest_sources)
+    has_yaml_matchers = any(
+        rule.match and rule.match.get("type") == "yaml"
+        for rule in rules
+    )
+    yaml_sources = read_yaml(base_dir, skipped, has_matchers=has_yaml_matchers)
+    sources_text.update(yaml_sources)
 
     findings, stats = _run_scan_and_filter(
         python_sources,
@@ -1452,6 +1496,7 @@ def _check(args: argparse.Namespace) -> int:
         baseline_counts=baseline_counts,
         write_baseline_path=args.write_baseline if not args.fix else None,
         manifest_sources=manifest_sources,
+        yaml_sources=yaml_sources,
     )
 
     if args.pr_repo:

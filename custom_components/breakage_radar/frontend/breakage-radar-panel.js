@@ -74,6 +74,16 @@ const NEXT_STEP_LABELS = {
   review_unconfirmed: "Review unconfirmed matches below",
 };
 
+function normalizeKind(rawKind) {
+  return (
+    rawKind === "card"
+    || rawKind === "blueprint"
+    || rawKind === "config"
+  )
+    ? rawKind
+    : "integration";
+}
+
 function escapeHtml(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -314,7 +324,7 @@ class BreakageRadarPanel extends HTMLElement {
     const details = Array.isArray(report.details) ? report.details : [];
     const query = this._filters.search.trim().toLowerCase();
     return details.filter((item) => {
-      const itemKind = item.kind === "card" ? "card" : "integration";
+      const itemKind = normalizeKind(item.kind);
       if (this._filters.kind !== "all" && itemKind !== this._filters.kind) {
         return false;
       }
@@ -347,6 +357,12 @@ class BreakageRadarPanel extends HTMLElement {
   _renderImpactBadges(domain, kind) {
     if (kind === "card") {
       return '<span class="badge badge-muted">Lovelace card</span>';
+    }
+    if (kind === "blueprint") {
+      return '<span class="badge badge-muted">Blueprint</span>';
+    }
+    if (kind === "config") {
+      return '<span class="badge badge-muted">Config YAML</span>';
     }
     const impact = (this._payload?.impact || {})[domain];
     if (!impact) {
@@ -428,9 +444,13 @@ class BreakageRadarPanel extends HTMLElement {
         const rawKind = String(row?.kind || "");
         const kindLabel = rawKind === "cards" || rawKind === "card"
           ? "Card"
-          : rawKind === "integrations" || rawKind === "integration"
-            ? "Integration"
-            : (rawKind || "Component");
+          : rawKind === "blueprints" || rawKind === "blueprint"
+            ? "Blueprint"
+            : rawKind === "config_yaml" || rawKind === "config"
+              ? "Config YAML"
+              : rawKind === "integrations" || rawKind === "integration"
+                ? "Integration"
+                : (rawKind || "Component");
         const gapState = String(row?.state || "not_checked");
         const gapMeta = GAP_STATE_META[gapState] || {
           label: gapState,
@@ -632,7 +652,7 @@ class BreakageRadarPanel extends HTMLElement {
     const rowsHtml = filtered
       .map((item, idx) => {
         const domain = String(item.domain || "");
-        const kind = item.kind === "card" ? "card" : "integration";
+        const kind = normalizeKind(item.kind);
         const itemKey = `${kind}:${domain}`;
         const isCopied = this._copiedKey === itemKey;
         const when = String(item.when || "upcoming");
@@ -1301,9 +1321,11 @@ class BreakageRadarPanel extends HTMLElement {
                   .join("")}
               </select>
               <select id="filter-kind" aria-label="Filter by component type">
-                <option value="all">Integrations &amp; cards</option>
+                <option value="all">All types</option>
                 <option value="integration" ${this._filters.kind === "integration" ? "selected" : ""}>Integrations only</option>
                 <option value="card" ${this._filters.kind === "card" ? "selected" : ""}>Cards only</option>
+                <option value="blueprint" ${this._filters.kind === "blueprint" ? "selected" : ""}>Blueprints only</option>
+                <option value="config" ${this._filters.kind === "config" ? "selected" : ""}>Config YAML only</option>
               </select>
             </div>
             ${
@@ -1456,7 +1478,7 @@ class BreakageRadarPanel extends HTMLElement {
           const idx = Number(btn.getAttribute("data-index"));
           const detail = filtered[idx];
           if (detail) {
-            const kind = detail.kind === "card" ? "card" : "integration";
+            const kind = normalizeKind(detail.kind);
             void this._copyIssueDraft(kind, detail.domain, detail);
           }
         }

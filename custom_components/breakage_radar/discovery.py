@@ -434,3 +434,112 @@ def _manifest_identity(directory: str, fallback: str) -> tuple[str, str]:
     """The manifest domain and version, with the folder as a domain fallback."""
     domain, version, _ = read_component_manifest(directory, fallback)
     return domain, version
+
+
+YAML_EXTENSIONS = (".yaml", ".yml")
+CONFIG_YAML_FILENAMES = (
+    "configuration.yaml",
+    "automations.yaml",
+    "scripts.yaml",
+    "templates.yaml",
+)
+_IGNORED_YAML_BASENAMES = frozenset({"secrets.yaml", "secrets.yml"})
+
+
+def _is_scannable_yaml(name: str) -> bool:
+    low = name.lower()
+    if low in _IGNORED_YAML_BASENAMES or low.startswith("."):
+        return False
+    if low.startswith("secrets") and low.endswith(YAML_EXTENSIONS):
+        return False
+    return low.endswith(YAML_EXTENSIONS)
+
+
+def _walk_yaml_files(directory: str, prefix: str) -> tuple[list[dict[str, str]], bool]:
+    """Collect YAML files under ``directory`` without following symlinks."""
+    entries: list[dict[str, str]] = []
+    incomplete = False
+    if not os.path.isdir(directory):
+        return entries, False
+
+    def _on_error(_err: OSError) -> None:
+        nonlocal incomplete
+        incomplete = True
+
+    for root, dirnames, filenames in os.walk(
+        directory, onerror=_on_error, followlinks=False
+    ):
+        dirnames[:] = sorted(
+            d
+            for d in dirnames
+            if d not in IGNORED_DIRECTORIES
+            and not d.startswith(".")
+            and not os.path.islink(os.path.join(root, d))
+        )
+        rel_root = os.path.relpath(root, directory)
+        for name in sorted(filenames):
+            if not _is_scannable_yaml(name):
+                continue
+            full_path = os.path.join(root, name)
+            try:
+                if os.path.islink(full_path) or not os.path.isfile(full_path):
+                    continue
+            except OSError:
+                incomplete = True
+                continue
+            rel = name if rel_root == "." else os.path.join(rel_root, name)
+            rel_posix = f"{prefix}/{rel.replace(os.sep, '/')}"
+            entries.append(
+                {
+                    "name": rel_posix,
+                    "path": full_path,
+                    "relative_path": rel_posix,
+                }
+            )
+    return entries, incomplete
+
+
+def discover_yaml_inventory(config_dir: str) -> dict[str, Any]:
+    """Discover installed Blueprints and top-level/package YAML files.
+
+    Never reads ``secrets.yaml`` or follows symlinks. Returns relative POSIX
+    paths suitable for caching and reporting without exposing the host root.
+    """
+    blueprints: list[dict[str, str]] = []
+    config_yaml: list[dict[str, str]] = []
+    incomplete = False
+
+    for bp_kind in ("automation", "script"):
+        found, bp_incomplete = _walk_yaml_files(
+            os.path.join(config_dir, "blueprints", bp_kind),
+            f"blueprints/{bp_kind}",
+        )
+        blueprints.extend(found)
+        incomplete = incomplete or bp_incomplete
+
+    for filename in CONFIG_YAML_FILENAMES:
+        candidate = os.path.join(config_dir, filename)
+        try:
+            if not os.path.islink(candidate) and os.path.isfile(candidate):
+                config_yaml.append(
+                    {
+                        "name": filename,
+                        "path": candidate,
+                        "relative_path": filename,
+                    }
+                )
+        except OSError:
+            incomplete = True
+
+    pkg_found, pkg_incomplete = _walk_yaml_files(
+        os.path.join(config_dir, "packages"),
+        "packages",
+    )
+    config_yaml.extend(pkg_found)
+    incomplete = incomplete or pkg_incomplete
+
+    return {
+        "blueprints": sorted(blueprints, key=lambda item: item["name"]),
+        "config_yaml": sorted(config_yaml, key=lambda item: item["name"]),
+        "discovery_incomplete": incomplete,
+    }

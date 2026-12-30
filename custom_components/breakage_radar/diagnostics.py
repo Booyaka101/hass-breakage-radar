@@ -89,6 +89,15 @@ async def async_get_config_entry_diagnostics(
             "not_analysed": report.get("cards_not_analysed"),
             "not_analysed_reasons": report.get("cards_not_analysed_reasons"),
         },
+        "yaml": {
+            "blueprints_scanned": report.get("blueprints_installed_count", 0),
+            "config_files_scanned": report.get("config_yaml_installed_count", 0),
+            "files_scanned": report.get("yaml_files_scanned", 0),
+            "unparsed_files": report.get("yaml_unparsed_files", 0),
+            "skipped_files": report.get("yaml_skipped_files", 0),
+            "affected_blueprints": report.get("affected_blueprints", []),
+            "affected_config_yaml": report.get("affected_config_yaml", []),
+        },
         "schedule": report.get("schedule"),
         # Every finding, with the message and links the sensor has to leave out.
         "findings": report.get("details"),

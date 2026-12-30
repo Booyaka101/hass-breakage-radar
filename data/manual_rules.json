@@ -1140,6 +1140,174 @@
       "confidence": "info",
       "surface": "frontend",
       "matchable": false
+    },
+    {
+      "id": "yaml-netatmo-deprecated-webhook-service",
+      "kind": "yaml",
+      "symbol": "netatmo.register_webhook / netatmo.unregister_webhook",
+      "message": "Calls the deprecated netatmo.register_webhook or netatmo.unregister_webhook action, scheduled for removal in Home Assistant Core 2027.2. Remove these calls and let Home Assistant manage Netatmo webhooks automatically.",
+      "breaks_in": "2027.2",
+      "source": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/netatmo/services.py#L29",
+      "origin": "manual",
+      "confidence": "high",
+      "surface": "yaml",
+      "match": {
+        "type": "yaml",
+        "pattern": "action",
+        "tokens": [
+          "netatmo.register_webhook",
+          "netatmo.unregister_webhook"
+        ]
+      }
+    },
+    {
+      "id": "yaml-device-tracker-see-action",
+      "kind": "yaml",
+      "symbol": "device_tracker.see",
+      "message": "Calls device_tracker.see, which is part of the legacy device tracker API scheduled for removal in Home Assistant Core 2027.5. Migrate to a trigger-based template device tracker or a modern TrackerEntity integration.",
+      "breaks_in": "2027.5",
+      "source": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/device_tracker/legacy.py#L241",
+      "origin": "manual",
+      "confidence": "high",
+      "surface": "yaml",
+      "replacement": "template device_tracker",
+      "match": {
+        "type": "yaml",
+        "pattern": "action",
+        "tokens": ["device_tracker.see"]
+      }
+    },
+    {
+      "id": "yaml-remember-the-milk-action",
+      "kind": "yaml",
+      "symbol": "remember_the_milk.*_create_task / *_complete_task",
+      "message": "Calls a deprecated Remember The Milk account action, scheduled for removal in Home Assistant Core 2027.5. Migrate to todo.add_item or todo.update_item.",
+      "breaks_in": "2027.5",
+      "source": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/remember_the_milk/entity.py#L40",
+      "origin": "manual",
+      "confidence": "high",
+      "surface": "yaml",
+      "replacement": "todo.add_item / todo.update_item",
+      "match": {
+        "type": "yaml",
+        "pattern": "action",
+        "token_patterns": ["remember_the_milk\\.[a-z0-9_]+_(?:create|complete)_task"]
+      }
+    },
+    {
+      "id": "yaml-zwave-js-ping-action",
+      "kind": "yaml",
+      "symbol": "zwave_js.ping",
+      "message": "Calls the deprecated zwave_js.ping action, scheduled for removal in Home Assistant Core 2027.6. Use button.press targeting the device's ping button entity instead.",
+      "breaks_in": "2027.6",
+      "source": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/services.py#L961",
+      "origin": "manual",
+      "confidence": "high",
+      "surface": "yaml",
+      "replacement": "button.press",
+      "match": {
+        "type": "yaml",
+        "pattern": "action",
+        "tokens": ["zwave_js.ping"]
+      }
+    },
+    {
+      "id": "yaml-izone-deprecated-airflow-action",
+      "kind": "yaml",
+      "symbol": "izone.airflow_min / izone.airflow_max",
+      "message": "Calls the deprecated izone.airflow_min or izone.airflow_max action, scheduled for removal in Home Assistant Core 2027.6. Use the damper number entities instead.",
+      "breaks_in": "2027.6",
+      "source": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/izone/services.py#L43",
+      "origin": "manual",
+      "confidence": "high",
+      "surface": "yaml",
+      "replacement": "number.set_value (damper entities)",
+      "match": {
+        "type": "yaml",
+        "pattern": "action",
+        "tokens": [
+          "izone.airflow_min",
+          "izone.airflow_max"
+        ]
+      }
+    },
+    {
+      "id": "yaml-synology-dsm-deprecated-action",
+      "kind": "yaml",
+      "symbol": "synology_dsm.reboot / synology_dsm.shutdown",
+      "message": "Calls the deprecated synology_dsm.reboot or synology_dsm.shutdown action, scheduled for removal in Home Assistant Core 2027.6. Use button.press targeting the NAS reboot or shutdown button entity instead.",
+      "breaks_in": "2027.6",
+      "source": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/synology_dsm/services.py#L72",
+      "origin": "manual",
+      "confidence": "high",
+      "surface": "yaml",
+      "replacement": "button.press",
+      "match": {
+        "type": "yaml",
+        "pattern": "action",
+        "tokens": [
+          "synology_dsm.reboot",
+          "synology_dsm.shutdown"
+        ]
+      }
+    },
+    {
+      "id": "yaml-light-white-brightness",
+      "kind": "yaml",
+      "symbol": "light.turn_on(white=<brightness>)",
+      "message": "Passes a brightness value to the white parameter of light.turn_on instead of white: true. Passing a numeric brightness to white is scheduled for removal in Home Assistant Core 2027.7; use white: true together with brightness or brightness_pct.",
+      "breaks_in": "2027.7",
+      "source": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/light/services.py#L44",
+      "origin": "manual",
+      "confidence": "medium",
+      "surface": "yaml",
+      "replacement": "white: true + brightness",
+      "match": {
+        "type": "yaml",
+        "pattern": "action_param",
+        "action": "light.turn_on",
+        "param": "white",
+        "allow_values": ["true", "yes", "on", "null", "~", ""]
+      }
+    },
+    {
+      "id": "yaml-smartthings-button-event",
+      "kind": "yaml",
+      "symbol": "smartthings.button",
+      "message": "Listens for the deprecated smartthings.button event on the event bus, scheduled for removal in Home Assistant Core 2027.7. Migrate triggers to the SmartThings button event entity instead.",
+      "breaks_in": "2027.7",
+      "source": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/smartthings/__init__.py#L377",
+      "origin": "manual",
+      "confidence": "high",
+      "surface": "yaml",
+      "replacement": "event entity trigger",
+      "match": {
+        "type": "yaml",
+        "pattern": "event_type",
+        "tokens": ["smartthings.button"]
+      }
+    },
+    {
+      "id": "yaml-vallox-deprecated-action",
+      "kind": "yaml",
+      "symbol": "vallox.set_profile / set_profile_fan_speed_*",
+      "message": "Calls a deprecated Vallox profile or fan-speed action, scheduled for removal in Home Assistant Core 2027.7. Migrate to vallox.set_preset_mode_with_duration or the Vallox fan/number entities.",
+      "breaks_in": "2027.7",
+      "source": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/vallox/services.py#L111",
+      "origin": "manual",
+      "confidence": "high",
+      "surface": "yaml",
+      "replacement": "vallox.set_preset_mode_with_duration",
+      "match": {
+        "type": "yaml",
+        "pattern": "action",
+        "tokens": [
+          "vallox.set_profile_fan_speed_home",
+          "vallox.set_profile_fan_speed_away",
+          "vallox.set_profile_fan_speed_boost",
+          "vallox.set_profile"
+        ]
+      }
     }
   ]
 }
