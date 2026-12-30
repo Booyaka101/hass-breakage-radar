@@ -380,3 +380,55 @@ def test_check_local_read_yaml_skips_secrets(tmp_path: Path):
     }
     collected = read_yaml(tmp_path, skipped, has_matchers=True)
     assert [name for name, _ in collected] == ["automations.yaml"]
+
+
+def test_public_blueprint_catalog_scan_and_board(manual_yaml_rules_raw: list[dict], manual_yaml_rules: list[Rule]):
+    import io
+    import tarfile
+
+    from tools.build_index import build_payload, render_html, validate_index
+    from tools.catalog import merge_extra_repositories
+    from tools.common import load_blueprints
+    from tools.scan import iter_yaml, scan_repo
+
+    records = load_blueprints()
+    assert len(records) >= 10
+    assert all(r["category"] == "blueprint" and "/" in r["full_name"] for r in records)
+
+    merged, added = merge_extra_repositories([], records[:2], source="blueprint")
+    assert added == 2
+    assert merged[0]["category"] == "blueprint"
+    assert merged[0]["domain"] is None
+    assert merged[0]["source"] == "blueprint"
+    assert merged[0]["stargazers_count"] == records[0]["stargazers_count"]
+
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as archive:
+        for path, body in (
+            ("repo-main/blueprints/automation/ping.yaml", b"actions:\n  - action: zwave_js.ping\n"),
+            ("repo-main/secrets.yaml", b"action: device_tracker.see\n"),
+            ("repo-main/.github/workflows/ci.yml", b"action: device_tracker.see\n"),
+            ("repo-main/tests/fixture.yaml", b"action: device_tracker.see\n"),
+        ):
+            info = tarfile.TarInfo(name=path)
+            info.size = len(body)
+            archive.addfile(info, io.BytesIO(body))
+    tarball = buf.getvalue()
+
+    assert [name for name, _ in iter_yaml(tarball)] == ["blueprints/automation/ping.yaml"]
+    entry = {"full_name": "example/bp-pack", "category": "blueprint", "stargazers_count": 42}
+    rec, found = scan_repo(entry, manual_yaml_rules, fetched=(tarball, "refs/heads/main"))
+    assert rec["category"] == "blueprint"
+    assert rec["status"] == "scanned"
+    assert [f.rule_id for f in found] == ["yaml-zwave-js-ping-action"]
+
+    rules_doc = {"core_version": "2027.1", "core_ref": "dev", "rules": manual_yaml_rules_raw, "counts": {}}
+    catalog_doc = {"integrations": [entry], "counts": {"total": 1, "hacs": 0, "extra": 0}}
+    findings_doc = {"repos": {"example/bp-pack": rec}}
+    payload = build_payload(rules_doc, findings_doc, catalog_doc, now="2026-12-30T00:00:00+00:00")
+    assert validate_index(payload) == []
+    assert payload["coverage"]["by_category"]["blueprint"]["affected"] == 1
+    board_html = render_html(payload)
+    assert "affected blueprints" in board_html
+    assert '<option value="blueprint">Blueprints only</option>' in board_html
+    assert '<span class="cat">blueprint</span>' in board_html
