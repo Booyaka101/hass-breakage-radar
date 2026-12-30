@@ -1,27 +1,27 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-29T03:29:40Z",
+  "generated_utc": "2026-12-30T03:22:40Z",
   "core_ref": "dev",
   "core_version": "2027.1",
   "latest_release": "2026.12",
   "rc_release": null,
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "2fd08aca5ad3dbd802578684ca32522f3363ca2ac79759c34ab3841c055760a1",
+  "core_tarball_sha256": "54cee4fc5c0dfe3fda296bb5b591f29fd605a61c5c8ef1ae071b6c4f4ab4576a",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 676,
+    "total": 675,
     "future": 630,
     "matchable_future": 525,
-    "core_files_scanned": 11365,
+    "core_files_scanned": 11390,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
     "retained": 16,
     "from_core_ast": 589,
     "from_manual": 61,
-    "from_blog": 26
+    "from_blog": 25
   },
   "unparsed_core_files": [],
   "discarded_markers": [
@@ -29,7 +29,7 @@
       "symbol": "one",
       "reason": "not_a_keyword",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:4152"
+      "source": "homeassistant/helpers/device_registry.py:4154"
     }
   ],
   "rules": [
@@ -150,13 +150,13 @@
       "symbol": "ConfigEntries.async_update_issues",
       "message": "Home Assistant raises a repair issue, and the configuration it reports stops working in Home Assistant 2025.11.",
       "breaks_in": "2025.11",
-      "source": "homeassistant/config_entries.py:3524",
+      "source": "homeassistant/config_entries.py:3525",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3524"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3525"
     },
     {
       "id": "core-prose-chatlog-async-update-llm-data",
@@ -620,18 +620,6 @@
       "expired": true
     },
     {
-      "id": "blog-media-player-standby-state-deprecated-2026.8",
-      "kind": "prose",
-      "symbol": "media player standby state deprecated",
-      "message": "The media player state MediaPlayerState.STANDBY has been deprecated as decided in home-assistant/architecture#799 and will be removed in Home Assistant Core 2026.8.",
-      "breaks_in": "2026.8",
-      "source": "https://contributors.home-assistant.io/blog/2025/07/16/media-player-standby-state-deprecated/",
-      "origin": "blog",
-      "confidence": "info",
-      "matchable": false,
-      "expired": true
-    },
-    {
       "id": "blog-updated-pattern-for-helpers-linking-to-devices-2026.8",
       "kind": "prose",
       "symbol": "updated pattern for helpers linking to devices",
@@ -971,7 +959,7 @@
           "aiodiscover": "3.3.2",
           "aiodns": "4.0.4",
           "aiogithubapi": "26.0.0",
-          "aiohasupervisor": "0.11.0",
+          "aiohasupervisor": "0.12.0",
           "aiohttp": "3.14.5",
           "aiohttp-asyncmdnsresolver": "0.2.0",
           "aiohttp-cors": "0.8.1",
@@ -1071,7 +1059,7 @@
           "sqlalchemy": "2.1.10",
           "standard-aifc": "3.13.0",
           "standard-telnetlib": "3.13.0",
-          "truststore": "0.10.4",
+          "truststore": "0.10.5",
           "typing": "1000000000.0.0",
           "ulid-transform": "2.2.9",
           "uuid": "1000000000.0.0",
@@ -1136,7 +1124,7 @@
       "symbol": "async_generate_entity_id",
       "message": "calls `entity_registry.async_generate_entity_id`, which is deprecated and will be removed in Home Assistant 2027.2; use `entity_registry.async_get_available_entity_id` instead",
       "breaks_in": "2027.2",
-      "source": "homeassistant/helpers/entity_registry.py:1487",
+      "source": "homeassistant/helpers/entity_registry.py:1488",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -1151,7 +1139,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity_registry.py#L1487"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity_registry.py#L1488"
     },
     {
       "id": "core-call-async-render-no-api-prompt",
@@ -1159,7 +1147,7 @@
       "symbol": "async_render_no_api_prompt",
       "message": "uses `async_render_no_api_prompt`, deprecated and removed in Home Assistant 2027.2. Use `an empty string` instead.",
       "breaks_in": "2027.2",
-      "source": "homeassistant/helpers/llm.py:61",
+      "source": "homeassistant/helpers/llm.py:66",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -1175,7 +1163,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/llm.py#L61"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/llm.py#L66"
     },
     {
       "id": "core-issue-aqualogic-deprecated-yaml-2027.2",
@@ -2216,13 +2204,13 @@
       "symbol": "deprecated_yaml",
       "message": "`ubus` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.5.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/components/ubus/device_tracker.py:86",
+      "source": "homeassistant/components/ubus/device_tracker.py:90",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ubus/device_tracker.py#L86"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/ubus/device_tracker.py#L90"
     },
     {
       "id": "core-prose-calls-without-passing-a-step-id",
@@ -2513,13 +2501,13 @@
       "symbol": "deprecated_yaml",
       "message": "`google_wifi` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.6.",
       "breaks_in": "2027.6",
-      "source": "homeassistant/components/google_wifi/sensor.py:158",
+      "source": "homeassistant/components/google_wifi/sensor.py:157",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/google_wifi/sensor.py#L158"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/google_wifi/sensor.py#L157"
     },
     {
       "id": "core-issue-hlk-sw16-deprecated-yaml-2027.6",
@@ -3007,13 +2995,13 @@
       "symbol": "_async_check_deprecated_mains_disconnected_repair._async_do_check",
       "message": "`zwave_js` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
       "breaks_in": "2027.7",
-      "source": "homeassistant/components/zwave_js/binary_sensor.py:428",
+      "source": "homeassistant/components/zwave_js/binary_sensor.py:427",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L428"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L427"
     },
     {
       "id": "device-tracker-battery-level",
@@ -3481,13 +3469,13 @@
       "symbol": "assigns an existing device to a different config subentry, by calling `async_get...",
       "message": "assigns an existing device to a different config subentry, by calling `async_get_or_create` or by adding entities from several subentries that share a device; this silently moves the device. A device belongs to one subentry - keep a shared device in a single subentry, or move it with `async_update_device`",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:2843",
+      "source": "homeassistant/helpers/device_registry.py:2845",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L2843"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L2845"
     },
     {
       "id": "core-prose-attempts-to-attach-a-device-to-an-entity",
@@ -3509,13 +3497,13 @@
       "symbol": "calls `device_registry.async_update_device` with one of `add_config_entry_id`, `...",
       "message": "calls `device_registry.async_update_device` with one of `add_config_entry_id`, `add_config_subentry_id`, `remove_config_entry_id` or `remove_config_subentry_id`; a device now belongs to a single config entry and subentry. Move a device with `new_config_entry_id` and/or `new_config_subentry_id`, or remove it with `async_remove_device`",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:4152",
+      "source": "homeassistant/helpers/device_registry.py:4154",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L4152"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L4154"
     },
     {
       "id": "core-prose-passes-home-assistant-start-to-async-initialize-triggers-which-is-deprecate",
@@ -3537,13 +3525,13 @@
       "symbol": "passes the id of a pre-migration composite device {...} as `via_device_id`; pass...",
       "message": "passes the id of a pre-migration composite device {...} as `via_device_id`; pass the id of a single device instead, e.g. one returned by async_get_device_by_identifier",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:2485",
+      "source": "homeassistant/helpers/device_registry.py:2487",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L2485"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L2487"
     },
     {
       "id": "core-prose-sets-disabled-by-to-deviceentrydisabler-config-entry-the-enabled-config-en",
@@ -3551,13 +3539,13 @@
       "symbol": "sets disabled_by to DeviceEntryDisabler.CONFIG_ENTRY {...} the enabled config en...",
       "message": "sets disabled_by to DeviceEntryDisabler.CONFIG_ENTRY {...} the enabled config entry {...}",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:3764",
+      "source": "homeassistant/helpers/device_registry.py:3766",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 2,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3764"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3766"
     },
     {
       "id": "core-prose-sets-disabled-by-to-deviceentrydisabler-device-enabled",
@@ -3565,13 +3553,13 @@
       "symbol": "sets disabled_by to DeviceEntryDisabler.DEVICE {...} enabled",
       "message": "sets disabled_by to DeviceEntryDisabler.DEVICE {...} enabled",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:3965",
+      "source": "homeassistant/helpers/device_registry.py:3967",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3965"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3967"
     },
     {
       "id": "core-prose-sets-disabled-by-to-none-disabled",
@@ -3579,13 +3567,13 @@
       "symbol": "sets disabled_by to None {...} disabled",
       "message": "sets disabled_by to None {...} disabled",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:3978",
+      "source": "homeassistant/helpers/device_registry.py:3980",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3978"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3980"
     },
     {
       "id": "core-prose-sets-disabled-by-to-none-the-disabled-config-entry",
@@ -3593,13 +3581,13 @@
       "symbol": "sets disabled_by to None {...} the disabled config entry {...}",
       "message": "sets disabled_by to None {...} the disabled config entry {...}",
       "breaks_in": "2027.8",
-      "source": "homeassistant/helpers/device_registry.py:3753",
+      "source": "homeassistant/helpers/device_registry.py:3755",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 2,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3753"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L3755"
     },
     {
       "id": "device-info-via-device",
@@ -3773,7 +3761,7 @@
       "symbol": "async_is_composite_device_id",
       "message": "calls `device_registry.async_is_composite_device_id`, which is deprecated; use `async_get` with `include_composite_devices=False` instead - a composite device id resolves with `async_get(device_id)` but not with `async_get(device_id, include_composite_devices=False)`",
       "breaks_in": "2027.9",
-      "source": "homeassistant/helpers/device_registry.py:2456",
+      "source": "homeassistant/helpers/device_registry.py:2458",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -3788,7 +3776,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L2456"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L2458"
     },
     {
       "id": "core-call-async-update-device-merge-connections",
@@ -3796,7 +3784,7 @@
       "symbol": "async_update_device(merge_connections=...)",
       "message": "calls `device_registry.async_update_device` with `merge_connections` or `merge_identifiers`; these only add to the device's existing connections or identifiers. Pass the full set as `new_connections` or `new_identifiers` instead",
       "breaks_in": "2027.9",
-      "source": "homeassistant/helpers/device_registry.py:4164",
+      "source": "homeassistant/helpers/device_registry.py:4166",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -3814,7 +3802,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L4164"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L4166"
     },
     {
       "id": "core-prose-accesses-childdeviceentry-which-does-not-exist-on-child-devices",
@@ -3822,13 +3810,13 @@
       "symbol": "accesses ChildDeviceEntry.{...}, which does not exist on child devices",
       "message": "accesses ChildDeviceEntry.{...}, which does not exist on child devices",
       "breaks_in": "2027.9",
-      "source": "homeassistant/helpers/device_registry.py:938",
+      "source": "homeassistant/helpers/device_registry.py:939",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L938"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/device_registry.py#L939"
     },
     {
       "id": "device-info-created-at",
@@ -4838,13 +4826,13 @@
       "symbol": "returns a JSON object from a tool, which is deprecated; return a ToolResult inst...",
       "message": "returns a JSON object from a tool, which is deprecated; return a ToolResult instead",
       "breaks_in": "2027.11",
-      "source": "homeassistant/helpers/llm.py:284",
+      "source": "homeassistant/helpers/llm.py:289",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/llm.py#L284"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/llm.py#L289"
     },
     {
       "id": "core-prose-sets-tool-result-on-a-tool-result-delta-which-is-deprecated-set-result-to",
@@ -14867,5 +14855,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-29T03:30:10Z"
+  "blog_merged_utc": "2026-12-30T03:23:03Z"
 }

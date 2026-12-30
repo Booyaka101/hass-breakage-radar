@@ -1,10 +1,10 @@
 {
  "schema": 1,
- "generated_utc": "2026-12-29T03:56:28Z",
+ "generated_utc": "2026-12-30T03:44:41Z",
  "core_version": "2027.1",
  "pending_floor": "2027.1",
  "pending_floor_source": "pypi",
- "rules_count": 46,
+ "rules_count": 45,
  "rules": [
   {
    "id": "core-issue-kitchen-sink-out-of-blinker-fluid-2023.1",
@@ -123,13 +123,13 @@
    "symbol": "ConfigEntries.async_update_issues",
    "message": "Home Assistant raises a repair issue, and the configuration it reports stops working in Home Assistant 2025.11.",
    "breaks_in": "2025.11",
-   "source": "homeassistant/config_entries.py:3524",
+   "source": "homeassistant/config_entries.py:3525",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": false,
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3524"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3525"
   },
   {
    "id": "core-prose-chatlog-async-update-llm-data",
@@ -590,18 +590,6 @@
     "minified_safe": true
    },
    "matchable": true,
-   "expired": true
-  },
-  {
-   "id": "blog-media-player-standby-state-deprecated-2026.8",
-   "kind": "prose",
-   "symbol": "media player standby state deprecated",
-   "message": "The media player state MediaPlayerState.STANDBY has been deprecated as decided in home-assistant/architecture#799 and will be removed in Home Assistant Core 2026.8.",
-   "breaks_in": "2026.8",
-   "source": "https://contributors.home-assistant.io/blog/2025/07/16/media-player-standby-state-deprecated/",
-   "origin": "blog",
-   "confidence": "info",
-   "matchable": false,
    "expired": true
   },
   {
