@@ -43,7 +43,7 @@ from .schedule import describe_when, release_estimated_date  # noqa: F401
 #: An upstream issue title as a Repairs card shows it. The crawler stores the
 #: whole one, because that is what it scores relevance on.
 REPORT_TITLE_CHARS = 140
-PYTHON_MATCHER_TYPES = MATCHER_TYPES - {"js"}
+PYTHON_MATCHER_TYPES = MATCHER_TYPES - {"js", "yaml"}
 
 
 def _index_by_domain(index: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -212,6 +212,7 @@ def build_report(
     snoozed_domains: Mapping[str, str] | None = None,
     cards: Iterable[str] = (),
     local_card_scan: dict[str, Any] | None = None,
+    local_yaml_scan: dict[str, Any] | None = None,
     preview_target: str = "",
     unavailable_scans: Collection[str] = (),
     available_updates: Mapping[str, str] | None = None,
@@ -369,6 +370,12 @@ def build_report(
     broken_now_cards: dict[str, str] = {}
     imminent_cards: dict[str, dict[str, Any]] = {}
     card_reasons: dict[str, str] = {}
+    affected_blueprints: list[str] = []
+    affected_config_yaml: list[str] = []
+    broken_now_blueprints: dict[str, str] = {}
+    imminent_blueprints: dict[str, dict[str, Any]] = {}
+    broken_now_config_yaml: dict[str, str] = {}
+    imminent_config_yaml: dict[str, dict[str, Any]] = {}
     outdated_integrations: dict[str, str] = {}
     outdated_cards: dict[str, str] = {}
     updates_map = {
@@ -443,6 +450,12 @@ def build_report(
         if kind == "card":
             affected_names = affected_cards
             broken_bucket, imminent_bucket = broken_now_cards, imminent_cards
+        elif kind == "blueprint":
+            affected_names = affected_blueprints
+            broken_bucket, imminent_bucket = broken_now_blueprints, imminent_blueprints
+        elif kind == "config":
+            affected_names = affected_config_yaml
+            broken_bucket, imminent_bucket = broken_now_config_yaml, imminent_config_yaml
         else:
             affected_names = affected
             broken_bucket, imminent_bucket = broken_now, imminent
@@ -505,6 +518,8 @@ def build_report(
                     local_versions.get(domain, installed_version)
                     if kind == "integration"
                     else str((cards_scanned_locally.get(domain) or {}).get("remote_ref") or "")
+                    if kind == "card"
+                    else ""
                 )
             release_hint = {**candidate, "symbol": rule.get("symbol") or symbol or ""} if (
                 candidate and not uncertainty
@@ -534,19 +549,20 @@ def build_report(
                 ):
                     # What the notification needs to point somewhere useful.
                     link_ranks[link_key] = link_rank
-                    target_links = card_links if kind == "card" else links
-                    target_links[domain] = {
-                        "repository": (entry or {}).get("full_name", ""),
-                        "repo_url": (entry or {}).get("repo_url", ""),
-                        "symbol": symbol,
-                        # source can be a bare "file.py:418" reference.
-                        "learn_more": rule.get("source_url") or rule.get("source") or "",
-                        "archived": bool(upstream.get("archived")),
-                        "issues_enabled": upstream.get("issues_enabled"),
-                        "report": upstream_report,
-                        **({"release_hint": release_hint} if release_hint else {}),
-                        **({"available_update_version": avail_update} if avail_update else {}),
-                    }
+                    if kind in ("integration", "card"):
+                        target_links = card_links if kind == "card" else links
+                        target_links[domain] = {
+                            "repository": (entry or {}).get("full_name", ""),
+                            "repo_url": (entry or {}).get("repo_url", ""),
+                            "symbol": symbol,
+                            # source can be a bare "file.py:418" reference.
+                            "learn_more": rule.get("source_url") or rule.get("source") or "",
+                            "archived": bool(upstream.get("archived")),
+                            "issues_enabled": upstream.get("issues_enabled"),
+                            "report": upstream_report,
+                            **({"release_hint": release_hint} if release_hint else {}),
+                            **({"available_update_version": avail_update} if avail_update else {}),
+                        }
             detail = {
                 "domain": domain,
                 "kind": kind,
@@ -784,6 +800,27 @@ def build_report(
                     if card in card_hash_statuses and repo_full_name and card_key in ambiguous_cards:
                         resolved_card_matches.add(card_key)
 
+    yaml_scan_reason = _outdated_reason("yaml", local_yaml_scan)
+    yaml_blueprints = (local_yaml_scan or {}).get("blueprints") or {}
+    yaml_config_files = (local_yaml_scan or {}).get("config_yaml") or {}
+    yaml_rules_matchable = int((local_yaml_scan or {}).get("rules_matchable") or 0)
+    for yaml_kind, yaml_bucket in (
+        ("blueprint", yaml_blueprints),
+        ("config", yaml_config_files),
+    ):
+        for name in sorted(yaml_bucket):
+            local_res = yaml_bucket.get(name) or {}
+            findings = local_res.get("findings") or []
+            if findings:
+                _add_details(
+                    name,
+                    findings,
+                    "local",
+                    None,
+                    kind=yaml_kind,
+                    outdated_reason=yaml_scan_reason,
+                )
+
     details.sort(
         key=lambda d: (bool(d.get("uncertainty")), parse_version(d["breaks_in"]), d["domain"], d["file"], d["line"])
     )
@@ -794,6 +831,10 @@ def build_report(
         imminent.pop(name, None)
     for name in broken_now_cards:
         imminent_cards.pop(name, None)
+    for name in broken_now_blueprints:
+        imminent_blueprints.pop(name, None)
+    for name in broken_now_config_yaml:
+        imminent_config_yaml.pop(name, None)
 
     # A wide window on a system with many affected integrations would other-
     # wise raise a notification for each one. Keep the nearest few; the rest
@@ -842,6 +883,33 @@ def build_report(
         for rule in unsupported_rules
     ) if valid_target(preview_target) else 0
 
+    scan_coverage: dict[str, Any] = {
+        "integrations": _scan_coverage(
+            local_scan, "domains", installed, affected_by_domain.keys() | clean_domains,
+            outdated=outdated_integrations,
+        ),
+        "cards": _scan_coverage(
+            local_card_scan, "cards", installed_cards,
+            ((affected_by_card.keys() | index_clean_cards) - mismatched_repo_cards) | resolved_card_matches,
+            ambiguous_cards - resolved_card_matches,
+            zero_file_cards - mismatched_repo_cards,
+            outdated=outdated_cards,
+            unverified_matches=unverified_cards - affected_by_card.keys() - index_clean_cards - resolved_card_matches - zero_file_cards - mismatched_repo_cards,
+            hash_statuses=card_hash_statuses,
+        ),
+    }
+    if local_yaml_scan is not None and (
+        yaml_rules_matchable > 0 or affected_blueprints or affected_config_yaml
+    ):
+        if yaml_blueprints:
+            scan_coverage["blueprints"] = _scan_coverage(
+                local_yaml_scan, "blueprints", yaml_blueprints.keys(), set(),
+            )
+        if yaml_config_files:
+            scan_coverage["config_yaml"] = _scan_coverage(
+                local_yaml_scan, "config_yaml", yaml_config_files.keys(), set(),
+            )
+
     return {
         "affected_count": len(affected),
         "affected_domains": affected,
@@ -867,6 +935,17 @@ def build_report(
         "summarised_cards": sorted(
             set(affected_cards) - set(broken_now_cards) - set(imminent_cards)
         ),
+        "blueprints_installed_count": len(yaml_blueprints),
+        "affected_blueprints": affected_blueprints,
+        "broken_now_blueprints": broken_now_blueprints,
+        "imminent_blueprints": imminent_blueprints,
+        "config_yaml_installed_count": len(yaml_config_files),
+        "affected_config_yaml": affected_config_yaml,
+        "broken_now_config_yaml": broken_now_config_yaml,
+        "imminent_config_yaml": imminent_config_yaml,
+        "yaml_files_scanned": (local_yaml_scan or {}).get("files_scanned", 0),
+        "yaml_unparsed_files": (local_yaml_scan or {}).get("unparsed_files", 0),
+        "yaml_skipped_files": (local_yaml_scan or {}).get("skipped_files", 0),
         "links": card_links | links,
         "card_links": card_links,
         "schedule": schedule,
@@ -885,21 +964,7 @@ def build_report(
         "card_skipped_files": (local_card_scan or {}).get("skipped_files", 0),
         "skipped_minified_files": (local_card_scan or {}).get("skipped_minified", 0),
         "skipped_compressed_files": (local_card_scan or {}).get("skipped_compressed", 0),
-        "scan_coverage": {
-            "integrations": _scan_coverage(
-                local_scan, "domains", installed, affected_by_domain.keys() | clean_domains,
-                outdated=outdated_integrations,
-            ),
-            "cards": _scan_coverage(
-                local_card_scan, "cards", installed_cards,
-                ((affected_by_card.keys() | index_clean_cards) - mismatched_repo_cards) | resolved_card_matches,
-                ambiguous_cards - resolved_card_matches,
-                zero_file_cards - mismatched_repo_cards,
-                outdated=outdated_cards,
-                unverified_matches=unverified_cards - affected_by_card.keys() - index_clean_cards - resolved_card_matches - zero_file_cards - mismatched_repo_cards,
-                hash_statuses=card_hash_statuses,
-            ),
-        },
+        "scan_coverage": scan_coverage,
         "installed_versions": installed,
         "local_scan_enabled": local_scan is not None,
         "index_generated_utc": index.get("generated_utc", ""),

@@ -44,6 +44,7 @@ from .scanner import (
     scan_cards,
     scan_installed,
     scan_remote_card_tarball,
+    scan_yaml_files,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -224,7 +225,11 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             log_correlator if log_correlator is not None else RuntimeLogCorrelator()
         )
         self.last_error: str | None = None
-        self.scan_errors: dict[str, str | None] = {"integrations": None, "cards": None}
+        self.scan_errors: dict[str, str | None] = {
+            "integrations": None,
+            "cards": None,
+            "yaml": None,
+        }
         self._index: dict[str, Any] | None = None
         #: ``domain -> (signature, result)``; lets the 12-hourly refresh skip
         #: re-parsing any integration whose files and rules have not changed.
@@ -233,6 +238,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         #: async_run_local_scan (and issue #1) for why.
         self._local_scan: dict[str, Any] | None = None
         self._card_scan: dict[str, Any] | None = None
+        self._yaml_scan: dict[str, Any] | None = None
         self._installed: dict[str, str] = {}
         self._cards: list[str] = []
         self._card_repositories: dict[str, dict[str, str]] = {}
@@ -692,6 +698,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             snoozed_domains=self.snoozed_domains,
             cards=self._cards,
             local_card_scan=self._card_scan,
+            local_yaml_scan=self._yaml_scan,
             preview_target=preview_target_override or self.preview_target or next_stable(current_version),
             unavailable_scans={kind for kind, error in self.scan_errors.items() if error},
             available_updates=self._available_updates,
@@ -819,6 +826,18 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         "completed_utc": datetime.now(UTC).isoformat(),
                         "index_generated_utc": index.get("generated_utc"),
                     }
+                yaml_scan = await self.hass.async_add_executor_job(
+                    self._scan_local_yaml,
+                    self.hass.config.path("."),
+                    index,
+                    current_version,
+                )
+                if yaml_scan is not None:
+                    self._yaml_scan = {
+                        **yaml_scan,
+                        "completed_utc": datetime.now(UTC).isoformat(),
+                        "index_generated_utc": index.get("generated_utc"),
+                    }
                 scanned_versions = (scan or {}).get("manifest_versions", discovered_versions)
                 if scan is not None:
                     self._local_scan = {
@@ -860,6 +879,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         set(scan.get("domains", ()))
                         | {f"card:{name}" for name in card_scan.get("cards", ())}
                         | {f"remote_card:{name}" for name in card_scan.get("cards", ())}
+                        | {f"blueprint:{name}" for name in (yaml_scan or {}).get("blueprints", ())}
+                        | {f"config:{name}" for name in (yaml_scan or {}).get("config_yaml", ())}
                     )
                     for stale_key in list(self._scan_cache.keys() - live_keys):
                         self._scan_cache.pop(stale_key, None)
@@ -935,6 +956,28 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.exception(
                 "Card scan failed; falling back to index-only matching"
             )
+            return None
+
+    def _scan_local_yaml(
+        self,
+        config_dir: str,
+        index: dict[str, Any],
+        current_version: str,
+    ) -> dict[str, Any] | None:
+        """Scan installed Blueprints and local HA YAML files. Blocking."""
+        try:
+            result = scan_yaml_files(
+                config_dir,
+                index.get("rules", []),
+                current_version=current_version,
+                max_bytes=self.max_file_size_mb * 1_000_000,
+                cache=self._scan_cache,
+            )
+            self.scan_errors["yaml"] = None
+            return result
+        except Exception:  # noqa: BLE001 - a scan bug must never kill the sensor
+            self.scan_errors["yaml"] = "The latest YAML and blueprint scan failed."
+            _LOGGER.exception("Local YAML and blueprint scan failed")
             return None
 
     async def _async_scan_remote_cards(

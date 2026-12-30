@@ -44,6 +44,9 @@ plus JavaScript and manifest requirement checks:
                        a conflicting Python package pin in ``manifest.json``
                        ``requirements`` against Core ``package_constraints.txt``.
                        Handled by :func:`match_manifest_source`
+``yaml``               a deprecated action/service, event type, or action
+                       parameter in Home Assistant YAML configs or Blueprints.
+                       Handled by :func:`match_yaml_source`
 
 Every matcher may additionally be constrained with ``files`` (a list of exact
 basenames, e.g. ``["device_tracker.py"]``), ``attr`` matchers with
@@ -96,13 +99,14 @@ MATCHER_TYPES = frozenset(
         "import_from",
         "js",
         "manifest_requirement",
+        "yaml",
     }
 )
 
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 33
+ENGINE_VERSION = 34
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -6040,12 +6044,264 @@ def match_manifest_source(
     return findings
 
 
+# --------------------------------------------------------------------------- #
+# YAML / Blueprint matching
+# --------------------------------------------------------------------------- #
+
+_YAML_BLOCK_SCALAR_RE = re.compile(r":\s*[|>][+-]?\d*(?:\s+#.*)?$")
+_YAML_ACTION_KEY_RE = re.compile(
+    r"^(?P<indent>[ \t]*)(?P<dash>-\s+)?(?P<key>action|service)\s*:\s*"
+    r"(?P<q>['\"]?)(?P<val>[A-Za-z0-9_]+\.[A-Za-z0-9_]+)(?P=q)\s*$"
+)
+_YAML_EVENT_KEY_RE = re.compile(
+    r"^(?P<indent>[ \t]*)(?:-\s+)?event_type\s*:\s*(?P<rest>.*)$"
+)
+_YAML_LIST_ITEM_RE = re.compile(
+    r"^(?P<indent>[ \t]*)-\s+(?P<q>['\"]?)(?P<val>[A-Za-z0-9_.-]+)(?P=q)\s*$"
+)
+_YAML_DATA_KEY_RE = re.compile(r"^(?P<indent>[ \t]*)(?:data|data_template)\s*:\s*$")
+_YAML_PARAM_RE = re.compile(
+    r"^(?P<indent>[ \t]*)(?P<key>[A-Za-z0-9_]+)\s*:\s*(?P<val>.*)$"
+)
+_YAML_TRUTHY_ONLY = frozenset({"true", "yes", "on", "null", "~", ""})
+_YAML_ACTION_KEYS = frozenset(
+    {
+        "data",
+        "data_template",
+        "target",
+        "metadata",
+        "response_variable",
+        "continue_on_error",
+        "enabled",
+        "alias",
+    }
+)
+
+
+def _strip_yaml_comment(line: str) -> str:
+    """Drop an unquoted trailing ``# ...`` comment while keeping string literals."""
+    quote: str | None = None
+    escaped = False
+    for idx, ch in enumerate(line):
+        if escaped:
+            escaped = False
+            continue
+        if quote == '"' and ch == "\\":
+            escaped = True
+            continue
+        if ch in ("'", '"'):
+            if quote is None:
+                quote = ch
+            elif quote == ch:
+                quote = None
+            continue
+        if ch == "#" and quote is None:
+            if idx == 0 or line[idx - 1].isspace():
+                return line[:idx].rstrip()
+    return line.rstrip()
+
+
+def _yaml_indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def _unquote_yaml_scalar(value: str) -> str:
+    cleaned = value.strip()
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in ("'", '"'):
+        return cleaned[1:-1].strip()
+    return cleaned
+
+
+def _yaml_token_matches(value: str, matcher: dict[str, Any]) -> bool:
+    low = value.lower()
+    tokens = matcher.get("tokens") or (
+        [matcher["token"]] if matcher.get("token") else ()
+    )
+    if any(low == str(tok).lower() for tok in tokens):
+        return True
+    for raw_pat in matcher.get("token_patterns") or ():
+        if re.fullmatch(str(raw_pat), low):
+            return True
+    return False
+
+
+def match_yaml_source(
+    path: str,
+    source: str | bytes,
+    rules: Iterable[Rule],
+    stats: ScanStats | None = None,
+) -> list[Finding]:
+    """Run every ``yaml`` rule over one Home Assistant YAML or Blueprint file.
+
+    Line-based with comment and block-scalar skipping so HA-specific tags
+    (``!secret``, ``!include``, ``!input``) never fail to parse and multiline
+    ``description: |`` blocks never trigger false positives.
+    """
+    yaml_rules = [
+        rule
+        for rule in rules
+        if rule.match
+        and rule.match.get("type") == "yaml"
+        and _file_allowed(rule.match, path)
+    ]
+    if isinstance(source, bytes):
+        try:
+            text = source.decode("utf-8")
+        except UnicodeDecodeError:
+            if stats:
+                stats.syntax_errors.append(f"{path}: undecodable")
+            return []
+    else:
+        text = source
+
+    if stats:
+        stats.files_scanned += 1
+    if not yaml_rules:
+        return []
+
+    action_rules = [r for r in yaml_rules if (r.match or {}).get("pattern") == "action"]
+    event_rules = [r for r in yaml_rules if (r.match or {}).get("pattern") == "event_type"]
+    param_rules = [r for r in yaml_rules if (r.match or {}).get("pattern") == "action_param"]
+
+    findings: list[Finding] = []
+    block_indent: int | None = None
+    event_list_indent: int | None = None
+    # Active action block for action_param matching: (base_indent, is_list_item, action_name, data_indent)
+    active_action: tuple[int, bool, str, int | None] | None = None
+
+    for line_no, raw_line in enumerate(text.splitlines(), 1):
+        # Expand tabs conservatively so indentation comparisons stay monotonic.
+        expanded = raw_line.replace("\t", "  ")
+        stripped = expanded.strip()
+        if not stripped:
+            continue
+        indent = _yaml_indent(expanded)
+
+        if block_indent is not None:
+            if indent > block_indent:
+                continue
+            block_indent = None
+
+        code = _strip_yaml_comment(expanded)
+        code_stripped = code.strip()
+        if not code_stripped:
+            continue
+
+        if event_list_indent is not None:
+            if indent > event_list_indent:
+                if item_match := _YAML_LIST_ITEM_RE.match(code):
+                    val = item_match.group("val")
+                    for rule in event_rules:
+                        if _yaml_token_matches(val, rule.match or {}):
+                            findings.append(
+                                Finding(
+                                    rule_id=rule.id,
+                                    breaks_in=rule.breaks_in,
+                                    file=path,
+                                    line=line_no,
+                                    confidence=rule.confidence,
+                                    symbol=val,
+                                )
+                            )
+                continue
+            event_list_indent = None
+
+        # Close active action block once we step back out to the same or outer level.
+        if active_action is not None:
+            base_indent, is_list_item, act_name, data_indent = active_action
+            if code_stripped.startswith("- "):
+                if indent <= base_indent:
+                    active_action = None
+            elif indent < base_indent:
+                active_action = None
+            elif not is_list_item and indent == base_indent:
+                key_head = code_stripped.split(":", 1)[0].strip().lower()
+                if key_head not in _YAML_ACTION_KEYS:
+                    active_action = None
+            elif data_indent is not None and indent <= data_indent:
+                active_action = (base_indent, is_list_item, act_name, None)
+
+        if action_match := _YAML_ACTION_KEY_RE.match(code):
+            val = action_match.group("val")
+            is_list = bool(action_match.group("dash"))
+            base_indent = indent + (len(action_match.group("dash") or "") if is_list else 0)
+            active_action = (indent if is_list else base_indent, is_list, val.lower(), None)
+            for rule in action_rules:
+                if _yaml_token_matches(val, rule.match or {}):
+                    findings.append(
+                        Finding(
+                            rule_id=rule.id,
+                            breaks_in=rule.breaks_in,
+                            file=path,
+                            line=line_no,
+                            confidence=rule.confidence,
+                            symbol=val,
+                        )
+                    )
+        elif event_rules and (event_match := _YAML_EVENT_KEY_RE.match(code)):
+            rest = event_match.group("rest").strip()
+            if not rest:
+                event_list_indent = indent
+            else:
+                val = _unquote_yaml_scalar(rest)
+                for rule in event_rules:
+                    if _yaml_token_matches(val, rule.match or {}):
+                        findings.append(
+                            Finding(
+                                rule_id=rule.id,
+                                breaks_in=rule.breaks_in,
+                                file=path,
+                                line=line_no,
+                                confidence=rule.confidence,
+                                symbol=val,
+                            )
+                        )
+        elif param_rules and active_action is not None:
+            base_indent, is_list_item, act_name, data_indent = active_action
+            if _YAML_DATA_KEY_RE.match(code) and indent >= base_indent:
+                active_action = (base_indent, is_list_item, act_name, indent)
+            elif data_indent is not None and indent > data_indent:
+                if param_match := _YAML_PARAM_RE.match(code):
+                    key = param_match.group("key").lower()
+                    raw_val = _unquote_yaml_scalar(param_match.group("val")).lower()
+                    for rule in param_rules:
+                        matcher = rule.match or {}
+                        target_action = str(matcher.get("action") or "").lower()
+                        target_param = str(matcher.get("param") or "").lower()
+                        allowed_values = {
+                            str(v).lower()
+                            for v in (matcher.get("allow_values") or _YAML_TRUTHY_ONLY)
+                        }
+                        if (
+                            act_name == target_action
+                            and key == target_param
+                            and raw_val not in allowed_values
+                        ):
+                            findings.append(
+                                Finding(
+                                    rule_id=rule.id,
+                                    breaks_in=rule.breaks_in,
+                                    file=path,
+                                    line=line_no,
+                                    confidence=rule.confidence,
+                                    symbol=f"{act_name}({key})",
+                                )
+                            )
+
+        # Enter block scalar skipping only after matching key checks on this line.
+        if _YAML_BLOCK_SCALAR_RE.search(raw_line):
+            block_indent = indent
+
+    return findings
+
+
 def scan_sources(
     python: Iterable[tuple[str, str | bytes]],
     javascript: Iterable[tuple[str, str]],
     rules: Iterable[Rule],
     stats: ScanStats | None = None,
     manifest_sources: Iterable[tuple[str, str]] = (),
+    yaml_sources: Iterable[tuple[str, str | bytes]] = (),
 ) -> list[Finding]:
     """Every finding for one repository's Python and JavaScript.
 
@@ -6133,6 +6389,8 @@ def scan_sources(
     findings.extend(dedupe_js_findings(js_findings))
     for path, text in manifest_sources:
         findings.extend(match_manifest_source(path, text, rules, stats))
+    for path, yaml_text in yaml_sources:
+        findings.extend(match_yaml_source(path, yaml_text, rules, stats))
     return findings
 
 

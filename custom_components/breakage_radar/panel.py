@@ -62,7 +62,11 @@ def _build_issue_drafts(report: dict[str, Any]) -> dict[str, str]:
         name = detail.get("domain")
         if not isinstance(name, str) or not name:
             continue
-        kind = "card" if detail.get("kind") == "card" else "integration"
+        detail_kind = detail.get("kind")
+        if detail_kind in ("blueprint", "config"):
+            # Local YAML and blueprint findings do not map to an upstream HACS repo.
+            continue
+        kind = "card" if detail_kind == "card" else "integration"
         key = (kind, name)
         if key not in details_by_component:
             details_by_component[key] = str(detail.get("breaks_in") or "")
