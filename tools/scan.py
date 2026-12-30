@@ -271,6 +271,33 @@ def iter_javascript(
     )
 
 
+def iter_yaml(body: bytes) -> Iterator[tuple[str, bytes]]:
+    """Yield ``(relative_path, raw_bytes)`` for scannable YAML files in a tarball."""
+    with tarfile.open(fileobj=io.BytesIO(body), mode="r:gz") as archive:
+        for member in archive:
+            if not member.isfile() or member.size > MAX_DECOMPRESSED_BYTES:
+                continue
+            _, _, relative = member.name.partition("/")
+            if not relative:
+                continue
+            norm = relative.replace("\\", "/").lstrip("/")
+            low = norm.lower()
+            if not low.endswith((".yaml", ".yml")):
+                continue
+            parts = norm.split("/")
+            if any(part.startswith(".") or part in VENDOR_MARKERS for part in parts[:-1]):
+                continue
+            if _is_test_path(norm):
+                continue
+            basename = parts[-1].lower()
+            if basename.startswith(".") or basename.startswith("secrets"):
+                continue
+            handle = archive.extractfile(member)
+            if handle is None:
+                continue
+            yield norm, handle.read()
+
+
 def _iter_component_manifest_records(
     body: bytes,
 ) -> Iterator[tuple[str, str, str, str]]:
@@ -424,18 +451,26 @@ def scan_repo(
         # modules inside custom_components/, where they break on the WebSocket
         # rules the same way a standalone card does.
         plugin = category == "plugin"
-        manifest_records = [] if plugin else list(_iter_component_manifest_records(body))
+        blueprint = category == "blueprint"
+        manifest_records = (
+            [] if (plugin or blueprint) else list(_iter_component_manifest_records(body))
+        )
         manifests = [(domain, version) for domain, version, _path, _text in manifest_records]
         manifest_sources = [(path, text) for _domain, _version, path, text in manifest_records]
         domains = sorted({domain for domain, _ in manifests})
         release_domain = manifests[0][0] if len(manifests) == 1 else ""
         js_telemetry: dict[str, Any] = {}
         findings = scan_sources(
-            () if plugin else iter_component_python(body, python_coverage, release_domain=release_domain),
-            iter_javascript(body, skipped, whole_repo=plugin, telemetry=js_telemetry),
+            ()
+            if (plugin or blueprint)
+            else iter_component_python(body, python_coverage, release_domain=release_domain),
+            ()
+            if blueprint
+            else iter_javascript(body, skipped, whole_repo=plugin, telemetry=js_telemetry),
             rules,
             stats,
             manifest_sources=manifest_sources,
+            yaml_sources=iter_yaml(body) if blueprint else (),
         )
         if js_telemetry.get("minified_fallback"):
             findings = apply_minified_js_fallback(

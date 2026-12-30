@@ -32,6 +32,7 @@ from tools.common import (  # noqa: E402
     LOGGER,
     Exclusion,
     http_get_json,
+    load_blueprints,
     load_excluded,
     load_extra_repos,
     setup_logging,
@@ -42,6 +43,7 @@ from tools.common import (  # noqa: E402
 #: ``integration`` repos ship Python under ``custom_components/``;
 #: ``plugin`` repos are Lovelace cards and other frontend JavaScript.
 CATEGORIES = ("integration", "plugin")
+ALL_CATEGORIES = ("integration", "plugin", "blueprint")
 
 PRIMARY_URL = "https://data-v2.hacs.xyz/{category}/data.json"
 FALLBACK_URL = "https://raw.githubusercontent.com/hacs/default/master/{category}"
@@ -162,9 +164,12 @@ def apply_exclusions(
 
 
 def merge_extra_repositories(
-    entries: list[dict[str, Any]], extra_records: list[dict[str, Any]]
+    entries: list[dict[str, Any]],
+    extra_records: list[dict[str, Any]],
+    *,
+    source: str = "extra",
 ) -> tuple[list[dict[str, Any]], int]:
-    """Append custom repositories from ``data/extra_repos.json`` not already in the feed."""
+    """Append curated/requested repositories not already present in the feed."""
     seen = {entry["full_name"].lower() for entry in entries}
     added = 0
     merged = list(entries)
@@ -182,11 +187,11 @@ def merge_extra_repositories(
                 if category == "integration"
                 else None,
                 "last_version": str(record.get("last_version") or ""),
-                "stargazers_count": 0,
+                "stargazers_count": int(record.get("stargazers_count") or 0),
                 "open_issues": 0,
                 "last_updated": "",
                 "repo_id": str(record.get("repo_id") or ""),
-                "source": "extra",
+                "source": source,
             }
         )
         added += 1
@@ -209,6 +214,12 @@ def main(argv: list[str] | None = None) -> int:
         help="custom repositories requested for inclusion in the public crawl",
     )
     parser.add_argument(
+        "--blueprints",
+        type=Path,
+        default=DATA_DIR / "blueprints.json",
+        help="curated public Home Assistant Blueprint repositories",
+    )
+    parser.add_argument(
         "--force-fallback",
         action="store_true",
         help="skip data-v2.hacs.xyz and use the hacs/default lists",
@@ -219,6 +230,7 @@ def main(argv: list[str] | None = None) -> int:
 
     exclusion = Exclusion(load_excluded(args.excluded))
     extra_records = load_extra_repos(args.extra)
+    blueprint_records = load_blueprints(args.blueprints)
 
     entries: list[dict[str, Any]] = []
     sources: dict[str, str] = {}
@@ -236,12 +248,18 @@ def main(argv: list[str] | None = None) -> int:
     entries, extra_added = merge_extra_repositories(entries, extra_records)
     if extra_added:
         LOGGER.info("added %d custom repository(s) from %s", extra_added, args.extra)
+    entries, bp_added = merge_extra_repositories(
+        entries, blueprint_records, source="blueprint"
+    )
+    if bp_added:
+        LOGGER.info("added %d blueprint repository(s) from %s", bp_added, args.blueprints)
     entries.sort(key=lambda e: e["full_name"].lower())
     entries, dropped = apply_exclusions(entries, exclusion)
     extra_count = sum(1 for e in entries if e.get("source") == "extra")
+    blueprint_count = sum(1 for e in entries if e.get("source") == "blueprint")
     by_category = {
         category: sum(1 for e in entries if e["category"] == category)
-        for category in CATEGORIES
+        for category in ALL_CATEGORIES
     }
     with_domain = sum(1 for e in entries if e["domain"])
     with_version = sum(1 for e in entries if e["last_version"])
@@ -255,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
             "sources": sources,
             "counts": {
                 "total": len(entries),
-                "hacs": len(entries) - extra_count,
+                "hacs": len(entries) - extra_count - blueprint_count,
                 "extra": extra_count,
                 **by_category,
                 "with_domain": with_domain,
@@ -277,12 +295,13 @@ def main(argv: list[str] | None = None) -> int:
         },
     )
     LOGGER.info(
-        "wrote %s: %d repositories (%d integrations, %d plugins; "
+        "wrote %s: %d repositories (%d integrations, %d plugins, %d blueprints; "
         "%d with a domain, %d with a version)",
         args.output,
         len(entries),
         by_category["integration"],
         by_category["plugin"],
+        by_category["blueprint"],
         with_domain,
         with_version,
     )

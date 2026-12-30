@@ -176,6 +176,8 @@ def test_the_catalogue_drops_a_withdrawn_repository(tmp_path, monkeypatch):
                 str(excluded_path),
                 "--extra",
                 str(empty_extra),
+                "--blueprints",
+                str(empty_extra),
             ]
         )
         == 0
@@ -436,6 +438,8 @@ def test_catalog_merges_extra_repositories_and_respects_exclusions(tmp_path, mon
     )
     assert len(load_extra_repos(extra_path)) == 3
     output = tmp_path / "catalog.json"
+    empty_blueprints = tmp_path / "blueprints.json"
+    empty_blueprints.write_text('{"repositories": []}', encoding="utf-8")
     excluded_path = _excluded_file(tmp_path)
     assert (
         catalog_main(
@@ -446,6 +450,8 @@ def test_catalog_merges_extra_repositories_and_respects_exclusions(tmp_path, mon
                 str(excluded_path),
                 "--extra",
                 str(extra_path),
+                "--blueprints",
+                str(empty_blueprints),
             ]
         )
         == 0

@@ -242,7 +242,19 @@ def load_extra_repos(path: Path | None = None) -> list[dict[str, Any]]:
     return _load_repository_records(
         path or EXTRA_REPOS_PATH,
         "custom repository list",
-        allow_categories=("integration", "plugin"),
+        allow_categories=("integration", "plugin", "blueprint"),
+    )
+
+
+BLUEPRINTS_PATH = DATA_DIR / "blueprints.json"
+
+
+def load_blueprints(path: Path | None = None) -> list[dict[str, Any]]:
+    """Read ``data/blueprints.json`` into a list of curated blueprint repo records."""
+    return _load_repository_records(
+        path or BLUEPRINTS_PATH,
+        "blueprints repository list",
+        allow_categories=("blueprint",),
     )
 
 

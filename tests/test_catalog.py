@@ -137,7 +137,19 @@ def test_cli_writes_a_sorted_catalogue(monkeypatch, tmp_path):
     output = tmp_path / "catalog.json"
     empty_extra = tmp_path / "extra.json"
     empty_extra.write_text('{"repositories": []}', encoding="utf-8")
-    assert main(["--output", str(output), "--extra", str(empty_extra)]) == 0
+    assert (
+        main(
+            [
+                "--output",
+                str(output),
+                "--extra",
+                str(empty_extra),
+                "--blueprints",
+                str(empty_extra),
+            ]
+        )
+        == 0
+    )
     payload = json.loads(output.read_text(encoding="utf-8"))
     assert payload["schema"] == 2
     assert payload["counts"]["total"] == 4, "both categories get the sample"
@@ -206,6 +218,8 @@ def test_cli_counts_hacs_and_extra_repositories(monkeypatch, tmp_path):
                 "--extra",
                 str(extra),
                 "--excluded",
+                str(excluded),
+                "--blueprints",
                 str(excluded),
             ]
         )

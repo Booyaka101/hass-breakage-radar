@@ -196,7 +196,10 @@ def build_payload(
     custom_repos = sum(
         1 for entry in catalog_by_name.values() if entry.get("source") == "extra"
     )
-    hacs_catalog_total = len(catalog_by_name) - custom_repos
+    blueprint_repos = sum(
+        1 for entry in catalog_by_name.values() if entry.get("source") == "blueprint"
+    )
+    hacs_catalog_total = len(catalog_by_name) - custom_repos - blueprint_repos
 
     # Confidence is a property of the rule, not of the hit. A crawl record
     # keeps whatever it was rated when that repository was last scanned, and
@@ -779,9 +782,10 @@ details.bucket[open] > summary {{ margin-bottom:16px; }}
     <input id="q" type="search" placeholder="Filter by repository, domain or rule&hellip; (press /)"
            aria-label="Filter">
     <select id="cat" aria-label="Category">
-      <option value="">Integrations + cards</option>
+      <option value="">All categories</option>
       <option value="integration">Integrations only</option>
       <option value="plugin">Cards only</option>
+      <option value="blueprint">Blueprints only</option>
     </select>
     <select id="conf" aria-label="Minimum confidence">
       <option value="">All confidences</option>
@@ -1548,6 +1552,7 @@ def render_html(payload: dict[str, Any]) -> str:
     by_category = coverage.get("by_category", {})
     integration_cov = by_category.get("integration", {})
     plugin_cov = by_category.get("plugin", {})
+    blueprint_cov = by_category.get("blueprint", {})
     custom_repos = int(coverage.get("custom_repos") or 0)
     hacs_catalog_total = coverage.get("hacs_catalog_total")
     if hacs_catalog_total is None:
@@ -1559,6 +1564,11 @@ def render_html(payload: dict[str, Any]) -> str:
                 "affected integrations",
             ),
             _stat(plugin_cov.get("affected", 0), "affected cards"),
+            *(
+                [_stat(blueprint_cov.get("affected", 0), "affected blueprints")]
+                if blueprint_cov.get("scanned", 0) > 0
+                else []
+            ),
             _stat(coverage["findings_total"], "findings"),
             _stat(coverage["repos_scanned"], "repos scanned"),
             *(
@@ -1629,7 +1639,13 @@ def render_html(payload: dict[str, Any]) -> str:
                 default="medium",
             )
             category = integration.get("category") or "integration"
-            badge = '<span class="cat">card</span>' if category == "plugin" else ""
+            badge = (
+                '<span class="cat">card</span>'
+                if category == "plugin"
+                else '<span class="cat">blueprint</span>'
+                if category == "blueprint"
+                else ""
+            )
             upstream_html = _upstream_badges(integration, release, hits, rules_by_id)
             rule_ids_for_row = sorted({f["rule_id"] for f in hits})
             card_name = integration["full_name"].rsplit("/", 1)[-1].lower() if category == "plugin" else ""
