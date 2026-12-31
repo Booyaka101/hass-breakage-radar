@@ -237,6 +237,8 @@ def build_payload(
         "integration": collections.Counter(),
         "plugin": collections.Counter(),
     }
+    for entry in catalog_by_name.values():
+        by_category.setdefault(entry.get("category") or "integration", collections.Counter())
     skipped = {"skipped_minified": 0, "skipped_vendor": 0}
 
     for full_name in sorted(repos):
@@ -1554,9 +1556,12 @@ def render_html(payload: dict[str, Any]) -> str:
     plugin_cov = by_category.get("plugin", {})
     blueprint_cov = by_category.get("blueprint", {})
     custom_repos = int(coverage.get("custom_repos") or 0)
+    blueprint_catalog = int(blueprint_cov.get("catalog") or 0)
     hacs_catalog_total = coverage.get("hacs_catalog_total")
     if hacs_catalog_total is None:
-        hacs_catalog_total = max(0, coverage["catalog_total"] - custom_repos)
+        hacs_catalog_total = max(
+            0, coverage["catalog_total"] - custom_repos - blueprint_catalog
+        )
     stats = "".join(
         [
             _stat(
@@ -1574,12 +1579,28 @@ def render_html(payload: dict[str, Any]) -> str:
             *(
                 [
                     _stat(hacs_catalog_total, "in HACS catalogue"),
-                    _stat(
-                        custom_repos,
-                        "custom repo" if custom_repos == 1 else "custom repos",
+                    *(
+                        [
+                            _stat(
+                                custom_repos,
+                                "custom repo" if custom_repos == 1 else "custom repos",
+                            )
+                        ]
+                        if custom_repos > 0
+                        else []
+                    ),
+                    *(
+                        [
+                            _stat(
+                                blueprint_catalog,
+                                "blueprint repo" if blueprint_catalog == 1 else "blueprint repos",
+                            )
+                        ]
+                        if blueprint_catalog > 0
+                        else []
                     ),
                 ]
-                if custom_repos > 0
+                if custom_repos > 0 or blueprint_catalog > 0
                 else [_stat(coverage["catalog_total"], "in HACS catalogue")]
             ),
             _stat(

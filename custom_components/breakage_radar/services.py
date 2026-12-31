@@ -82,14 +82,16 @@ def _build_coverage_gaps(
         if not isinstance(raw_row, Mapping):
             continue
         raw_kind = str(raw_row.get("kind") or "")
-        kind = (
-            "card"
-            if raw_kind in ("card", "cards")
-            else "integration"
-            if raw_kind in ("integration", "integrations")
-            else raw_kind
-        )
-        bucket = "cards" if kind == "card" else "integrations"
+        if raw_kind in ("card", "cards"):
+            kind, bucket = "card", "cards"
+        elif raw_kind in ("blueprint", "blueprints"):
+            kind, bucket = "blueprint", "blueprints"
+        elif raw_kind in ("config", "config_yaml"):
+            kind, bucket = "config", "config_yaml"
+        elif raw_kind in ("integration", "integrations"):
+            kind, bucket = "integration", "integrations"
+        else:
+            kind, bucket = raw_kind, "integrations"
         name = str(raw_row.get("name") or "")
         comp = ((scan_coverage.get(bucket) or {}).get("components") or {}).get(name)
         gap: dict[str, Any] = {
@@ -166,7 +168,7 @@ def build_domain_check_response(report: Mapping[str, Any], domain: str) -> dict[
         or domain in (report.get("affected_domains") or ())
         or domain in (report.get("clean_domains") or ())
         or domain in (report.get("not_in_index") or ())
-        or any(d.get("kind", "integration") != "card" for d in all_findings)
+        or any(d.get("kind", "integration") == "integration" for d in all_findings)
     )
     is_card = (
         domain in card_components
@@ -180,7 +182,7 @@ def build_domain_check_response(report: Mapping[str, Any], domain: str) -> dict[
         [
             d
             for d in all_findings
-            if ("card" if d.get("kind") == "card" else "integration") == kind
+            if d.get("kind", "integration") == kind
         ]
         if kind != "unknown"
         else all_findings

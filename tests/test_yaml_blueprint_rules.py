@@ -416,7 +416,12 @@ def test_public_blueprint_catalog_scan_and_board(manual_yaml_rules_raw: list[dic
     tarball = buf.getvalue()
 
     assert [name for name, _ in iter_yaml(tarball)] == ["blueprints/automation/ping.yaml"]
-    entry = {"full_name": "example/bp-pack", "category": "blueprint", "stargazers_count": 42}
+    entry = {
+        "full_name": "example/bp-pack",
+        "category": "blueprint",
+        "source": "blueprint",
+        "stargazers_count": 42,
+    }
     rec, found = scan_repo(entry, manual_yaml_rules, fetched=(tarball, "refs/heads/main"))
     assert rec["category"] == "blueprint"
     assert rec["status"] == "scanned"
@@ -432,3 +437,215 @@ def test_public_blueprint_catalog_scan_and_board(manual_yaml_rules_raw: list[dic
     assert "affected blueprints" in board_html
     assert '<option value="blueprint">Blueprints only</option>' in board_html
     assert '<span class="cat">blueprint</span>' in board_html
+    assert "<b>0</b><span>in HACS catalogue</span>" in board_html
+    assert "<b>1</b><span>blueprint repo</span>" in board_html
+
+
+def test_yaml_commented_and_quoted_block_scalars_do_not_hide_findings(
+    manual_yaml_rules: list[Rule],
+):
+    source = (
+        "# description: >\n"
+        "actions:\n"
+        "  - action: notify.persistent_notification\n"
+        "    data:\n"
+        "      message: \"example: |\"\n"
+        "  - action: zwave_js.ping\n"
+        "# - lambda: |-\n"
+        "  - action: device_tracker.see\n"
+    )
+    hits = match_yaml_source("blueprints/automation/me/comments.yaml", source, manual_yaml_rules)
+    assert [(h.rule_id, h.line) for h in hits] == [
+        ("yaml-zwave-js-ping-action", 6),
+        ("yaml-device-tracker-see-action", 8),
+    ]
+
+
+def test_yaml_same_indent_event_list_and_nested_data_param(
+    manual_yaml_rules: list[Rule],
+):
+    source = (
+        "triggers:\n"
+        "  - trigger: event\n"
+        "    event_type:\n"
+        "    - smartthings.button\n"
+        "    event_data:\n"
+        "      click_type: single\n"
+        "actions:\n"
+        "  - action: light.turn_on\n"
+        "    data:\n"
+        "      variables:\n"
+        "        white: 180\n"
+        "      white: 200\n"
+    )
+    hits = match_yaml_source("automations.yaml", source, manual_yaml_rules)
+    assert [(h.rule_id, h.line) for h in hits] == [
+        ("yaml-smartthings-button-event", 4),
+        ("yaml-light-white-brightness", 12),
+    ]
+
+
+def test_blog_rules_distinguishes_yaml_matchers(manual_yaml_rules_raw: list[dict]):
+    from tools.blog_rules import _what_it_matches
+
+    keys = {_what_it_matches(rule["match"]) for rule in manual_yaml_rules_raw}
+    assert len(keys) == len(manual_yaml_rules_raw)
+
+
+def test_check_local_read_yaml_skips_test_fixtures(tmp_path: Path):
+    fixtures = tmp_path / "tests" / "fixtures"
+    fixtures.mkdir(parents=True)
+    (fixtures / "legacy.yaml").write_text("- action: device_tracker.see\n", encoding="utf-8")
+    (tmp_path / "automations.yaml").write_text("- action: zwave_js.ping\n", encoding="utf-8")
+    skipped = {
+        "capped": 0, "too_big": 0, "unreadable": 0, "minified": 0,
+        "unreadable_directories": 0, "no_matchers": 0, "undecodable": 0,
+    }
+    collected = read_yaml(tmp_path, skipped, has_matchers=True)
+    assert [name for name, _ in collected] == ["automations.yaml"]
+
+
+def test_yaml_suppressions_and_service_coverage_gaps(manual_yaml_rules_raw: list[dict]):
+    from custom_components.breakage_radar.services import (
+        _build_coverage_gaps,
+        build_domain_check_response,
+    )
+
+    index = {
+        "schema": 1,
+        "generated_utc": "2026-12-30T00:00:00+00:00",
+        "core_version": "2026.12",
+        "integrations": [],
+        "rules": manual_yaml_rules_raw,
+    }
+    yaml_scan = {
+        "blueprints": {
+            "blueprints/automation/me/ignored.yaml": {
+                "status": "affected",
+                "reason": "",
+                "findings": [
+                    {
+                        "rule_id": "yaml-zwave-js-ping-action",
+                        "breaks_in": "2027.6",
+                        "file": "blueprints/automation/me/ignored.yaml",
+                        "line": 4,
+                        "confidence": "high",
+                    }
+                ],
+                "files_scanned": 1,
+                "unparsed_files": 0,
+                "unreadable_directories": 0,
+                "skipped_files": 0,
+                "file_count_skips": 0,
+                "file_size_skips": 0,
+                "source_files": 1,
+            },
+            "blueprints/automation/me/broken.yaml": {
+                "status": "unknown",
+                "reason": "YAML file could not be read as UTF-8",
+                "findings": [],
+                "files_scanned": 0,
+                "unparsed_files": 1,
+                "unreadable_directories": 0,
+                "skipped_files": 0,
+                "file_count_skips": 0,
+                "file_size_skips": 0,
+                "source_files": 1,
+            },
+        },
+        "config_yaml": {
+            "automations.yaml": {
+                "status": "affected",
+                "reason": "",
+                "findings": [
+                    {
+                        "rule_id": "yaml-device-tracker-see-action",
+                        "breaks_in": "2027.5",
+                        "file": "automations.yaml",
+                        "line": 1,
+                        "confidence": "high",
+                    }
+                ],
+                "files_scanned": 1,
+                "unparsed_files": 0,
+                "unreadable_directories": 0,
+                "skipped_files": 0,
+                "file_count_skips": 0,
+                "file_size_skips": 0,
+                "source_files": 1,
+            }
+        },
+        "files_scanned": 2,
+        "unparsed_files": 1,
+        "skipped_files": 0,
+        "rules_matchable": len(manual_yaml_rules_raw),
+        "completed_utc": "2026-12-30T00:00:00+00:00",
+        "index_generated_utc": "2026-12-30T00:00:00+00:00",
+    }
+    report = build_report(
+        index,
+        {},
+        current_version="2026.12",
+        today=date(2026, 12, 30),
+        now=datetime(2026, 12, 30, tzinfo=UTC),
+        ignored_domains=["blueprints/automation/me/ignored.yaml"],
+        snoozed_domains={"automations.yaml": "2027-02-01"},
+        local_yaml_scan=yaml_scan,
+        preview_target="2027.6",
+    )
+    assert report["affected_blueprints"] == []
+    assert report["affected_config_yaml"] == []
+    assert report["target_findings"]["blocker_count"] == 0
+    assert "blueprints/automation/me/ignored.yaml" in report["ignored_domains"]
+    assert "automations.yaml" in report["snoozed_domains"]
+    assert "blueprints/automation/me/ignored.yaml" not in report["scan_coverage"]["blueprints"]["components"]
+    assert "config_yaml" not in report["scan_coverage"]
+
+    preview = build_preview(
+        report["target_findings"],
+        report["scan_coverage"],
+        index_generated=report["index_generated_utc"],
+        now=datetime(2026, 12, 30, tzinfo=UTC),
+        pending=False,
+        last_scan=datetime(2026, 12, 30, tzinfo=UTC),
+        scan_failed=False,
+    )
+    gaps = _build_coverage_gaps(preview, report)
+    assert len(gaps) == 1
+    assert gaps[0]["kind"] == "blueprint"
+    assert gaps[0]["unparsed_files"] == 1
+    assert gaps[0]["source_files"] == 1
+
+    unsuppressed = build_report(
+        index,
+        {},
+        current_version="2026.12",
+        today=date(2026, 12, 30),
+        now=datetime(2026, 12, 30, tzinfo=UTC),
+        local_yaml_scan=yaml_scan,
+        preview_target="2027.6",
+    )
+    check = build_domain_check_response(unsuppressed, "automations.yaml")
+    assert check["kind"] == "unknown"
+
+
+def test_build_index_splits_hacs_custom_and_blueprint_counts():
+    from tools.build_index import build_payload, render_html, validate_index
+
+    rules_doc = {"core_version": "2027.1", "core_ref": "dev", "rules": [], "counts": {}}
+    catalog_doc = {
+        "integrations": [
+            {"full_name": "a/int", "category": "integration", "domain": "a", "stargazers_count": 1},
+            {"full_name": "b/extra", "category": "integration", "domain": "b", "stargazers_count": 0, "source": "extra"},
+            {"full_name": "c/bp1", "category": "blueprint", "domain": None, "stargazers_count": 5, "source": "blueprint"},
+            {"full_name": "d/bp2", "category": "blueprint", "domain": None, "stargazers_count": 2, "source": "blueprint"},
+        ],
+        "counts": {"total": 4, "hacs": 1, "extra": 1, "blueprint": 2},
+    }
+    findings_doc = {"repos": {}}
+    payload = build_payload(rules_doc, findings_doc, catalog_doc, now="2026-12-30T00:00:00+00:00")
+    assert validate_index(payload) == []
+    board = render_html(payload)
+    assert "<b>1</b><span>in HACS catalogue</span>" in board
+    assert "<b>1</b><span>custom repo</span>" in board
+    assert "<b>2</b><span>blueprint repos</span>" in board

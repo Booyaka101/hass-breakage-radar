@@ -76,6 +76,7 @@ from tools.rules_engine import (  # noqa: E402
     ScanStats,
     clip,
     is_future,
+    is_test_path,
     load_rules,
     looks_minified_js,
     parse_version,
@@ -297,6 +298,7 @@ def read_yaml(
         for path, name in _source_files(root, (".yaml", ".yml"), skipped)
         if path.name.lower() not in _IGNORED_YAML_NAMES
         and not path.name.lower().startswith("secrets")
+        and not is_test_path(name)
     ]
     return _read_text_candidates(candidates, skipped)
 
@@ -1593,6 +1595,7 @@ def _check(args: argparse.Namespace) -> int:
             baseline_counts=baseline_counts,
             write_baseline_path=args.write_baseline,
             manifest_sources=manifest_sources,
+            yaml_sources=yaml_sources,
         )
 
     LOGGER.info(
@@ -1608,7 +1611,7 @@ def _check(args: argparse.Namespace) -> int:
         LOGGER.warning(
             "skipped %d source file(s): no applicable %s matchers in the selected rules",
             skipped["no_matchers"],
-            "Python" if "js" in matcher_types else "JavaScript/TypeScript",
+            "Python" if not (matcher_types - {"js", "yaml"}) else "JavaScript/TypeScript",
         )
 
     today = date.today()
