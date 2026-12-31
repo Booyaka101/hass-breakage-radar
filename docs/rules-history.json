@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "generated_utc": "2026-12-30T03:44:41Z",
- "core_version": "2027.1",
+ "generated_utc": "2026-12-31T03:59:31Z",
+ "core_version": "2027.2",
  "pending_floor": "2027.1",
  "pending_floor_source": "pypi",
  "rules_count": 45,
@@ -40,7 +40,7 @@
    "symbol": "async_add_job",
    "message": "calls `async_add_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/03/13/deprecate_add_run_job/ for replacement options",
    "breaks_in": "2025.4",
-   "source": "homeassistant/core.py:712",
+   "source": "homeassistant/core.py:722",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": true,
@@ -55,7 +55,7 @@
    },
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L712"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L722"
   },
   {
    "id": "core-call-async-run-job",
@@ -63,7 +63,7 @@
    "symbol": "async_run_job",
    "message": "calls `async_run_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/03/13/deprecate_add_run_job/ for replacement options",
    "breaks_in": "2025.4",
-   "source": "homeassistant/core.py:1042",
+   "source": "homeassistant/core.py:1052",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": true,
@@ -78,7 +78,7 @@
    },
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L1042"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L1052"
   },
   {
    "id": "core-issue-tplink-siren-2025.4",
@@ -100,7 +100,7 @@
    "symbol": "async_add_hass_job",
    "message": "calls `async_add_hass_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/04/07/deprecate_add_hass_job/ for replacement options",
    "breaks_in": "2025.5",
-   "source": "homeassistant/core.py:768",
+   "source": "homeassistant/core.py:778",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": true,
@@ -115,7 +115,7 @@
    },
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L768"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L778"
   },
   {
    "id": "core-issue-homeassistant-config-entries-py-configentries-async-update-issues-2025.11",
@@ -123,13 +123,13 @@
    "symbol": "ConfigEntries.async_update_issues",
    "message": "Home Assistant raises a repair issue, and the configuration it reports stops working in Home Assistant 2025.11.",
    "breaks_in": "2025.11",
-   "source": "homeassistant/config_entries.py:3525",
+   "source": "homeassistant/config_entries.py:3530",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": false,
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3525"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3530"
   },
   {
    "id": "core-prose-chatlog-async-update-llm-data",
@@ -151,13 +151,13 @@
    "symbol": "creates a config entry when another entry with the same unique ID exists",
    "message": "creates a config entry when another entry with the same unique ID exists",
    "breaks_in": "2026.3",
-   "source": "homeassistant/config_entries.py:2006",
+   "source": "homeassistant/config_entries.py:2011",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": false,
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L2006"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L2011"
   },
   {
    "id": "python-stdlib-aifc",

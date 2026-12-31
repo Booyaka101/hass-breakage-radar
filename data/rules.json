@@ -1,25 +1,25 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-30T03:22:40Z",
+  "generated_utc": "2026-12-31T03:22:46Z",
   "core_ref": "dev",
-  "core_version": "2027.1",
+  "core_version": "2027.2",
   "latest_release": "2026.12",
-  "rc_release": null,
+  "rc_release": "2027.1",
   "pending_floor": "2027.1",
   "pending_floor_source": "pypi",
-  "core_tarball_sha256": "54cee4fc5c0dfe3fda296bb5b591f29fd605a61c5c8ef1ae071b6c4f4ab4576a",
+  "core_tarball_sha256": "5417fe085e58529b634174693f43fa060e2d993585b3ade4172fe1df4ec4f0b5",
   "core_source": "https://codeload.github.com/home-assistant/core/tar.gz/refs/heads/dev",
   "extractor_python": "3.14",
   "counts": {
-    "total": 675,
-    "future": 630,
+    "total": 676,
+    "future": 631,
     "matchable_future": 525,
-    "core_files_scanned": 11390,
+    "core_files_scanned": 11419,
     "core_files_unparsed": 0,
     "markers_discarded": 1,
     "markers_discarded_pending": 1,
     "retained": 16,
-    "from_core_ast": 589,
+    "from_core_ast": 590,
     "from_manual": 61,
     "from_blog": 25
   },
@@ -67,7 +67,7 @@
       "symbol": "async_add_job",
       "message": "calls `async_add_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/03/13/deprecate_add_run_job/ for replacement options",
       "breaks_in": "2025.4",
-      "source": "homeassistant/core.py:712",
+      "source": "homeassistant/core.py:722",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -82,7 +82,7 @@
       },
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L712"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L722"
     },
     {
       "id": "core-call-async-run-job",
@@ -90,7 +90,7 @@
       "symbol": "async_run_job",
       "message": "calls `async_run_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/03/13/deprecate_add_run_job/ for replacement options",
       "breaks_in": "2025.4",
-      "source": "homeassistant/core.py:1042",
+      "source": "homeassistant/core.py:1052",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -105,7 +105,7 @@
       },
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L1042"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L1052"
     },
     {
       "id": "core-issue-tplink-siren-2025.4",
@@ -127,7 +127,7 @@
       "symbol": "async_add_hass_job",
       "message": "calls `async_add_hass_job`, which should be reviewed against https://contributors.home-assistant.io/blog/2024/04/07/deprecate_add_hass_job/ for replacement options",
       "breaks_in": "2025.5",
-      "source": "homeassistant/core.py:768",
+      "source": "homeassistant/core.py:778",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -142,7 +142,7 @@
       },
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L768"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/core.py#L778"
     },
     {
       "id": "core-issue-homeassistant-config-entries-py-configentries-async-update-issues-2025.11",
@@ -150,13 +150,13 @@
       "symbol": "ConfigEntries.async_update_issues",
       "message": "Home Assistant raises a repair issue, and the configuration it reports stops working in Home Assistant 2025.11.",
       "breaks_in": "2025.11",
-      "source": "homeassistant/config_entries.py:3525",
+      "source": "homeassistant/config_entries.py:3530",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3525"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3530"
     },
     {
       "id": "core-prose-chatlog-async-update-llm-data",
@@ -178,13 +178,13 @@
       "symbol": "creates a config entry when another entry with the same unique ID exists",
       "message": "creates a config entry when another entry with the same unique ID exists",
       "breaks_in": "2026.3",
-      "source": "homeassistant/config_entries.py:2006",
+      "source": "homeassistant/config_entries.py:2011",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": true,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L2006"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L2011"
     },
     {
       "id": "python-stdlib-aifc",
@@ -943,137 +943,6 @@
       "retain_reason": "core_deleted"
     },
     {
-      "id": "core-package-constraints",
-      "kind": "manifest",
-      "symbol": "package_constraints.txt",
-      "message": "Declares a Python package requirement in `manifest.json` that conflicts with Home Assistant 2027.1 `package_constraints.txt`.",
-      "breaks_in": "2027.1",
-      "source": "homeassistant/package_constraints.txt:1",
-      "origin": "core-ast",
-      "confidence": "high",
-      "matchable": true,
-      "match": {
-        "type": "manifest_requirement",
-        "constraints": {
-          "aiodhcpwatcher": "1.2.7",
-          "aiodiscover": "3.3.2",
-          "aiodns": "4.0.4",
-          "aiogithubapi": "26.0.0",
-          "aiohasupervisor": "0.12.0",
-          "aiohttp": "3.14.5",
-          "aiohttp-asyncmdnsresolver": "0.2.0",
-          "aiohttp-cors": "0.8.1",
-          "aiohttp-fast-zlib": "0.3.0",
-          "aiousbwatcher": "1.1.2",
-          "aiozoneinfo": "0.2.3",
-          "annotatedyaml": "1.0.2",
-          "anyio": "4.16.0",
-          "astral": "2.2",
-          "async-interrupt": "1.2.2",
-          "async-timeout": "4.0.3",
-          "async-upnp-client": "0.49.2",
-          "atomicwrites-homeassistant": "1.4.1",
-          "attrs": "26.1.0",
-          "audioop-lts": "0.2.2",
-          "av": "19.0.2",
-          "awesomeversion": "25.8.0",
-          "azure-kusto-data": "4.5.1",
-          "azure-kusto-ingest": "4.5.1",
-          "backoff": "2.2.1",
-          "bcrypt": "5.1.0",
-          "bleak": "3.1.0",
-          "bleak-retry-connector": "4.7.1",
-          "bluetooth-adapters": "2.4.0",
-          "bluetooth-auto-recovery": "1.7.2",
-          "bluetooth-data-tools": "1.29.24",
-          "boto3": "1.43.117",
-          "botocore": "1.43.117",
-          "cached-ipaddress": "1.1.2",
-          "cchardet": "1000000000.0.0",
-          "cffi": "2.0.0",
-          "charset-normalizer": "3.4.3",
-          "ciso8601": "2.4.1",
-          "coloredlogs": "15.0.1",
-          "cronsim": "2.9",
-          "cryptography": "51.0.1",
-          "dbus-fast": "5.2.0",
-          "decorator": "5.2.1",
-          "enum34": "1000000000.0.0",
-          "file-read-backwards": "2.0.0",
-          "fnv-hash-fast": "2.0.3",
-          "gazetteer-matcher": "1.1.0",
-          "get-mac": "1000000000.0.0",
-          "go2rtc-client": "0.4.0",
-          "grpcio": "1.85.4",
-          "grpcio-reflection": "1.85.4",
-          "grpcio-status": "1.85.4",
-          "h11": "0.16.0",
-          "ha-ffmpeg": "3.2.2",
-          "habluetooth": "10.0.1",
-          "hass-nabucasa": "2.11.1",
-          "hassil": "3.13.1",
-          "home-assistant-bluetooth": "2.0.0",
-          "home-assistant-frontend": "20261223.0",
-          "home-assistant-intents": "2026.12.28",
-          "httpcore": "1.0.9",
-          "httpx": "0.28.1",
-          "httpx2": "2.18.1",
-          "ifaddr": "0.2.0",
-          "jinja2": "3.1.6",
-          "lru-dict": "1.4.1",
-          "matter-ble-proxy": "0.7.1",
-          "matter-python-client": "1.6.2",
-          "meteorjson": "3.13.0",
-          "meteorjson-orjson": "0.1.0",
-          "mutagen": "1.48.1",
-          "num2words": "0.5.14",
-          "numpy": "2.3.2",
-          "openai": "3.60.0",
-          "orjson": "3.13.0",
-          "paho-mqtt": "2.1.0",
-          "pandas": "2.3.3",
-          "pillow": "13.0.0",
-          "poetry": "1000000000.0.0",
-          "probatio": "0.13.0",
-          "propcache": "0.5.4",
-          "protobuf": "7.36.2",
-          "psutil-home-assistant": "0.0.1",
-          "pycrypto": "1000000000.0.0",
-          "pydantic": "2.14.4",
-          "pyjwt": "2.15.1",
-          "pymicro-vad": "1.0.1",
-          "pymodbus": "3.17.0",
-          "pynacl": "1.6.2",
-          "pyopenssl": "26.5.1",
-          "pyserial": "3.5",
-          "pysnmplib": "1000000000.0.0",
-          "pyspeex-noise": "1.0.2",
-          "pytest-rerunfailures": "16.0.1",
-          "python-slugify": "9.2.1",
-          "pyturbojpeg": "1.8.3",
-          "pyyaml": "6.0.5",
-          "requests": "2.34.2",
-          "securetar": "2026.12.2",
-          "serialx": "1.15.1",
-          "setuptools": "84.0.0",
-          "sqlalchemy": "2.1.10",
-          "standard-aifc": "3.13.0",
-          "standard-telnetlib": "3.13.0",
-          "truststore": "0.10.5",
-          "typing": "1000000000.0.0",
-          "ulid-transform": "2.2.9",
-          "uuid": "1000000000.0.0",
-          "uv": "0.14.0",
-          "webrtc-models": "0.3.0",
-          "yarl": "1.25.1",
-          "zeroconf": "0.154.1"
-        }
-      },
-      "expired": false,
-      "occurrences": 112,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/package_constraints.txt#L1"
-    },
-    {
       "id": "ha-2027-1-lazy-hass-states-advisory",
       "kind": "prose",
       "symbol": "hass.states (lazy getter on root hass)",
@@ -1124,7 +993,7 @@
       "symbol": "async_generate_entity_id",
       "message": "calls `entity_registry.async_generate_entity_id`, which is deprecated and will be removed in Home Assistant 2027.2; use `entity_registry.async_get_available_entity_id` instead",
       "breaks_in": "2027.2",
-      "source": "homeassistant/helpers/entity_registry.py:1488",
+      "source": "homeassistant/helpers/entity_registry.py:1492",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -1139,7 +1008,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity_registry.py#L1488"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/entity_registry.py#L1492"
     },
     {
       "id": "core-call-async-render-no-api-prompt",
@@ -1147,7 +1016,7 @@
       "symbol": "async_render_no_api_prompt",
       "message": "uses `async_render_no_api_prompt`, deprecated and removed in Home Assistant 2027.2. Use `an empty string` instead.",
       "breaks_in": "2027.2",
-      "source": "homeassistant/helpers/llm.py:66",
+      "source": "homeassistant/helpers/llm.py:72",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": true,
@@ -1163,7 +1032,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/llm.py#L66"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/llm.py#L72"
     },
     {
       "id": "core-issue-aqualogic-deprecated-yaml-2027.2",
@@ -1306,6 +1175,137 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/netatmo/services.py#L29"
     },
     {
+      "id": "core-package-constraints",
+      "kind": "manifest",
+      "symbol": "package_constraints.txt",
+      "message": "Declares a Python package requirement in `manifest.json` that conflicts with Home Assistant 2027.2 `package_constraints.txt`.",
+      "breaks_in": "2027.2",
+      "source": "homeassistant/package_constraints.txt:1",
+      "origin": "core-ast",
+      "confidence": "high",
+      "matchable": true,
+      "match": {
+        "type": "manifest_requirement",
+        "constraints": {
+          "aiodhcpwatcher": "1.2.7",
+          "aiodiscover": "3.3.2",
+          "aiodns": "4.0.4",
+          "aiogithubapi": "26.0.0",
+          "aiohasupervisor": "0.12.0",
+          "aiohttp": "3.14.5",
+          "aiohttp-asyncmdnsresolver": "0.2.0",
+          "aiohttp-cors": "0.8.1",
+          "aiohttp-fast-zlib": "0.3.0",
+          "aiousbwatcher": "1.1.2",
+          "aiozoneinfo": "0.2.3",
+          "annotatedyaml": "1.0.2",
+          "anyio": "4.16.0",
+          "astral": "2.2",
+          "async-interrupt": "1.2.2",
+          "async-timeout": "4.0.3",
+          "async-upnp-client": "0.49.3",
+          "atomicwrites-homeassistant": "1.4.1",
+          "attrs": "26.1.0",
+          "audioop-lts": "0.2.2",
+          "av": "19.0.2",
+          "awesomeversion": "25.8.0",
+          "azure-kusto-data": "4.5.1",
+          "azure-kusto-ingest": "4.5.1",
+          "backoff": "2.2.1",
+          "bcrypt": "5.1.0",
+          "bleak": "3.1.0",
+          "bleak-retry-connector": "4.7.1",
+          "bluetooth-adapters": "2.4.0",
+          "bluetooth-auto-recovery": "1.7.2",
+          "bluetooth-data-tools": "1.29.24",
+          "boto3": "1.43.117",
+          "botocore": "1.43.117",
+          "cached-ipaddress": "1.1.2",
+          "cchardet": "1000000000.0.0",
+          "cffi": "2.0.0",
+          "charset-normalizer": "3.4.3",
+          "ciso8601": "2.4.1",
+          "coloredlogs": "15.0.1",
+          "cronsim": "2.9",
+          "cryptography": "51.0.1",
+          "dbus-fast": "5.2.0",
+          "decorator": "5.2.1",
+          "enum34": "1000000000.0.0",
+          "file-read-backwards": "2.0.0",
+          "fnv-hash-fast": "2.0.3",
+          "gazetteer-matcher": "1.1.0",
+          "get-mac": "1000000000.0.0",
+          "go2rtc-client": "0.4.0",
+          "grpcio": "1.85.4",
+          "grpcio-reflection": "1.85.4",
+          "grpcio-status": "1.85.4",
+          "h11": "0.16.0",
+          "ha-ffmpeg": "3.2.2",
+          "habluetooth": "10.0.1",
+          "hass-nabucasa": "2.11.1",
+          "hassil": "3.13.1",
+          "home-assistant-bluetooth": "2.0.0",
+          "home-assistant-frontend": "20261230.0",
+          "home-assistant-intents": "2026.12.28",
+          "httpcore": "1.0.9",
+          "httpx": "0.28.1",
+          "httpx2": "2.18.1",
+          "ifaddr": "0.2.0",
+          "jinja2": "3.1.6",
+          "lru-dict": "1.4.1",
+          "matter-ble-proxy": "0.7.1",
+          "matter-python-client": "1.6.2",
+          "meteorjson": "3.13.0",
+          "meteorjson-orjson": "0.1.0",
+          "mutagen": "1.48.1",
+          "num2words": "0.5.14",
+          "numpy": "2.3.2",
+          "openai": "3.76.1",
+          "orjson": "3.13.0",
+          "paho-mqtt": "2.1.0",
+          "pandas": "2.3.3",
+          "pillow": "13.0.0",
+          "poetry": "1000000000.0.0",
+          "probatio": "0.13.0",
+          "propcache": "0.5.4",
+          "protobuf": "7.36.2",
+          "psutil-home-assistant": "0.0.1",
+          "pycrypto": "1000000000.0.0",
+          "pydantic": "2.14.4",
+          "pyjwt": "2.15.1",
+          "pymicro-vad": "1.0.1",
+          "pymodbus": "3.17.0",
+          "pynacl": "1.6.2",
+          "pyopenssl": "26.5.1",
+          "pyserial": "3.5",
+          "pysnmplib": "1000000000.0.0",
+          "pyspeex-noise": "1.0.2",
+          "pytest-rerunfailures": "16.0.1",
+          "python-slugify": "9.2.1",
+          "pyturbojpeg": "1.8.3",
+          "pyyaml": "6.0.5",
+          "requests": "2.34.2",
+          "securetar": "2026.12.2",
+          "serialx": "1.15.1",
+          "setuptools": "84.0.0",
+          "sqlalchemy": "2.1.10",
+          "standard-aifc": "3.13.0",
+          "standard-telnetlib": "3.13.0",
+          "truststore": "0.10.5",
+          "typing": "1000000000.0.0",
+          "ulid-transform": "2.2.9",
+          "uuid": "1000000000.0.0",
+          "uv": "0.14.0",
+          "webrtc-models": "0.3.0",
+          "yarl": "1.25.1",
+          "zeroconf": "0.154.1"
+        }
+      },
+      "expired": false,
+      "occurrences": 112,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/package_constraints.txt#L1"
+    },
+    {
       "id": "core-prose-sets-a-group-attribute-on-entity-which-is-not-a-group-instance",
       "kind": "prose",
       "symbol": "sets a `group` attribute on entity {...} which is not a `Group` instance",
@@ -1430,13 +1430,13 @@
       "symbol": "deprecated_yaml",
       "message": "`volkszaehler` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.3.",
       "breaks_in": "2027.3",
-      "source": "homeassistant/components/volkszaehler/sensor.py:126",
+      "source": "homeassistant/components/volkszaehler/sensor.py:127",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/volkszaehler/sensor.py#L126"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/volkszaehler/sensor.py#L127"
     },
     {
       "id": "blog-doorbell-standard-event-type-2027.4",
@@ -1470,13 +1470,13 @@
       "symbol": "deprecated_yaml",
       "message": "`keyboard_remote` raises the `deprecated_yaml` repair issue, and the configuration it reports stops working in Home Assistant 2027.4.",
       "breaks_in": "2027.4",
-      "source": "homeassistant/components/keyboard_remote/__init__.py:157",
+      "source": "homeassistant/components/keyboard_remote/__init__.py:198",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/keyboard_remote/__init__.py#L157"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/keyboard_remote/__init__.py#L198"
     },
     {
       "id": "core-issue-rejseplanen-yaml-deprecated-2027.4",
@@ -1598,7 +1598,7 @@
       "symbol": "CONN_CLASS_ASSUMED",
       "message": "CONN_CLASS_ASSUMED imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/config_entries.py:261",
+      "source": "homeassistant/config_entries.py:262",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -1613,7 +1613,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L261"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L262"
     },
     {
       "id": "core-import-config-entries-conn-class-cloud-poll",
@@ -1621,7 +1621,7 @@
       "symbol": "CONN_CLASS_CLOUD_POLL",
       "message": "CONN_CLASS_CLOUD_POLL imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/config_entries.py:258",
+      "source": "homeassistant/config_entries.py:259",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -1636,7 +1636,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L258"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L259"
     },
     {
       "id": "core-import-config-entries-conn-class-cloud-push",
@@ -1644,7 +1644,7 @@
       "symbol": "CONN_CLASS_CLOUD_PUSH",
       "message": "CONN_CLASS_CLOUD_PUSH imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/config_entries.py:257",
+      "source": "homeassistant/config_entries.py:258",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -1659,7 +1659,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L257"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L258"
     },
     {
       "id": "core-import-config-entries-conn-class-local-poll",
@@ -1667,7 +1667,7 @@
       "symbol": "CONN_CLASS_LOCAL_POLL",
       "message": "CONN_CLASS_LOCAL_POLL imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/config_entries.py:260",
+      "source": "homeassistant/config_entries.py:261",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -1682,7 +1682,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L260"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L261"
     },
     {
       "id": "core-import-config-entries-conn-class-local-push",
@@ -1690,7 +1690,7 @@
       "symbol": "CONN_CLASS_LOCAL_PUSH",
       "message": "CONN_CLASS_LOCAL_PUSH imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/config_entries.py:259",
+      "source": "homeassistant/config_entries.py:260",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -1705,7 +1705,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L259"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L260"
     },
     {
       "id": "core-import-config-entries-conn-class-unknown",
@@ -1713,7 +1713,7 @@
       "symbol": "CONN_CLASS_UNKNOWN",
       "message": "CONN_CLASS_UNKNOWN imported from homeassistant.config_entries is deprecated and is removed in Home Assistant 2027.5.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/config_entries.py:262",
+      "source": "homeassistant/config_entries.py:263",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -1728,7 +1728,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L262"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L263"
     },
     {
       "id": "core-import-const-attr-attributes",
@@ -2064,13 +2064,13 @@
       "symbol": "deprecated_cmx",
       "message": "`meraki` raises the `deprecated_cmx` repair issue, and the configuration it reports stops working in Home Assistant 2027.5.",
       "breaks_in": "2027.5",
-      "source": "homeassistant/components/meraki/device_tracker.py:57",
+      "source": "homeassistant/components/meraki/device_tracker.py:59",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/meraki/device_tracker.py#L57"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/meraki/device_tracker.py#L59"
     },
     {
       "id": "core-issue-nfandroidtv-deprecated-notify-action-2027.5",
@@ -2892,6 +2892,20 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/izone/__init__.py#L69"
     },
     {
+      "id": "core-issue-lametric-deprecated-notify-action-2027.7",
+      "kind": "issue",
+      "symbol": "deprecated_notify_action",
+      "message": "`lametric` raises the `deprecated_notify_action` repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
+      "breaks_in": "2027.7",
+      "source": "homeassistant/components/lametric/notify.py:145",
+      "origin": "core-ast",
+      "confidence": "medium",
+      "matchable": false,
+      "expired": false,
+      "occurrences": 1,
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/lametric/notify.py#L145"
+    },
+    {
       "id": "core-issue-lifx-async-deprecate-infrared-select-async-warn-or-remove-2027.7",
       "kind": "issue",
       "symbol": "async_deprecate_infrared_select._async_warn_or_remove",
@@ -2995,13 +3009,13 @@
       "symbol": "_async_check_deprecated_mains_disconnected_repair._async_do_check",
       "message": "`zwave_js` raises a repair issue, and the configuration it reports stops working in Home Assistant 2027.7.",
       "breaks_in": "2027.7",
-      "source": "homeassistant/components/zwave_js/binary_sensor.py:427",
+      "source": "homeassistant/components/zwave_js/binary_sensor.py:439",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L427"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zwave_js/binary_sensor.py#L439"
     },
     {
       "id": "device-tracker-battery-level",
@@ -3283,7 +3297,7 @@
       "symbol": "ATTR_VIA_DEVICE",
       "message": "ATTR_VIA_DEVICE imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8. Use via_device_id instead.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:402",
+      "source": "homeassistant/const.py:409",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3299,7 +3313,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L402"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L409"
     },
     {
       "id": "core-import-const-concentration-grams-per-cubic-meter",
@@ -3307,7 +3321,7 @@
       "symbol": "CONCENTRATION_GRAMS_PER_CUBIC_METER",
       "message": "CONCENTRATION_GRAMS_PER_CUBIC_METER imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:832",
+      "source": "homeassistant/const.py:839",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3322,7 +3336,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L832"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L839"
     },
     {
       "id": "core-import-const-concentration-micrograms-per-cubic-foot",
@@ -3330,7 +3344,7 @@
       "symbol": "CONCENTRATION_MICROGRAMS_PER_CUBIC_FOOT",
       "message": "CONCENTRATION_MICROGRAMS_PER_CUBIC_FOOT imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:841",
+      "source": "homeassistant/const.py:848",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3345,7 +3359,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L841"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L848"
     },
     {
       "id": "core-import-const-concentration-micrograms-per-cubic-meter",
@@ -3353,7 +3367,7 @@
       "symbol": "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER",
       "message": "CONCENTRATION_MICROGRAMS_PER_CUBIC_METER imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:838",
+      "source": "homeassistant/const.py:845",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3368,7 +3382,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L838"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L845"
     },
     {
       "id": "core-import-const-concentration-milligrams-per-cubic-meter",
@@ -3376,7 +3390,7 @@
       "symbol": "CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER",
       "message": "CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:835",
+      "source": "homeassistant/const.py:842",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3391,7 +3405,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L835"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L842"
     },
     {
       "id": "core-import-const-concentration-parts-per-billion",
@@ -3399,7 +3413,7 @@
       "symbol": "CONCENTRATION_PARTS_PER_BILLION",
       "message": "CONCENTRATION_PARTS_PER_BILLION imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:850",
+      "source": "homeassistant/const.py:857",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3414,7 +3428,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L850"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L857"
     },
     {
       "id": "core-import-const-concentration-parts-per-cubic-meter",
@@ -3422,7 +3436,7 @@
       "symbol": "CONCENTRATION_PARTS_PER_CUBIC_METER",
       "message": "CONCENTRATION_PARTS_PER_CUBIC_METER imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8. Use p/m³ instead.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:844",
+      "source": "homeassistant/const.py:851",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3438,7 +3452,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L844"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L851"
     },
     {
       "id": "core-import-const-concentration-parts-per-million",
@@ -3446,7 +3460,7 @@
       "symbol": "CONCENTRATION_PARTS_PER_MILLION",
       "message": "CONCENTRATION_PARTS_PER_MILLION imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.8.",
       "breaks_in": "2027.8",
-      "source": "homeassistant/const.py:847",
+      "source": "homeassistant/const.py:854",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -3461,7 +3475,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L847"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L854"
     },
     {
       "id": "core-prose-assigns-an-existing-device-to-a-different-config-subentry-by-calling-async-get",
@@ -4826,13 +4840,13 @@
       "symbol": "returns a JSON object from a tool, which is deprecated; return a ToolResult inst...",
       "message": "returns a JSON object from a tool, which is deprecated; return a ToolResult instead",
       "breaks_in": "2027.11",
-      "source": "homeassistant/helpers/llm.py:289",
+      "source": "homeassistant/helpers/llm.py:295",
       "origin": "core-ast",
       "confidence": "medium",
       "matchable": false,
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/llm.py#L289"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/helpers/llm.py#L295"
     },
     {
       "id": "core-prose-sets-tool-result-on-a-tool-result-delta-which-is-deprecated-set-result-to",
@@ -4878,7 +4892,7 @@
       "symbol": "ATTR_CONFIGURATION_URL",
       "message": "ATTR_CONFIGURATION_URL imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:389",
+      "source": "homeassistant/const.py:396",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4893,7 +4907,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L389"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L396"
     },
     {
       "id": "core-import-const-attr-connections",
@@ -4901,7 +4915,7 @@
       "symbol": "ATTR_CONNECTIONS",
       "message": "ATTR_CONNECTIONS imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:392",
+      "source": "homeassistant/const.py:399",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4916,7 +4930,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L392"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L399"
     },
     {
       "id": "core-import-const-attr-default-name",
@@ -4924,7 +4938,7 @@
       "symbol": "ATTR_DEFAULT_NAME",
       "message": "ATTR_DEFAULT_NAME imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:393",
+      "source": "homeassistant/const.py:400",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4939,7 +4953,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L393"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L400"
     },
     {
       "id": "core-import-const-attr-hw-version",
@@ -4947,7 +4961,7 @@
       "symbol": "ATTR_HW_VERSION",
       "message": "ATTR_HW_VERSION imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:394",
+      "source": "homeassistant/const.py:401",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4962,7 +4976,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L394"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L401"
     },
     {
       "id": "core-import-const-attr-identifiers",
@@ -4970,7 +4984,7 @@
       "symbol": "ATTR_IDENTIFIERS",
       "message": "ATTR_IDENTIFIERS imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:395",
+      "source": "homeassistant/const.py:402",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -4985,7 +4999,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L395"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L402"
     },
     {
       "id": "core-import-const-attr-manufacturer",
@@ -4993,7 +5007,7 @@
       "symbol": "ATTR_MANUFACTURER",
       "message": "ATTR_MANUFACTURER imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:396",
+      "source": "homeassistant/const.py:403",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -5008,7 +5022,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L396"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L403"
     },
     {
       "id": "core-import-const-attr-model",
@@ -5016,7 +5030,7 @@
       "symbol": "ATTR_MODEL",
       "message": "ATTR_MODEL imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:397",
+      "source": "homeassistant/const.py:404",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -5031,7 +5045,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L397"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L404"
     },
     {
       "id": "core-import-const-attr-model-id",
@@ -5039,7 +5053,7 @@
       "symbol": "ATTR_MODEL_ID",
       "message": "ATTR_MODEL_ID imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:398",
+      "source": "homeassistant/const.py:405",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -5054,7 +5068,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L398"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L405"
     },
     {
       "id": "core-import-const-attr-serial-number",
@@ -5062,7 +5076,7 @@
       "symbol": "ATTR_SERIAL_NUMBER",
       "message": "ATTR_SERIAL_NUMBER imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:399",
+      "source": "homeassistant/const.py:406",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -5077,7 +5091,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L399"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L406"
     },
     {
       "id": "core-import-const-attr-suggested-area",
@@ -5085,7 +5099,7 @@
       "symbol": "ATTR_SUGGESTED_AREA",
       "message": "ATTR_SUGGESTED_AREA imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:400",
+      "source": "homeassistant/const.py:407",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -5100,7 +5114,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L400"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L407"
     },
     {
       "id": "core-import-const-attr-sw-version",
@@ -5108,7 +5122,7 @@
       "symbol": "ATTR_SW_VERSION",
       "message": "ATTR_SW_VERSION imported from homeassistant.const is deprecated and is removed in Home Assistant 2027.12.",
       "breaks_in": "2027.12",
-      "source": "homeassistant/const.py:401",
+      "source": "homeassistant/const.py:408",
       "origin": "core-ast",
       "confidence": "high",
       "matchable": true,
@@ -5123,7 +5137,7 @@
       },
       "expired": false,
       "occurrences": 1,
-      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L401"
+      "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/const.py#L408"
     },
     {
       "id": "core-import-typing-undefined",
@@ -14855,5 +14869,5 @@
       "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/components/zone/__init__.py#L63"
     }
   ],
-  "blog_merged_utc": "2026-12-30T03:23:03Z"
+  "blog_merged_utc": "2026-12-31T03:23:13Z"
 }
