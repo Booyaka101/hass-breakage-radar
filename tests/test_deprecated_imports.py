@@ -312,3 +312,79 @@ def test_same_module_import_rename_uses_full_symbol_advice():
     assert moved_mod["message"].endswith(
         "Import it from homeassistant.components.device_tracker instead."
     )
+
+
+def test_deprecated_constant_reexported_from_platform_package_matches():
+    from tools.extract_rules import _entity_package_exports
+    from tools.rules_engine import Rule, match_source
+
+    const_source = b"""
+_DEPRECATED_ATTR_CODE_ARM_REQUIRED = DeprecatedConstantEnum(
+    AlarmControlPanelEntityStateAttribute.CODE_ARM_REQUIRED, "2028.2.0"
+)
+"""
+    init_source = b"""
+from functools import partial
+from homeassistant.helpers.deprecation import check_if_deprecated_constant
+from .const import (
+    _DEPRECATED_ATTR_CODE_ARM_REQUIRED as _DEPRECATED_ATTR_CODE_ARM_REQUIRED,
+)
+__getattr__ = partial(check_if_deprecated_constant, module_globals=globals())
+"""
+    exports: dict[str, list[str]] = {}
+    for canonical, exported in _entity_package_exports(
+        "homeassistant/components/alarm_control_panel/__init__.py",
+        init_source,
+    ):
+        exports.setdefault(canonical, []).append(exported)
+
+    records = _records(
+        "homeassistant/components/alarm_control_panel/const.py", const_source
+    )
+    rules = {r["symbol"]: r for r in build_rules(records, "2026.12", entity_exports=exports)}
+    rule = rules["ATTR_CODE_ARM_REQUIRED"]
+    assert rule["match"]["modules"] == [
+        "homeassistant.components.alarm_control_panel.const",
+        "homeassistant.components.alarm_control_panel",
+    ]
+    compiled = [Rule.from_dict(rule)]
+    assert match_source(
+        "custom_components/alarmo/alarm_control_panel.py",
+        "from homeassistant.components.alarm_control_panel import ATTR_CODE_ARM_REQUIRED\n",
+        compiled,
+    )
+    assert match_source(
+        "custom_components/alarmo/alarm_control_panel.py",
+        "from homeassistant.components.alarm_control_panel.const import ATTR_CODE_ARM_REQUIRED\n",
+        compiled,
+    )
+    assert not match_source(
+        "custom_components/alarmo/alarm_control_panel.py",
+        "from homeassistant.components.alarm_control_panel import AlarmControlPanelState\n",
+        compiled,
+    )
+    assert not match_source(
+        "custom_components/other/__init__.py",
+        "from homeassistant.components.other import ATTR_CODE_ARM_REQUIRED\n",
+        compiled,
+    )
+
+
+def test_deprecated_reexport_requires_check_if_deprecated_constant():
+    from tools.extract_rules import _entity_package_exports
+
+    init_without_getattr = b"""
+from .const import (
+    _DEPRECATED_ATTR_CODE_ARM_REQUIRED as _DEPRECATED_ATTR_CODE_ARM_REQUIRED,
+)
+"""
+    assert (
+        list(
+            _entity_package_exports(
+                "homeassistant/components/alarm_control_panel/__init__.py",
+                init_without_getattr,
+            )
+        )
+        == []
+    )
+

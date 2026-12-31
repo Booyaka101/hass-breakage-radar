@@ -1169,7 +1169,10 @@ def _entity_package_exports(
     if tree is None:
         return
     module = module_of(path)
+    has_deprecated_getattr = b"check_if_deprecated_constant" in source
     for name, target in build_import_map(tree, top_level=True).items():
+        if name.startswith(_DEPRECATED_PREFIX) and not has_deprecated_getattr:
+            continue
         if target.startswith(".") and not target.startswith(".."):
             target = f"{module}{target}"
         if target.startswith(f"{module}.") and target.count(".") > module.count(".") + 1:
@@ -1231,12 +1234,27 @@ def _package_constraints_rule(
     }
 
 
-def _import_rule(record: dict[str, Any], release: str) -> dict[str, Any]:
+def _import_rule(
+    record: dict[str, Any],
+    release: str,
+    exports: dict[str, list[str]] | None = None,
+) -> dict[str, Any]:
     """The rule for one deprecated import, as ``build_rules`` wants it."""
     symbol = record["symbol"]
     module = record["module"]
     replacement = record["replacement"]
     tail = module.rsplit(".", 1)[-1]
+    modules = {module}
+    if exports:
+        marker = f"{_DEPRECATED_PREFIX}{symbol}"
+        for canonical, expected in (
+            (f"{module}.{marker}", marker),
+            (f"{module}.{symbol}", symbol),
+        ):
+            for exported in exports.get(canonical, ()):
+                exp_mod, _, exp_name = exported.rpartition(".")
+                if exp_mod and exp_name == expected:
+                    modules.add(exp_mod)
     if not replacement:
         advice = ""
     elif (
@@ -1260,7 +1278,7 @@ def _import_rule(record: dict[str, Any], release: str) -> dict[str, Any]:
         "confidence": "high",
         "match": {
             "type": "import_from",
-            "modules": [module],
+            "modules": [module, *sorted(modules - {module})],
             "names": [symbol],
         },
         "replacement": replacement,
@@ -1348,7 +1366,11 @@ def build_rules(
             continue
 
         release = normalise_version(version)
-        imported = _import_rule(record, release) if callee in DEPRECATED_CONSTANT_CALLS else None
+        imported = (
+            _import_rule(record, release, entity_exports)
+            if callee in DEPRECATED_CONSTANT_CALLS
+            else None
+        )
         member = (
             _entity_member_rule(record, release, entity_exports or {})
             if callee in _ENTITY_MEMBER_CALLS else None
