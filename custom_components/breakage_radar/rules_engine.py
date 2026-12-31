@@ -106,7 +106,7 @@ MATCHER_TYPES = frozenset(
 #: Bumped whenever matching semantics change. It is folded into the crawl's
 #: rules hash, so an engine change forces a rescan instead of leaving stale
 #: findings that the current engine would no longer produce.
-ENGINE_VERSION = 34
+ENGINE_VERSION = 35
 
 VERSION_RE = re.compile(r"^\d{4}\.\d+(?:\.\d+)?$")
 
@@ -6048,7 +6048,7 @@ def match_manifest_source(
 # YAML / Blueprint matching
 # --------------------------------------------------------------------------- #
 
-_YAML_BLOCK_SCALAR_RE = re.compile(r":\s*[|>][+-]?\d*(?:\s+#.*)?$")
+_YAML_BLOCK_SCALAR_RE = re.compile(r"[|>][+-]?\d*")
 _YAML_ACTION_KEY_RE = re.compile(
     r"^(?P<indent>[ \t]*)(?P<dash>-\s+)?(?P<key>action|service)\s*:\s*"
     r"(?P<q>['\"]?)(?P<val>[A-Za-z0-9_]+\.[A-Za-z0-9_]+)(?P=q)\s*$"
@@ -6078,10 +6078,12 @@ _YAML_ACTION_KEYS = frozenset(
 )
 
 
-def _strip_yaml_comment(line: str) -> str:
-    """Drop an unquoted trailing ``# ...`` comment while keeping string literals."""
+def _parse_yaml_line(line: str) -> tuple[str, bool]:
+    """Strip an unquoted trailing ``#`` comment and report an unquoted block scalar header."""
     quote: str | None = None
     escaped = False
+    colon_idx = -1
+    code = line
     for idx, ch in enumerate(line):
         if escaped:
             escaped = False
@@ -6095,10 +6097,17 @@ def _strip_yaml_comment(line: str) -> str:
             elif quote == ch:
                 quote = None
             continue
-        if ch == "#" and quote is None:
-            if idx == 0 or line[idx - 1].isspace():
-                return line[:idx].rstrip()
-    return line.rstrip()
+        if quote is None:
+            if ch == "#" and (idx == 0 or line[idx - 1].isspace()):
+                code = line[:idx]
+                break
+            if ch == ":":
+                colon_idx = idx
+    code = code.rstrip()
+    is_block = colon_idx >= 0 and colon_idx < len(code) and bool(
+        _YAML_BLOCK_SCALAR_RE.fullmatch(code[colon_idx + 1 :].strip())
+    )
+    return code, is_block
 
 
 def _yaml_indent(line: str) -> int:
@@ -6166,8 +6175,9 @@ def match_yaml_source(
     findings: list[Finding] = []
     block_indent: int | None = None
     event_list_indent: int | None = None
-    # Active action block for action_param matching: (base_indent, is_list_item, action_name, data_indent)
-    active_action: tuple[int, bool, str, int | None] | None = None
+    # Active action block for action_param matching:
+    # (base_indent, is_list_item, action_name, data_indent, data_child_indent)
+    active_action: tuple[int, bool, str, int | None, int | None] | None = None
 
     for line_no, raw_line in enumerate(text.splitlines(), 1):
         # Expand tabs conservatively so indentation comparisons stay monotonic.
@@ -6182,13 +6192,15 @@ def match_yaml_source(
                 continue
             block_indent = None
 
-        code = _strip_yaml_comment(expanded)
+        code, is_block_scalar = _parse_yaml_line(expanded)
         code_stripped = code.strip()
         if not code_stripped:
             continue
 
         if event_list_indent is not None:
-            if indent > event_list_indent:
+            if indent > event_list_indent or (
+                indent == event_list_indent and code_stripped.startswith("- ")
+            ):
                 if item_match := _YAML_LIST_ITEM_RE.match(code):
                     val = item_match.group("val")
                     for rule in event_rules:
@@ -6208,7 +6220,7 @@ def match_yaml_source(
 
         # Close active action block once we step back out to the same or outer level.
         if active_action is not None:
-            base_indent, is_list_item, act_name, data_indent = active_action
+            base_indent, is_list_item, act_name, data_indent, data_child_indent = active_action
             if code_stripped.startswith("- "):
                 if indent <= base_indent:
                     active_action = None
@@ -6219,13 +6231,13 @@ def match_yaml_source(
                 if key_head not in _YAML_ACTION_KEYS:
                     active_action = None
             elif data_indent is not None and indent <= data_indent:
-                active_action = (base_indent, is_list_item, act_name, None)
+                active_action = (base_indent, is_list_item, act_name, None, None)
 
         if action_match := _YAML_ACTION_KEY_RE.match(code):
             val = action_match.group("val")
             is_list = bool(action_match.group("dash"))
             base_indent = indent + (len(action_match.group("dash") or "") if is_list else 0)
-            active_action = (indent if is_list else base_indent, is_list, val.lower(), None)
+            active_action = (indent if is_list else base_indent, is_list, val.lower(), None, None)
             for rule in action_rules:
                 if _yaml_token_matches(val, rule.match or {}):
                     findings.append(
@@ -6257,39 +6269,43 @@ def match_yaml_source(
                             )
                         )
         elif param_rules and active_action is not None:
-            base_indent, is_list_item, act_name, data_indent = active_action
+            base_indent, is_list_item, act_name, data_indent, data_child_indent = active_action
             if _YAML_DATA_KEY_RE.match(code) and indent >= base_indent:
-                active_action = (base_indent, is_list_item, act_name, indent)
+                active_action = (base_indent, is_list_item, act_name, indent, None)
             elif data_indent is not None and indent > data_indent:
                 if param_match := _YAML_PARAM_RE.match(code):
-                    key = param_match.group("key").lower()
-                    raw_val = _unquote_yaml_scalar(param_match.group("val")).lower()
-                    for rule in param_rules:
-                        matcher = rule.match or {}
-                        target_action = str(matcher.get("action") or "").lower()
-                        target_param = str(matcher.get("param") or "").lower()
-                        allowed_values = {
-                            str(v).lower()
-                            for v in (matcher.get("allow_values") or _YAML_TRUTHY_ONLY)
-                        }
-                        if (
-                            act_name == target_action
-                            and key == target_param
-                            and raw_val not in allowed_values
-                        ):
-                            findings.append(
-                                Finding(
-                                    rule_id=rule.id,
-                                    breaks_in=rule.breaks_in,
-                                    file=path,
-                                    line=line_no,
-                                    confidence=rule.confidence,
-                                    symbol=f"{act_name}({key})",
+                    if data_child_indent is None:
+                        data_child_indent = indent
+                        active_action = (base_indent, is_list_item, act_name, data_indent, data_child_indent)
+                    if indent == data_child_indent:
+                        key = param_match.group("key").lower()
+                        raw_val = _unquote_yaml_scalar(param_match.group("val")).lower()
+                        for rule in param_rules:
+                            matcher = rule.match or {}
+                            target_action = str(matcher.get("action") or "").lower()
+                            target_param = str(matcher.get("param") or "").lower()
+                            allowed_values = {
+                                str(v).lower()
+                                for v in (matcher.get("allow_values") or _YAML_TRUTHY_ONLY)
+                            }
+                            if (
+                                act_name == target_action
+                                and key == target_param
+                                and raw_val not in allowed_values
+                            ):
+                                findings.append(
+                                    Finding(
+                                        rule_id=rule.id,
+                                        breaks_in=rule.breaks_in,
+                                        file=path,
+                                        line=line_no,
+                                        confidence=rule.confidence,
+                                        symbol=f"{act_name}({key})",
+                                    )
                                 )
-                            )
 
         # Enter block scalar skipping only after matching key checks on this line.
-        if _YAML_BLOCK_SCALAR_RE.search(raw_line):
+        if is_block_scalar:
             block_indent = indent
 
     return findings

@@ -378,6 +378,13 @@ def _what_it_matches(match: dict[str, Any]) -> str:
         "container",
         "target",
         "entry_types",
+        "pattern",
+        "token",
+        "tokens",
+        "token_patterns",
+        "action",
+        "param",
+        "allow_values",
     )
     return json.dumps({k: match[k] for k in keys if k in match}, sort_keys=True)
 

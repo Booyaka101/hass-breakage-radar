@@ -245,13 +245,26 @@ def build_report(
         if isinstance(domain, str) and isinstance(until, str)
         and (not today_iso or until > today_iso)
     }
-    ignored = (set(ignored_domains) | active_snoozes.keys()) & (installed.keys() | set(installed_cards))
+    raw_yaml_blueprints = (local_yaml_scan or {}).get("blueprints") or {}
+    raw_yaml_config_files = (local_yaml_scan or {}).get("config_yaml") or {}
+    ignored = (set(ignored_domains) | active_snoozes.keys()) & (
+        installed.keys()
+        | set(installed_cards)
+        | raw_yaml_blueprints.keys()
+        | raw_yaml_config_files.keys()
+    )
     installed = {
         domain: version
         for domain, version in installed.items()
         if domain not in ignored
     }
     installed_cards = [name for name in installed_cards if name not in ignored]
+    yaml_blueprints = {
+        name: res for name, res in raw_yaml_blueprints.items() if name not in ignored
+    }
+    yaml_config_files = {
+        name: res for name, res in raw_yaml_config_files.items() if name not in ignored
+    }
 
     rules = {
         rule["id"]: rule
@@ -801,8 +814,6 @@ def build_report(
                         resolved_card_matches.add(card_key)
 
     yaml_scan_reason = _outdated_reason("yaml", local_yaml_scan)
-    yaml_blueprints = (local_yaml_scan or {}).get("blueprints") or {}
-    yaml_config_files = (local_yaml_scan or {}).get("config_yaml") or {}
     yaml_rules_matchable = int((local_yaml_scan or {}).get("rules_matchable") or 0)
     for yaml_kind, yaml_bucket in (
         ("blueprint", yaml_blueprints),

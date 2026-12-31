@@ -704,7 +704,7 @@ class BreakageRadarPanel extends HTMLElement {
             <td class="actions-cell" data-label="Actions">
               <button type="button" class="btn" data-action="snooze" data-domain="${escapeHtml(domain)}" aria-label="${escapeHtml(`Snooze ${domain} for 30 days`)}" ${busyDisabled}>Snooze 30d</button>
               <button type="button" class="btn" data-action="ignore" data-domain="${escapeHtml(domain)}" aria-label="${escapeHtml(`Ignore ${domain}`)}" ${busyDisabled}>Ignore</button>
-              <button type="button" class="btn" data-action="copy" data-index="${idx}" aria-label="${escapeHtml(`Copy issue draft for ${domain}`)}">${isCopied ? "Copied!" : "Copy Issue Draft"}</button>
+              ${kind === "integration" || kind === "card" ? `<button type="button" class="btn" data-action="copy" data-index="${idx}" aria-label="${escapeHtml(`Copy issue draft for ${domain}`)}">${isCopied ? "Copied!" : "Copy Issue Draft"}</button>` : ""}
             </td>
           </tr>`;
       })

@@ -882,7 +882,12 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         | {f"blueprint:{name}" for name in (yaml_scan or {}).get("blueprints", ())}
                         | {f"config:{name}" for name in (yaml_scan or {}).get("config_yaml", ())}
                     )
-                    for stale_key in list(self._scan_cache.keys() - live_keys):
+                    stale_keys = self._scan_cache.keys() - live_keys
+                    if yaml_scan is None:
+                        stale_keys = {
+                            k for k in stale_keys if not k.startswith(("blueprint:", "config:"))
+                        }
+                    for stale_key in list(stale_keys):
                         self._scan_cache.pop(stale_key, None)
                 await self.async_save_scan_cache()
                 # Publishing scan results marks the coordinator healthy in HA.
