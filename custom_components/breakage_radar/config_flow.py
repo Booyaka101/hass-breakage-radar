@@ -29,6 +29,7 @@ from .const import (
     ALERT_WINDOW_CHOICES,
     ALERT_WINDOW_DAYS,
     CONF_ALERT_WINDOW_DAYS,
+    CONF_CLEAR_GITHUB_TOKEN,
     CONF_GITHUB_TOKEN,
     CONF_IGNORED_DOMAINS,
     CONF_MAX_FILE_SIZE_MB,
@@ -130,6 +131,8 @@ class BreakageRadarOptionsFlow(OptionsFlow):
             {
                 *report.get("affected_domains", []),
                 *report.get("affected_cards", []),
+                *report.get("affected_blueprints", []),
+                *report.get("affected_config_yaml", []),
                 *ignored,
                 *self._active_snoozes(),
             }
@@ -171,13 +174,15 @@ class BreakageRadarOptionsFlow(OptionsFlow):
         if user_input is not None:
             target = user_input.get(CONF_PREVIEW_TARGET, "").strip()
             token = str(user_input.get(CONF_GITHUB_TOKEN) or "").strip()
+            clear_token = bool(user_input.get(CONF_CLEAR_GITHUB_TOKEN))
             existing_token = str(self.config_entry.options.get(CONF_GITHUB_TOKEN) or "")
             if target and not valid_target(target):
                 errors[CONF_PREVIEW_TARGET] = "invalid_preview_target"
-            elif token and token != existing_token:
+            elif not clear_token and token and token != existing_token:
                 if token_err := await _validate_github_token(self.hass, token):
                     errors[CONF_GITHUB_TOKEN] = token_err
             if not errors:
+                resolved_token = "" if clear_token else (token or existing_token)
                 report_window = int(user_input.get(CONF_REPORT_WINDOW_DAYS, REPORT_WINDOW_DAYS))
                 snooze_days = int(user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT))
                 until = (datetime.now(UTC).date() + timedelta(days=snooze_days)).isoformat()
@@ -204,7 +209,7 @@ class BreakageRadarOptionsFlow(OptionsFlow):
                         **({CONF_SCAN_COMPARISON: True} if user_input.get(CONF_SCAN_COMPARISON) else {}),
                         **({CONF_SIDEBAR_PANEL: True} if user_input.get(CONF_SIDEBAR_PANEL) else {}),
                         **({CONF_REMOTE_CARD_SOURCE: True} if user_input.get(CONF_REMOTE_CARD_SOURCE) else {}),
-                        **({CONF_GITHUB_TOKEN: token} if token else {}),
+                        **({CONF_GITHUB_TOKEN: resolved_token} if resolved_token else {}),
                         **(
                             {CONF_MAX_FILE_SIZE_MB: max_file_size_mb}
                             if max_file_size_mb != DEFAULT_MAX_FILE_SIZE_MB
@@ -236,100 +241,110 @@ class BreakageRadarOptionsFlow(OptionsFlow):
             if user_input is None
             else user_input.get(CONF_SNOOZE_DAYS, SNOOZE_DAYS_DEFAULT)
         )
+        has_existing_token = bool(self.config_entry.options.get(CONF_GITHUB_TOKEN))
         domains = self._ignorable_domains()
-        schema = vol.Schema(
-            {
-                vol.Required(
-                    CONF_ALERT_WINDOW_DAYS, default=str(current)
-                ): SelectSelector(
-                    SelectSelectorConfig(
-                        options=[str(days) for days in ALERT_WINDOW_CHOICES],
-                        mode=SelectSelectorMode.DROPDOWN,
-                        translation_key=CONF_ALERT_WINDOW_DAYS,
-                    )
-                ),
+        schema_fields: dict[Any, Any] = {
+            vol.Required(
+                CONF_ALERT_WINDOW_DAYS, default=str(current)
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=[str(days) for days in ALERT_WINDOW_CHOICES],
+                    mode=SelectSelectorMode.DROPDOWN,
+                    translation_key=CONF_ALERT_WINDOW_DAYS,
+                )
+            ),
+            vol.Optional(
+                CONF_REPORT_WINDOW_DAYS, default=str(current_report_window)
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=[str(days) for days in REPORT_WINDOW_CHOICES],
+                    mode=SelectSelectorMode.DROPDOWN,
+                    translation_key=CONF_REPORT_WINDOW_DAYS,
+                )
+            ),
+            vol.Optional(
+                CONF_IGNORED_DOMAINS,
+                default=values.get(CONF_IGNORED_DOMAINS)
+                or [],
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=domains,
+                    multiple=True,
+                    # A domain fixed upstream drops off the affected list.
+                    # Without this its stored entry is not a valid option
+                    # any more and the selector would silently discard it,
+                    # un-ignoring the integration if it ever regresses.
+                    custom_value=True,
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional(
+                CONF_SNOOZE_DOMAINS,
+                default=current_snoozes,
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=domains,
+                    multiple=True,
+                    custom_value=True,
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional(
+                CONF_SNOOZE_DAYS, default=str(current_snooze_days)
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=[str(days) for days in SNOOZE_DAYS_CHOICES],
+                    mode=SelectSelectorMode.DROPDOWN,
+                    translation_key=CONF_SNOOZE_DAYS,
+                )
+            ),
+            vol.Optional(
+                CONF_PREVIEW_TARGET,
+                # A cleared field may be omitted. A schema default would
+                # silently restore the old target on submit.
+                description={"suggested_value": values.get(CONF_PREVIEW_TARGET, "")},
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=self._preview_target_options(
+                        str(values.get(CONF_PREVIEW_TARGET, "") or "")
+                    ),
+                    custom_value=True,
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional(
+                CONF_SCAN_COMPARISON, default=values.get(CONF_SCAN_COMPARISON, False),
+            ): bool,
+            vol.Optional(
+                CONF_SIDEBAR_PANEL, default=values.get(CONF_SIDEBAR_PANEL, False),
+            ): bool,
+            vol.Optional(
+                CONF_REMOTE_CARD_SOURCE, default=values.get(CONF_REMOTE_CARD_SOURCE, False),
+            ): bool,
+            # Never echo the stored PAT back over WebSocket as a form default.
+            vol.Optional(CONF_GITHUB_TOKEN): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.PASSWORD)
+            ),
+        }
+        if has_existing_token:
+            schema_fields[
                 vol.Optional(
-                    CONF_REPORT_WINDOW_DAYS, default=str(current_report_window)
-                ): SelectSelector(
-                    SelectSelectorConfig(
-                        options=[str(days) for days in REPORT_WINDOW_CHOICES],
-                        mode=SelectSelectorMode.DROPDOWN,
-                        translation_key=CONF_REPORT_WINDOW_DAYS,
-                    )
-                ),
-                vol.Optional(
-                    CONF_IGNORED_DOMAINS,
-                    default=values.get(CONF_IGNORED_DOMAINS)
-                    or [],
-                ): SelectSelector(
-                    SelectSelectorConfig(
-                        options=domains,
-                        multiple=True,
-                        # A domain fixed upstream drops off the affected list.
-                        # Without this its stored entry is not a valid option
-                        # any more and the selector would silently discard it,
-                        # un-ignoring the integration if it ever regresses.
-                        custom_value=True,
-                        mode=SelectSelectorMode.DROPDOWN,
-                    )
-                ),
-                vol.Optional(
-                    CONF_SNOOZE_DOMAINS,
-                    default=current_snoozes,
-                ): SelectSelector(
-                    SelectSelectorConfig(
-                        options=domains,
-                        multiple=True,
-                        custom_value=True,
-                        mode=SelectSelectorMode.DROPDOWN,
-                    )
-                ),
-                vol.Optional(
-                    CONF_SNOOZE_DAYS, default=str(current_snooze_days)
-                ): SelectSelector(
-                    SelectSelectorConfig(
-                        options=[str(days) for days in SNOOZE_DAYS_CHOICES],
-                        mode=SelectSelectorMode.DROPDOWN,
-                        translation_key=CONF_SNOOZE_DAYS,
-                    )
-                ),
-                vol.Optional(
-                    CONF_PREVIEW_TARGET,
-                    # A cleared field may be omitted. A schema default would
-                    # silently restore the old target on submit.
-                    description={"suggested_value": values.get(CONF_PREVIEW_TARGET, "")},
-                ): SelectSelector(
-                    SelectSelectorConfig(
-                        options=self._preview_target_options(
-                            str(values.get(CONF_PREVIEW_TARGET, "") or "")
-                        ),
-                        custom_value=True,
-                        mode=SelectSelectorMode.DROPDOWN,
-                    )
-                ),
-                vol.Optional(
-                    CONF_SCAN_COMPARISON, default=values.get(CONF_SCAN_COMPARISON, False),
-                ): bool,
-                vol.Optional(
-                    CONF_SIDEBAR_PANEL, default=values.get(CONF_SIDEBAR_PANEL, False),
-                ): bool,
-                vol.Optional(
-                    CONF_REMOTE_CARD_SOURCE, default=values.get(CONF_REMOTE_CARD_SOURCE, False),
-                ): bool,
-                vol.Optional(
-                    CONF_GITHUB_TOKEN, default=values.get(CONF_GITHUB_TOKEN, ""),
-                ): TextSelector(
-                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                ),
-                vol.Optional(
-                    CONF_MAX_FILE_SIZE_MB, default=str(current_max_file_size_mb)
-                ): SelectSelector(
-                    SelectSelectorConfig(
-                        options=[str(mb) for mb in MAX_FILE_SIZE_MB_CHOICES],
-                        mode=SelectSelectorMode.DROPDOWN,
-                        translation_key=CONF_MAX_FILE_SIZE_MB,
-                    )
-                ),
-            }
+                    CONF_CLEAR_GITHUB_TOKEN,
+                    default=bool(user_input.get(CONF_CLEAR_GITHUB_TOKEN, False))
+                    if user_input is not None
+                    else False,
+                )
+            ] = bool
+        schema_fields[
+            vol.Optional(
+                CONF_MAX_FILE_SIZE_MB, default=str(current_max_file_size_mb)
+            )
+        ] = SelectSelector(
+            SelectSelectorConfig(
+                options=[str(mb) for mb in MAX_FILE_SIZE_MB_CHOICES],
+                mode=SelectSelectorMode.DROPDOWN,
+                translation_key=CONF_MAX_FILE_SIZE_MB,
+            )
         )
+        schema = vol.Schema(schema_fields)
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

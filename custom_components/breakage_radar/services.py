@@ -156,6 +156,8 @@ def build_domain_check_response(report: Mapping[str, Any], domain: str) -> dict[
     scan_coverage = report.get("scan_coverage") or {}
     int_components = (scan_coverage.get("integrations") or {}).get("components") or {}
     card_components = (scan_coverage.get("cards") or {}).get("components") or {}
+    blueprint_components = (scan_coverage.get("blueprints") or {}).get("components") or {}
+    config_components = (scan_coverage.get("config_yaml") or {}).get("components") or {}
     all_findings = [
         dict(detail)
         for detail in (report.get("details") or ())
@@ -177,7 +179,30 @@ def build_domain_check_response(report: Mapping[str, Any], domain: str) -> dict[
         or domain in (report.get("cards_not_analysed") or ())
         or any(d.get("kind") == "card" for d in all_findings)
     )
-    kind = "card" if is_card and not is_integration else "integration" if is_integration else "unknown"
+    is_blueprint = (
+        domain in blueprint_components
+        or domain in (report.get("affected_blueprints") or ())
+        or domain in (report.get("broken_now_blueprints") or ())
+        or domain in (report.get("imminent_blueprints") or ())
+        or any(d.get("kind") == "blueprint" for d in all_findings)
+    )
+    is_config = (
+        domain in config_components
+        or domain in (report.get("affected_config_yaml") or ())
+        or domain in (report.get("broken_now_config_yaml") or ())
+        or domain in (report.get("imminent_config_yaml") or ())
+        or any(d.get("kind") == "config" for d in all_findings)
+    )
+    if is_blueprint and not is_integration and not is_card:
+        kind = "blueprint"
+    elif is_config and not is_integration and not is_card:
+        kind = "config"
+    elif is_card and not is_integration:
+        kind = "card"
+    elif is_integration:
+        kind = "integration"
+    else:
+        kind = "unknown"
     findings = (
         [
             d
@@ -187,7 +212,11 @@ def build_domain_check_response(report: Mapping[str, Any], domain: str) -> dict[
         if kind != "unknown"
         else all_findings
     )
-    coverage_bucket = "cards" if kind == "card" else "integrations"
+    coverage_bucket = {
+        "card": "cards",
+        "blueprint": "blueprints",
+        "config": "config_yaml",
+    }.get(kind, "integrations")
     component_cov = dict(
         ((scan_coverage.get(coverage_bucket) or {}).get("components") or {}).get(domain) or {}
     )
@@ -195,6 +224,8 @@ def build_domain_check_response(report: Mapping[str, Any], domain: str) -> dict[
         reason = component_cov.get("reason") or (report.get("cards_not_analysed_reasons") or {}).get(domain)
     elif kind == "integration":
         reason = component_cov.get("reason") or (report.get("not_in_index_reasons") or {}).get(domain)
+    elif kind in ("blueprint", "config"):
+        reason = component_cov.get("reason")
     else:
         reason = (
             component_cov.get("reason")
@@ -205,40 +236,49 @@ def build_domain_check_response(report: Mapping[str, Any], domain: str) -> dict[
         component_cov.setdefault("reason", reason)
 
     snoozed_until = (report.get("snoozed_domains") or {}).get(domain)
+    status_buckets_by_kind = {
+        "card": ("broken_now_cards", "imminent_cards", "affected_cards", "clean_cards", "cards_not_analysed"),
+        "integration": ("broken_now", "imminent", "affected_domains", "clean_domains", "not_in_index"),
+        "blueprint": ("broken_now_blueprints", "imminent_blueprints", "affected_blueprints"),
+        "config": ("broken_now_config_yaml", "imminent_config_yaml", "affected_config_yaml"),
+    }
     if domain in (report.get("ignored_domains") or ()):
         status = "ignored"
     elif snoozed_until:
         status = "snoozed"
-    elif kind in ("card", "integration"):
-        status_buckets = (
-            ("broken_now_cards", "imminent_cards", "affected_cards", "clean_cards", "cards_not_analysed")
-            if kind == "card"
-            else ("broken_now", "imminent", "affected_domains", "clean_domains", "not_in_index")
-        )
+    elif kind in status_buckets_by_kind:
         matched = next(
             (
                 label
                 for label, key in zip(
                     ("broken_now", "imminent", "affected", "clean", "unknown"),
-                    status_buckets,
-                    strict=True,
+                    status_buckets_by_kind[kind],
+                    strict=False,
                 )
                 if domain in (report.get(key) or ())
             ),
             None,
         )
-        status = matched or ("unconfirmed" if findings else "unknown")
+        if matched is not None:
+            status = matched
+        elif kind in ("blueprint", "config") and component_cov.get("status") == "clean":
+            status = "clean"
+        else:
+            status = "unconfirmed" if findings else "unknown"
     elif findings:
         status = "unconfirmed"
     else:
         status = "not_installed"
 
-    links_key = "card_links" if kind == "card" else "links"
-    avail_update = (
-        ((report.get(links_key) or {}).get(domain) or {}).get("available_update_version")
-        or (report.get("available_updates") or {}).get(domain)
-        or next((f.get("available_update_version") for f in findings if f.get("available_update_version")), "")
-    )
+    if kind in ("blueprint", "config"):
+        avail_update = ""
+    else:
+        links_key = "card_links" if kind == "card" else "links"
+        avail_update = (
+            ((report.get(links_key) or {}).get(domain) or {}).get("available_update_version")
+            or (report.get("available_updates") or {}).get(domain)
+            or next((f.get("available_update_version") for f in findings if f.get("available_update_version")), "")
+        )
     response: dict[str, Any] = {
         "domain": domain,
         "kind": kind,

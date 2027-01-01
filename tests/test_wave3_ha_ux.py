@@ -616,7 +616,9 @@ def test_sidebar_panel_options_and_lifecycle_on_load_reload_unload(
         assert static_calls[0][0].url_path == PANEL_STATIC_URL
         assert len(panel_calls) == 1
         assert panel_calls[0]["frontend_url_path"] == PANEL_URL_PATH
-        assert panel_calls[0]["module_url"] == PANEL_STATIC_URL
+        from custom_components.breakage_radar.const import INTEGRATION_VERSION
+
+        assert panel_calls[0]["module_url"] == f"{PANEL_STATIC_URL}?v={INTEGRATION_VERSION}"
         assert panel_calls[0]["require_admin"] is True
 
         # 3. Unload removes sidebar panel, keeps static path guarded across reload

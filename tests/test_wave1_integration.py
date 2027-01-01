@@ -137,9 +137,10 @@ def test_summary_repair_flow_suppresses_and_rescans_together(monkeypatch):
         )
         assert result["type"] == "create_entry"
         assert "alpha" in updated_options[-1][CONF_SNOOZED_DOMAINS]
-        assert len(tasks) == 1
-        await tasks.pop()
-        assert rescanned == [True]
+        # Updating options triggers an entry reload which runs a fresh scan on
+        # the new coordinator, so no scan should be scheduled on the old one.
+        assert tasks == []
+        assert rescanned == []
 
     asyncio.run(run())
 
@@ -538,6 +539,13 @@ def test_individual_repairs_are_fixable_with_scrubbed_issue_draft(sample_index, 
         assert done["type"] == "create_entry"
         expected_until = (datetime.now(UTC).date() + timedelta(days=180)).isoformat()
         assert updated_options[-1][CONF_SNOOZED_DOMAINS] == {domain: expected_until}
+        # Updating options reloads the entry (which runs a fresh scan), so no
+        # scan should be scheduled on the old coordinator.
+        assert tasks == []
+        assert rescanned == []
+
+        rescan_only = await flow.async_step_init({"rescan": True})
+        assert rescan_only["type"] == "create_entry"
         assert len(tasks) == 1
         await tasks.pop()
         assert rescanned == [True]

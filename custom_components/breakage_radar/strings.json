@@ -27,6 +27,7 @@
           "sidebar_panel": "Show Breakage Radar in the sidebar",
           "remote_card_source": "Fetch GitHub source archives for minified cards",
           "github_token": "GitHub personal access token (optional)",
+          "clear_github_token": "Remove saved GitHub token",
           "max_file_size_mb": "Maximum file size to scan"
         },
         "data_description": {
@@ -39,7 +40,8 @@
           "scan_comparison": "Adds controls for comparing scans and makes Scan now reread installed files. Turning this off removes the controls but keeps your last saved baseline on this device.",
           "sidebar_panel": "Adds an admin-only Breakage Radar panel to the Home Assistant sidebar with full findings, search filters, household impact, and one-click actions.",
           "remote_card_source": "When a Marketplace or HACS card only ships minified bundles without sourcemaps, download its source archive from GitHub at the installed version or commit and scan it in memory (cached between scans).",
-          "github_token": "Optional read-only token for private custom repositories or higher GitHub rate limits. Never shared or included in diagnostics.",
+          "github_token": "Optional read-only token for private custom repositories or higher GitHub rate limits. Leave blank to keep an existing saved token. Never returned in the options form or diagnostics.",
+          "clear_github_token": "Check this and save to delete the stored GitHub token.",
           "max_file_size_mb": "Skip individual Python or JavaScript files larger than this limit during local scans. Higher limits cover large generated integration or translation files at the cost of extra scan memory."
         }
       }
@@ -343,6 +345,102 @@
           "init": {
             "title": "Manage {domain} card warning",
             "description": "This system runs Home Assistant {release} or later, and the `{domain}` card still uses a WebSocket API field that release removed, so it is most likely failing right now.\n\n{where}\n\nThis notification clears itself once `{domain}` no longer uses the removed field.\n\n**Pre-filled GitHub issue draft (secrets scrubbed)**\n\n```markdown\n{issue_draft}\n```",
+            "data": {
+              "action": "Action",
+              "snooze_days": "Snooze duration",
+              "rescan": "Rescan now to recheck"
+            },
+            "data_description": {
+              "action": "Snooze this warning temporarily, permanently ignore it, or trigger a fresh local scan.",
+              "snooze_days": "Applies only when snoozing; ignored for other actions.",
+              "rescan": "Runs a fresh local check so an update clears this warning."
+            }
+          }
+        },
+        "error": {
+          "no_action_selected": "Choose an action or enable rescan."
+        }
+      }
+    },
+    "blueprint_imminent": {
+      "title": "Blueprint {domain} breaks in about {days} {day_word}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Manage {domain} blueprint warning",
+            "description": "Home Assistant {release} ({due}) removes a YAML action, event, or option used by `{domain}`.\n\n**What to do next**\n\n{where}",
+            "data": {
+              "action": "Action",
+              "snooze_days": "Snooze duration",
+              "rescan": "Rescan now to recheck"
+            },
+            "data_description": {
+              "action": "Snooze this warning temporarily, permanently ignore it, or trigger a fresh local scan.",
+              "snooze_days": "Applies only when snoozing; ignored for other actions.",
+              "rescan": "Runs a fresh local check so an update clears this warning."
+            }
+          }
+        },
+        "error": {
+          "no_action_selected": "Choose an action or enable rescan."
+        }
+      }
+    },
+    "blueprint_broken": {
+      "title": "Blueprint {domain} uses syntax removed in Home Assistant {release}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Manage {domain} blueprint warning",
+            "description": "This system runs Home Assistant {release} or later, and `{domain}` still uses a YAML action, event, or option that release removed.\n\n**What to do next**\n\n{where}",
+            "data": {
+              "action": "Action",
+              "snooze_days": "Snooze duration",
+              "rescan": "Rescan now to recheck"
+            },
+            "data_description": {
+              "action": "Snooze this warning temporarily, permanently ignore it, or trigger a fresh local scan.",
+              "snooze_days": "Applies only when snoozing; ignored for other actions.",
+              "rescan": "Runs a fresh local check so an update clears this warning."
+            }
+          }
+        },
+        "error": {
+          "no_action_selected": "Choose an action or enable rescan."
+        }
+      }
+    },
+    "config_imminent": {
+      "title": "YAML file {domain} breaks in about {days} {day_word}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Manage {domain} YAML warning",
+            "description": "Home Assistant {release} ({due}) removes a YAML action, event, or option used in `{domain}`.\n\n**What to do next**\n\n{where}",
+            "data": {
+              "action": "Action",
+              "snooze_days": "Snooze duration",
+              "rescan": "Rescan now to recheck"
+            },
+            "data_description": {
+              "action": "Snooze this warning temporarily, permanently ignore it, or trigger a fresh local scan.",
+              "snooze_days": "Applies only when snoozing; ignored for other actions.",
+              "rescan": "Runs a fresh local check so an update clears this warning."
+            }
+          }
+        },
+        "error": {
+          "no_action_selected": "Choose an action or enable rescan."
+        }
+      }
+    },
+    "config_broken": {
+      "title": "YAML file {domain} uses syntax removed in Home Assistant {release}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Manage {domain} YAML warning",
+            "description": "This system runs Home Assistant {release} or later, and `{domain}` still uses a YAML action, event, or option that release removed.\n\n**What to do next**\n\n{where}",
             "data": {
               "action": "Action",
               "snooze_days": "Snooze duration",

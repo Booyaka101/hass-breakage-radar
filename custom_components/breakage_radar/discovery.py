@@ -441,6 +441,7 @@ CONFIG_YAML_FILENAMES = (
     "configuration.yaml",
     "automations.yaml",
     "scripts.yaml",
+    "scenes.yaml",
     "templates.yaml",
 )
 _IGNORED_YAML_BASENAMES = frozenset({"secrets.yaml", "secrets.yml"})
@@ -509,7 +510,7 @@ def discover_yaml_inventory(config_dir: str) -> dict[str, Any]:
     config_yaml: list[dict[str, str]] = []
     incomplete = False
 
-    for bp_kind in ("automation", "script"):
+    for bp_kind in ("automation", "script", "template"):
         found, bp_incomplete = _walk_yaml_files(
             os.path.join(config_dir, "blueprints", bp_kind),
             f"blueprints/{bp_kind}",

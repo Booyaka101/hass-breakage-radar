@@ -626,7 +626,11 @@ def test_yaml_suppressions_and_service_coverage_gaps(manual_yaml_rules_raw: list
         preview_target="2027.6",
     )
     check = build_domain_check_response(unsuppressed, "automations.yaml")
-    assert check["kind"] == "unknown"
+    assert check["kind"] == "config"
+    assert check["status"] == "affected"
+    assert check["findings"]
+    assert check["installed_version"] == ""
+    assert check["available_update_version"] == ""
 
 
 def test_build_index_splits_hacs_custom_and_blueprint_counts():
@@ -649,3 +653,422 @@ def test_build_index_splits_hacs_custom_and_blueprint_counts():
     assert "<b>1</b><span>in HACS catalogue</span>" in board
     assert "<b>1</b><span>custom repo</span>" in board
     assert "<b>2</b><span>blueprint repos</span>" in board
+
+
+def test_discovery_includes_template_blueprints_and_scenes_safely(tmp_path: Path):
+    import os
+
+    from custom_components.breakage_radar.discovery import discover_yaml_inventory
+
+    (tmp_path / "blueprints" / "template").mkdir(parents=True)
+    (tmp_path / "blueprints" / "template" / "solar_calc.yaml").write_text(
+        "blueprint:\n  domain: template\n", encoding="utf-8"
+    )
+    (tmp_path / "scenes.yaml").write_text("- name: Evening\n", encoding="utf-8")
+    (tmp_path / "secrets.yaml").write_text("api_key: supersecret\n", encoding="utf-8")
+    (tmp_path / "blueprints" / "template" / "secrets_extra.yaml").write_text(
+        "tok: hidden\n", encoding="utf-8"
+    )
+    outside = tmp_path / "outside.yaml"
+    outside.write_text("- action: device_tracker.see\n", encoding="utf-8")
+    symlink_target = tmp_path / "blueprints" / "template" / "linked.yaml"
+    try:
+        os.symlink(outside, symlink_target)
+    except (OSError, NotImplementedError):
+        pass
+
+    inventory = discover_yaml_inventory(str(tmp_path))
+    bp_names = [item["name"] for item in inventory["blueprints"]]
+    cfg_names = [item["name"] for item in inventory["config_yaml"]]
+    assert "blueprints/template/solar_calc.yaml" in bp_names
+    assert all("secrets" not in name for name in bp_names + cfg_names)
+    assert "blueprints/template/linked.yaml" not in bp_names
+    assert "scenes.yaml" in cfg_names
+    assert inventory["discovery_incomplete"] is False
+
+    # Missing blueprint subdirectories are handled gracefully.
+    empty_inv = discover_yaml_inventory(str(tmp_path / "does_not_exist"))
+    assert empty_inv == {"blueprints": [], "config_yaml": [], "discovery_incomplete": False}
+
+
+def test_yaml_blueprint_end_to_end_wiring_report_repairs_service_sensor_options(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+
+    from homeassistant.helpers import issue_registry as ir
+
+    from custom_components.breakage_radar.config_flow import BreakageRadarOptionsFlow
+    from custom_components.breakage_radar.const import (
+        CONF_IGNORED_DOMAINS,
+        CONF_SNOOZE_DOMAINS,
+        DOMAIN,
+        ISSUE_ID,
+    )
+    from custom_components.breakage_radar.repairs import (
+        BROKEN_BLUEPRINT_PREFIX,
+        BROKEN_CONFIG_PREFIX,
+        IMMINENT_BLUEPRINT_PREFIX,
+        IMMINENT_CONFIG_PREFIX,
+        ComponentWarningRepairFlow,
+        ManageWarningsRepairFlow,
+        async_create_fix_flow,
+        async_sync_issue,
+        build_issue_draft,
+        extract_repair_patch_pack,
+    )
+    from custom_components.breakage_radar.sensor import BreakageRadarSensor
+    from custom_components.breakage_radar.services import build_domain_check_response
+
+    rules = [
+        {
+            "id": "yaml-2026-12-removed",
+            "breaks_in": "2026.12",
+            "message": "Removed in 2026.12.",
+            "source": "https://contributors.home-assistant.io/blog/",
+            "confidence": "high",
+            "matchable": True,
+            "match": {"type": "yaml", "action": ["demo.broken"]},
+        },
+        {
+            "id": "yaml-2027-2-imminent",
+            "breaks_in": "2027.2",
+            "message": "Removed in 2027.2.",
+            "source": "https://contributors.home-assistant.io/blog/",
+            "confidence": "high",
+            "matchable": True,
+            "match": {"type": "yaml", "action": ["demo.soon"]},
+        },
+        {
+            "id": "yaml-2027-9-later",
+            "breaks_in": "2027.9",
+            "message": "Removed in 2027.9.",
+            "source": "https://contributors.home-assistant.io/blog/",
+            "confidence": "high",
+            "matchable": True,
+            "match": {"type": "yaml", "action": ["demo.later"]},
+        },
+    ]
+    index = {
+        "schema": 1,
+        "generated_utc": "2027-01-01T00:00:00+00:00",
+        "core_version": "2026.12",
+        "integrations": [],
+        "rules": rules,
+    }
+
+    def _entry(status: str, rule_id: str | None = None, breaks_in: str = "", path: str = "") -> dict:
+        findings = (
+            [
+                {
+                    "rule_id": rule_id,
+                    "breaks_in": breaks_in,
+                    "file": path,
+                    "line": 7,
+                    "confidence": "high",
+                }
+            ]
+            if rule_id
+            else []
+        )
+        return {
+            "status": status,
+            "reason": "",
+            "findings": findings,
+            "files_scanned": 1,
+            "unparsed_files": 0,
+            "unreadable_directories": 0,
+            "skipped_files": 0,
+            "file_count_skips": 0,
+            "file_size_skips": 0,
+            "source_files": 1,
+        }
+
+    yaml_scan = {
+        "blueprints": {
+            "blueprints/template/solar_calc.yaml": _entry(
+                "affected", "yaml-2027-2-imminent", "2027.2", "blueprints/template/solar_calc.yaml"
+            ),
+            "blueprints/automation/broken.yaml": _entry(
+                "affected", "yaml-2026-12-removed", "2026.12", "blueprints/automation/broken.yaml"
+            ),
+            "blueprints/script/later.yaml": _entry(
+                "affected", "yaml-2027-9-later", "2027.9", "blueprints/script/later.yaml"
+            ),
+            "blueprints/template/clean.yaml": _entry("clean"),
+        },
+        "config_yaml": {
+            "scenes.yaml": _entry("affected", "yaml-2026-12-removed", "2026.12", "scenes.yaml"),
+            "automations.yaml": _entry("affected", "yaml-2027-2-imminent", "2027.2", "automations.yaml"),
+            "packages/later.yaml": _entry("affected", "yaml-2027-9-later", "2027.9", "packages/later.yaml"),
+            "scripts.yaml": _entry("clean"),
+        },
+        "files_scanned": 8,
+        "unparsed_files": 0,
+        "skipped_files": 0,
+        "rules_matchable": len(rules),
+        "completed_utc": "2027-01-01T00:00:00+00:00",
+        "index_generated_utc": "2027-01-01T00:00:00+00:00",
+    }
+
+    report = build_report(
+        index,
+        {},
+        current_version="2026.12",
+        today=date(2027, 1, 1),
+        now=datetime(2027, 1, 1, tzinfo=UTC),
+        alert_window_days=45,
+        local_yaml_scan=yaml_scan,
+        preview_target="2027.2",
+    )
+    assert report["summarised_blueprints"] == ["blueprints/script/later.yaml"]
+    assert report["summarised_config_yaml"] == ["packages/later.yaml"]
+    assert "blueprints/template/solar_calc.yaml" in report["imminent_blueprints"]
+    assert "blueprints/automation/broken.yaml" in report["broken_now_blueprints"]
+    assert "scenes.yaml" in report["broken_now_config_yaml"]
+    assert "automations.yaml" in report["imminent_config_yaml"]
+
+    # Service check_domain parity
+    bp_imminent = build_domain_check_response(report, "blueprints/template/solar_calc.yaml")
+    assert bp_imminent["kind"] == "blueprint"
+    assert bp_imminent["status"] == "imminent"
+    assert len(bp_imminent["findings"]) == 1
+    assert build_domain_check_response(report, "blueprints/template/clean.yaml")["status"] == "clean"
+    assert build_domain_check_response(report, "scenes.yaml")["kind"] == "config"
+    assert build_domain_check_response(report, "scenes.yaml")["status"] == "broken_now"
+    assert build_domain_check_response(report, "scripts.yaml")["status"] == "clean"
+
+    # Sensor attribute parity
+    coord = SimpleNamespace(data=report, index_url="https://example.invalid/index.json", last_error=None)
+    attrs = BreakageRadarSensor(coord).extra_state_attributes
+    assert attrs["affected_blueprints"] == report["affected_blueprints"]
+    assert attrs["affected_config_yaml"] == report["affected_config_yaml"]
+    assert attrs["broken_now_blueprints"] == report["broken_now_blueprints"]
+    assert attrs["broken_now_config_yaml"] == report["broken_now_config_yaml"]
+
+    # OptionsFlow ignore/snooze picker parity
+    flow = BreakageRadarOptionsFlow()
+    flow.config_entry = SimpleNamespace(entry_id="e1", options={})
+    flow.hass = SimpleNamespace(data={DOMAIN: {"e1": coord}})
+    form = asyncio.run(flow.async_step_init())
+    ignore_key = next(k for k in form["data_schema"].schema if k == CONF_IGNORED_DOMAINS)
+    ignore_opts = form["data_schema"].schema[ignore_key].config.options
+    assert "blueprints/template/solar_calc.yaml" in ignore_opts
+    assert "scenes.yaml" in ignore_opts
+    snooze_key = next(k for k in form["data_schema"].schema if k == CONF_SNOOZE_DOMAINS)
+    assert "blueprints/template/solar_calc.yaml" in form["data_schema"].schema[snooze_key].config.options
+
+    # Repairs alert + summary parity and stale cleanup
+    created = {}
+    monkeypatch.setattr(ir, "created", created, raising=False)
+    monkeypatch.setattr(
+        ir,
+        "async_create_issue",
+        lambda _hass, domain, issue_id, **kw: created.__setitem__((domain, issue_id), kw),
+    )
+    monkeypatch.setattr(
+        ir,
+        "async_delete_issue",
+        lambda _hass, domain, issue_id: created.pop((domain, issue_id), None),
+    )
+    monkeypatch.setattr(
+        ir,
+        "async_get",
+        lambda _hass: SimpleNamespace(
+            issues=created,
+            async_get_issue=lambda d, i: SimpleNamespace(**created[(d, i)]) if (d, i) in created else None,
+        ),
+    )
+    hass = SimpleNamespace(
+        data={DOMAIN: {"e1": coord}},
+        config_entries=SimpleNamespace(
+            async_entries=lambda d: [SimpleNamespace(entry_id="e1")] if d == DOMAIN else []
+        ),
+    )
+    async_sync_issue(hass, report)
+
+    assert (DOMAIN, f"{BROKEN_BLUEPRINT_PREFIX}blueprints/automation/broken.yaml") in created
+    assert (DOMAIN, f"{IMMINENT_BLUEPRINT_PREFIX}blueprints/template/solar_calc.yaml") in created
+    assert (DOMAIN, f"{BROKEN_CONFIG_PREFIX}scenes.yaml") in created
+    assert (DOMAIN, f"{IMMINENT_CONFIG_PREFIX}automations.yaml") in created
+    bp_issue = created[(DOMAIN, f"{IMMINENT_BLUEPRINT_PREFIX}blueprints/template/solar_calc.yaml")]
+    assert bp_issue["translation_key"] == "blueprint_imminent"
+    assert "issue_draft" not in bp_issue["translation_placeholders"]
+    assert "blueprints/template/solar_calc.yaml:7" in bp_issue["translation_placeholders"]["where"]
+    assert build_issue_draft(report, "blueprints/template/solar_calc.yaml", "blueprint", "2027.2") == ""
+    assert extract_repair_patch_pack({"patch_packs": {"scenes.yaml": {}}}, "scenes.yaml", "config") is None
+
+    summary = created[(DOMAIN, ISSUE_ID)]
+    assert "blueprints:blueprints/script/later.yaml" in summary["data"]
+    assert "config_yaml:packages/later.yaml" in summary["data"]
+    assert summary["translation_placeholders"]["noun"] == "blueprints and YAML files"
+
+    # Repair flows resolve blueprint/config identities and skip dead placeholders
+    async def check_flows():
+        bp_flow = await async_create_fix_flow(
+            hass,
+            f"{IMMINENT_BLUEPRINT_PREFIX}blueprints/template/solar_calc.yaml",
+            None,
+        )
+        assert isinstance(bp_flow, ComponentWarningRepairFlow)
+        assert bp_flow._target_identity() == ("blueprints/template/solar_calc.yaml", "blueprint")
+        bp_flow.hass = hass
+        bp_flow.issue_id = f"{IMMINENT_BLUEPRINT_PREFIX}blueprints/template/solar_calc.yaml"
+        bp_form = await bp_flow.async_step_init()
+        assert "issue_draft" not in bp_form["description_placeholders"]
+        assert "patch_pack" not in bp_form["description_placeholders"]
+
+        summary_flow = ManageWarningsRepairFlow({})
+        assert summary_flow._open_items(coord) == [
+            "blueprints/script/later.yaml",
+            "packages/later.yaml",
+        ]
+
+    asyncio.run(check_flows())
+
+    # Removing findings deletes stale blueprint and config alert issues
+    cleared_report = {
+        **report,
+        "broken_now_blueprints": {},
+        "imminent_blueprints": {},
+        "broken_now_config_yaml": {},
+        "imminent_config_yaml": {},
+        "summarised_blueprints": [],
+        "summarised_config_yaml": [],
+    }
+    async_sync_issue(hass, cleared_report)
+    assert not any(
+        issue_id.startswith(
+            (BROKEN_BLUEPRINT_PREFIX, IMMINENT_BLUEPRINT_PREFIX, BROKEN_CONFIG_PREFIX, IMMINENT_CONFIG_PREFIX)
+        )
+        for _, issue_id in created
+    )
+    assert (DOMAIN, ISSUE_ID) not in created
+
+
+def test_ha_2027_hardening_pat_registry_timeout_and_diagnostics(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+
+    from homeassistant import const as ha_const
+    from homeassistant.exceptions import HomeAssistantError
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.breakage_radar.config_flow import BreakageRadarOptionsFlow
+    from custom_components.breakage_radar.const import (
+        CONF_ALERT_WINDOW_DAYS,
+        CONF_CLEAR_GITHUB_TOKEN,
+        CONF_GITHUB_TOKEN,
+        CONF_SIDEBAR_PANEL,
+        DOMAIN,
+        INTEGRATION_VERSION,
+    )
+    from custom_components.breakage_radar.coordinator import BreakageRadarCoordinator
+    from custom_components.breakage_radar.diagnostics import async_get_config_entry_diagnostics
+
+    # 1. PAT is never echoed over WebSocket; blank keeps it; clear removes it
+    flow = BreakageRadarOptionsFlow()
+    flow.config_entry = SimpleNamespace(
+        entry_id="e1",
+        options={CONF_ALERT_WINDOW_DAYS: 30, CONF_GITHUB_TOKEN: "ghp_supersecret123"},
+    )
+    flow.hass = SimpleNamespace(data={DOMAIN: {}})
+    validated = []
+
+    async def fake_validate(_hass, token):
+        validated.append(token)
+        return None
+
+    monkeypatch.setattr(
+        "custom_components.breakage_radar.config_flow._validate_github_token",
+        fake_validate,
+    )
+
+    form = asyncio.run(flow.async_step_init())
+    pat_key = next(k for k in form["data_schema"].schema if k == CONF_GITHUB_TOKEN)
+    assert "ghp_supersecret123" not in repr(pat_key.default)
+    assert "ghp_supersecret123" not in repr(pat_key.description)
+    assert any(k == CONF_CLEAR_GITHUB_TOKEN for k in form["data_schema"].schema)
+
+    kept = asyncio.run(flow.async_step_init({CONF_ALERT_WINDOW_DAYS: "30", CONF_GITHUB_TOKEN: ""}))
+    assert kept["data"][CONF_GITHUB_TOKEN] == "ghp_supersecret123"
+    assert validated == []
+
+    cleared = asyncio.run(
+        flow.async_step_init(
+            {CONF_ALERT_WINDOW_DAYS: "30", CONF_CLEAR_GITHUB_TOKEN: True}
+        )
+    )
+    assert CONF_GITHUB_TOKEN not in cleared["data"]
+    assert CONF_CLEAR_GITHUB_TOKEN not in cleared["data"]
+
+    replaced = asyncio.run(
+        flow.async_step_init(
+            {CONF_ALERT_WINDOW_DAYS: "30", CONF_GITHUB_TOKEN: "ghp_newtoken456"}
+        )
+    )
+    assert replaced["data"][CONF_GITHUB_TOKEN] == "ghp_newtoken456"
+    assert validated == ["ghp_newtoken456"]
+
+    # 2. Non-dict Iterable entity registry works in _collect_update_entities
+    update_entry = SimpleNamespace(
+        domain="update",
+        entity_id="update.demo_update",
+        config_entry_id="ce1",
+    )
+    fake_state = SimpleNamespace(
+        state="on",
+        attributes={"latest_version": "2.0.0", "installed_version": "1.0.0"},
+    )
+    fake_hass = SimpleNamespace(
+        states=SimpleNamespace(get=lambda eid: fake_state if eid == "update.demo_update" else None),
+        config_entries=SimpleNamespace(
+            async_get_entry=lambda cid: SimpleNamespace(domain="demo") if cid == "ce1" else None
+        ),
+        data={},
+    )
+    monkeypatch.setattr(
+        er,
+        "async_get",
+        lambda _hass: SimpleNamespace(entities=[update_entry]),
+    )
+    coord = BreakageRadarCoordinator(
+        fake_hass,
+        preview_target="2027.2",
+        comparison_enabled=True,
+        max_file_size_mb=10,
+        github_token="ghp_supersecret123",
+    )
+    coord._installed = {"demo": "1.0.0"}
+    coord._index = {"integrations": []}
+    core_upd, updates = coord._collect_update_entities()
+    assert core_upd == ""
+    assert updates == {"demo": "2.0.0"}
+
+    # 3. async_scan_and_wait raises translated scan_timeout error
+    async def wait_timeout():
+        coord._local_scan_running = True
+        with pytest.raises(HomeAssistantError) as exc_info:
+            await coord.async_scan_and_wait(timeout=0.01)
+        assert exc_info.value.translation_domain == DOMAIN
+        assert exc_info.value.translation_key == "scan_timeout"
+
+    asyncio.run(wait_timeout())
+
+    # 4. diagnostics includes required fields and never leaks PAT
+    coord.data = {}
+    coord.last_update_success = True
+    entry = SimpleNamespace(entry_id="e1", options={CONF_SIDEBAR_PANEL: True})
+    diag = asyncio.run(
+        async_get_config_entry_diagnostics(
+            SimpleNamespace(data={DOMAIN: {"e1": coord}}),
+            entry,
+        )
+    )
+    assert diag["integration_version"] == INTEGRATION_VERSION
+    assert diag["home_assistant_version"] == str(getattr(ha_const, "__version__", "") or "")
+    assert diag["settings"]["preview_target"] == "2027.2"
+    assert diag["settings"]["scan_comparison"] is True
+    assert diag["settings"]["sidebar_panel"] is True
+    assert diag["settings"]["max_file_size_mb"] == 10
+    assert diag["settings"]["github_token_configured"] is True
+    assert "ghp_supersecret123" not in repr(diag)
