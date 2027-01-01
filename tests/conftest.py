@@ -52,13 +52,13 @@ def _install_homeassistant_stubs() -> None:
     exceptions = module("homeassistant.exceptions")
 
     class HomeAssistantError(Exception):  # noqa: D101
-        pass
-
-    class ServiceValidationError(HomeAssistantError):  # noqa: D101
         def __init__(self, *args, translation_domain=None, translation_key=None, **kwargs):
             super().__init__(translation_key or (args[0] if args else ""))
             self.translation_domain = translation_domain
             self.translation_key = translation_key
+
+    class ServiceValidationError(HomeAssistantError):  # noqa: D101
+        pass
 
     exceptions.HomeAssistantError = HomeAssistantError
     exceptions.ServiceValidationError = ServiceValidationError

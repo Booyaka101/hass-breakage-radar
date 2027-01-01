@@ -21,7 +21,7 @@
   <a href="https://github.com/Booyaka101/hass-breakage-radar/releases/latest">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-3-dark.svg">
-      <img alt="Release v1.30.0" src=".github/assets/btn-3-light.svg" height="34">
+      <img alt="Release v1.31.0" src=".github/assets/btn-3-light.svg" height="34">
     </picture>
   </a>
 </p>
@@ -936,7 +936,7 @@ ids in `supersedes`, and the merge drops them: two board entries for one depreca
 one of them with no matcher and no advice, reads as two problems.
 
 **3. Blog prose (`origin: blog`).** Every removal sentence found on
-<https://developers.home-assistant.io/blog/>, published as `matchable: false` so the
+<https://contributors.home-assistant.io/blog/>, published as `matchable: false` so the
 board shows the deadline even when no static check exists. A post that only dates the
 end of a support window counts as one too, unless the removal written beside it lands
 a release later, which makes the window an early warning about that removal rather
@@ -1083,7 +1083,7 @@ list core dispatches on in `homeassistant/components/device_tracker/legacy.py`:
 <summary><strong>Lovelace cards and skipped bundles</strong></summary>
 
 On 2026-08-19 Home Assistant [deprecated parts of the device registry WebSocket
-API](https://developers.home-assistant.io/blog/2026/08/19/device-registry-websocket-api-changes/).
+API](https://contributors.home-assistant.io/blog/2026/08/19/device-registry-websocket-api-changes/).
 The device fields `config_entries`, `config_entries_subentries` and
 `primary_config_entry` are replaced by `config_entry_id` and
 `config_subentry_id` (removed in Core 2027.8), and the command
@@ -1133,7 +1133,7 @@ back to the index's verdict on its source repository.
   "release_dates": { "2027.5": { "release_date": "2027-05-05", "days_until": 256 }, ... },
   "rules": [
     { "id": "legacy-device-tracker-platform", "breaks_in": "2027.5",
-      "message": "...", "source": "https://developers.home-assistant.io/blog/...",
+      "message": "...", "source": "https://contributors.home-assistant.io/blog/...",
       "confidence": "high", "matchable": true, "hits": 3, "repos_hit": 3,
       "match": { "type": "moduledef",
                  "names": ["async_get_scanner", "get_scanner",

@@ -10,10 +10,16 @@ from __future__ import annotations
 
 from typing import Any
 
+from homeassistant import const as ha_const
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
+from .const import (
+    CONF_SIDEBAR_PANEL,
+    DEFAULT_MAX_FILE_SIZE_MB,
+    DOMAIN,
+    INTEGRATION_VERSION,
+)
 from .coordinator import BreakageRadarCoordinator
 
 
@@ -34,6 +40,8 @@ async def async_get_config_entry_diagnostics(
     )
 
     return {
+        "integration_version": INTEGRATION_VERSION,
+        "home_assistant_version": str(getattr(ha_const, "__version__", "") or ""),
         "index": {
             "url": coordinator.index_url,
             "generated_utc": report.get("index_generated_utc"),
@@ -45,6 +53,10 @@ async def async_get_config_entry_diagnostics(
             "report_window_days": getattr(coordinator, "report_window_days", 0),
             "ignored_domains": report.get("ignored_domains"),
             "snoozed_domains": report.get("snoozed_domains"),
+            "preview_target": getattr(coordinator, "preview_target", ""),
+            "scan_comparison": bool(getattr(coordinator, "comparison_enabled", False)),
+            "sidebar_panel": bool((getattr(entry, "options", None) or {}).get(CONF_SIDEBAR_PANEL, False)),
+            "max_file_size_mb": int(getattr(coordinator, "max_file_size_mb", DEFAULT_MAX_FILE_SIZE_MB)),
             "remote_card_source": bool(getattr(coordinator, "remote_card_source", False)),
             "github_token_configured": bool(getattr(coordinator, "github_token", "")),
         },

@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
+import json
 from datetime import timedelta
+from pathlib import Path
 from typing import Final
 
 DOMAIN: Final = "breakage_radar"
 NAME: Final = "Breakage Radar"
+
+_MANIFEST_PATH = Path(__file__).parent / "manifest.json"
+try:
+    INTEGRATION_VERSION: Final = str(
+        json.loads(_MANIFEST_PATH.read_text(encoding="utf-8")).get("version") or "0"
+    )
+except (OSError, ValueError):
+    INTEGRATION_VERSION: Final = "0"
 
 #: The published index, rebuilt daily by the crawler in this same repository.
 INDEX_URL: Final = "https://booyaka101.github.io/hass-breakage-radar/index.json"
@@ -55,6 +65,7 @@ CONF_SCAN_COMPARISON: Final = "scan_comparison"
 CONF_SIDEBAR_PANEL: Final = "sidebar_panel"
 CONF_REMOTE_CARD_SOURCE: Final = "remote_card_source"
 CONF_GITHUB_TOKEN: Final = "github_token"
+CONF_CLEAR_GITHUB_TOKEN: Final = "clear_github_token"
 CONF_MAX_FILE_SIZE_MB: Final = "max_file_size_mb"
 DEFAULT_MAX_FILE_SIZE_MB: Final = 5
 MAX_FILE_SIZE_MB_CHOICES: Final = (2, 5, 10, 20)

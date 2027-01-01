@@ -30,7 +30,7 @@ from .const import (
     UPDATE_INTERVAL,
 )
 from .discovery import discover_cards, discover_installed, read_installed_repositories
-from .impact import collect_household_impact
+from .impact import _iter_registry_values, collect_household_impact
 from .log_correlator import RuntimeLogCorrelator
 from .preview import build_preview, next_stable, unchecked_components
 from .remote_cards import (
@@ -376,7 +376,7 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         installed_card_names = {c.lower() for c in self._cards}
         installed_domains = {d.lower() for d in self._installed}
 
-        for entity_entry in list(registry.entities.values()):
+        for entity_entry in _iter_registry_values(registry, "entities"):
             if getattr(entity_entry, "domain", None) != "update":
                 continue
             entity_id = getattr(entity_entry, "entity_id", "")
@@ -610,7 +610,8 @@ class BreakageRadarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 await asyncio.wait_for(event.wait(), timeout=remaining)
         except TimeoutError as err:
             raise HomeAssistantError(
-                "Timed out waiting for the Breakage Radar scan to finish."
+                translation_domain=DOMAIN,
+                translation_key="scan_timeout",
             ) from err
         return self.data or {}
 

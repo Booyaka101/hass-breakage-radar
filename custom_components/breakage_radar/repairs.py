@@ -42,13 +42,34 @@ IMMINENT_ISSUE_PREFIX = "imminent_"
 #: "card_" can never be mistaken for one.
 BROKEN_CARD_PREFIX = "card_broken_"
 IMMINENT_CARD_PREFIX = "card_imminent_"
+BROKEN_BLUEPRINT_PREFIX = "blueprint_broken_"
+IMMINENT_BLUEPRINT_PREFIX = "blueprint_imminent_"
+BROKEN_CONFIG_PREFIX = "config_broken_"
+IMMINENT_CONFIG_PREFIX = "config_imminent_"
 ALERT_PREFIXES = (BROKEN_ISSUE_PREFIX, IMMINENT_ISSUE_PREFIX)
 INDIVIDUAL_ISSUE_PREFIXES = (
     BROKEN_ISSUE_PREFIX,
     IMMINENT_ISSUE_PREFIX,
     BROKEN_CARD_PREFIX,
     IMMINENT_CARD_PREFIX,
+    BROKEN_BLUEPRINT_PREFIX,
+    IMMINENT_BLUEPRINT_PREFIX,
+    BROKEN_CONFIG_PREFIX,
+    IMMINENT_CONFIG_PREFIX,
 )
+_KIND_SINGULAR = {
+    "integrations": "integration",
+    "cards": "card",
+    "blueprints": "blueprint",
+    "config_yaml": "config",
+}
+_YAML_KINDS = frozenset({"blueprint", "blueprints", "config", "config_yaml"})
+_SUMMARY_ALERT_BUCKETS = {
+    "integrations": ("broken_now", "imminent"),
+    "cards": ("broken_now_cards", "imminent_cards"),
+    "blueprints": ("broken_now_blueprints", "imminent_blueprints"),
+    "config_yaml": ("broken_now_config_yaml", "imminent_config_yaml"),
+}
 COMPONENT_ACTION_OPTIONS = ("snooze", "ignore", "rescan")
 
 #: Keeps the summary description readable when a lot is scheduled.
@@ -107,6 +128,41 @@ def scrub_secrets(text: str) -> str:
     return cleaned.replace("\\", "/") if "custom_components\\" in cleaned or "www\\" in cleaned else cleaned
 
 
+def _format_finding_bullets(
+    all_details: list[dict[str, Any]],
+    *,
+    default_release: str = "",
+    fallback_file: str = "",
+    reference_label: str = "Reference: {url}",
+    extra_note: str = "(see Breakage Radar diagnostics/panel).",
+) -> list[str]:
+    """Render up to ``MAX_DRAFT_FINDINGS`` secret-scrubbed Markdown bullets."""
+    lines: list[str] = []
+    details = all_details[:MAX_DRAFT_FINDINGS]
+    for detail in details:
+        rel_file = scrub_secrets(str(detail.get("file") or fallback_file))
+        line_no = detail.get("line") or 0
+        loc = f"`{rel_file}:{line_no}`" if rel_file and line_no else f"`{rel_file}`" if rel_file else ""
+        rule_id = scrub_secrets(str(detail.get("rule_id") or ""))
+        msg = scrub_secrets(str(detail.get("message") or "")).strip()
+        if default_release:
+            bullet = f"- `{rule_id}` (breaks in {detail.get('breaks_in', default_release)})"
+        else:
+            bullet = f"- `{rule_id}`" if rule_id else "-"
+        if loc:
+            bullet += f" at {loc}"
+        if msg:
+            bullet += f": {msg}"
+        lines.append(bullet)
+        if learn_more := scrub_secrets(str(detail.get("learn_more") or "")):
+            if learn_more.startswith("http"):
+                lines.append("  " + reference_label.format(url=learn_more))
+    extra = len(all_details) - len(details)
+    if extra > 0:
+        lines.append(f"- ...and {extra} more {plural(extra, 'finding')} {extra_note}")
+    return lines
+
+
 def build_issue_draft(
     report: dict[str, Any],
     name: str,
@@ -115,6 +171,8 @@ def build_issue_draft(
     link: dict[str, Any] | None = None,
 ) -> str:
     """Build a secret-scrubbed Markdown GitHub issue draft for one warning."""
+    if kind in _YAML_KINDS:
+        return ""
     component_kind = "card" if kind in ("card", "cards") else "integration"
     installed_version = (
         (report.get("installed_versions") or {}).get(name, "")
@@ -127,9 +185,6 @@ def build_issue_draft(
         for d in (report.get("details") or [])
         if d.get("domain") == name and d.get("kind", "integration") == component_kind
     ]
-    details = all_details[:MAX_DRAFT_FINDINGS]
-    extra_count = len(all_details) - len(details)
-
     lines = [
         f"### Home Assistant {release} compatibility: `{name}`",
         "",
@@ -138,29 +193,9 @@ def build_issue_draft(
         f"- **Home Assistant version:** {ha_version}",
         f"- **Target breaking release:** {release}",
     ]
-    if details:
+    if all_details:
         lines.extend(["", "**Findings:**"])
-        for detail in details:
-            rel_file = scrub_secrets(str(detail.get("file") or ""))
-            line_no = detail.get("line") or 0
-            loc = f"`{rel_file}:{line_no}`" if rel_file and line_no else f"`{rel_file}`" if rel_file else ""
-            rule_id = detail.get("rule_id") or ""
-            msg = scrub_secrets(str(detail.get("message") or "")).strip()
-            bullet = f"- `{rule_id}` (breaks in {detail.get('breaks_in', release)})"
-            if loc:
-                bullet += f" at {loc}"
-            if msg:
-                bullet += f": {msg}"
-            lines.append(bullet)
-            if learn_more := scrub_secrets(str(detail.get("learn_more") or "")):
-                if learn_more.startswith("http"):
-                    lines.append(f"  Reference: {learn_more}")
-        if extra_count > 0:
-            plural_s = "" if extra_count == 1 else "s"
-            lines.append(
-                f"- ...and {extra_count} more finding{plural_s} "
-                "(see Breakage Radar diagnostics/panel)."
-            )
+        lines.extend(_format_finding_bullets(all_details, default_release=release))
     elif link and link.get("symbol"):
         lines.extend(["", f"**Deprecated symbol:** `{scrub_secrets(str(link['symbol']))}`"])
 
@@ -201,7 +236,7 @@ def extract_repair_patch_pack(
     report: dict[str, Any], name: str, kind: str = "integration"
 ) -> dict[str, Any] | None:
     """Return the verified local Repairs patch pack for ``name``, or None."""
-    if kind in ("card", "cards"):
+    if kind in ("card", "cards") or kind in _YAML_KINDS:
         return None
     patch_packs = report.get("patch_packs")
     if not isinstance(patch_packs, dict):
@@ -469,9 +504,52 @@ def _retain_issue(hass: HomeAssistant, issue_id: str, issue) -> None:
     )
 
 
+def _describe_local_yaml(report: dict[str, Any], name: str, kind: str) -> str:
+    """Build local-file remediation guidance for blueprint and config YAML findings."""
+    target_kind = _KIND_SINGULAR.get(kind, kind)
+    matches = [
+        d
+        for d in (report.get("details") or ())
+        if isinstance(d, dict) and d.get("domain") == name and d.get("kind") == target_kind
+    ]
+    lines = _format_finding_bullets(
+        matches,
+        fallback_file=name,
+        reference_label="[What Home Assistant is changing]({url})",
+        extra_note="(see diagnostics or panel).",
+    )
+    parts = ["\n".join(lines)] if lines else []
+    if kind == "blueprints":
+        parts.append(
+            "Check whether the blueprint author published an updated version, or edit the local YAML file directly."
+        )
+    else:
+        parts.append("Update the affected YAML configuration file before upgrading.")
+    parts.append("After updating the file, choose **Scan now** on the Breakage Radar device to check again.")
+    return "\n\n".join(parts)
+
+
+def _alert_payload(
+    report: dict[str, Any],
+    name: str,
+    kind: str,
+    release: str,
+    link: dict[str, Any],
+) -> tuple[str, str, dict[str, Any] | None]:
+    """Return ``(where_markdown, issue_draft, patch_pack)`` for one alert issue."""
+    if kind in _YAML_KINDS:
+        return _describe_local_yaml(report, name, kind), "", None
+    where = describe_links(link)
+    patch_pack = extract_repair_patch_pack(report, name, kind)
+    patch_md = format_repair_patch_pack(patch_pack)
+    if patch_md:
+        where = f"{where}\n\n{patch_md}"
+    return where, build_issue_draft(report, name, kind, release, link), patch_pack
+
+
 @callback
 def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
-    """One card per integration that needs attention now, or soon.
+    """One card per integration, card, blueprint, or YAML file needing attention.
 
     Everything further out stays in the single summary issue, because Repairs
     has no snooze and a wall of undismissable year-ahead cards just trains
@@ -481,6 +559,10 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
     imminent: dict[str, dict] = report.get("imminent") or {}
     broken_cards: dict[str, str] = report.get("broken_now_cards") or {}
     imminent_cards: dict[str, dict] = report.get("imminent_cards") or {}
+    broken_blueprints: dict[str, str] = report.get("broken_now_blueprints") or {}
+    imminent_blueprints: dict[str, dict] = report.get("imminent_blueprints") or {}
+    broken_config: dict[str, str] = report.get("broken_now_config_yaml") or {}
+    imminent_config: dict[str, dict] = report.get("imminent_config_yaml") or {}
     links: dict[str, dict] = report.get("links") or {}
     card_links: dict[str, dict] = report.get("card_links", links)
     installed = report.get("installed_versions") or {}
@@ -491,15 +573,21 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
     for prefix, bucket, key, kind in (
         (BROKEN_ISSUE_PREFIX, broken, "integration_broken", "integrations"),
         (BROKEN_CARD_PREFIX, broken_cards, "card_broken", "cards"),
+        (BROKEN_BLUEPRINT_PREFIX, broken_blueprints, "blueprint_broken", "blueprints"),
+        (BROKEN_CONFIG_PREFIX, broken_config, "config_broken", "config_yaml"),
     ):
         for name, release in bucket.items():
-            link = (card_links if prefix == BROKEN_CARD_PREFIX else links).get(name, {})
-            where = describe_links(link)
-            patch_pack = extract_repair_patch_pack(report, name, kind)
-            patch_md = format_repair_patch_pack(patch_pack)
-            if patch_md:
-                where = f"{where}\n\n{patch_md}"
-            issue_draft = build_issue_draft(report, name, kind, str(release), link)
+            link = (card_links if prefix == BROKEN_CARD_PREFIX else links).get(name, {}) if kind not in _YAML_KINDS else {}
+            where, issue_draft, patch_pack = _alert_payload(report, name, kind, str(release), link)
+            placeholders = {
+                "domain": name,
+                "release": str(release),
+                "where": _with_scan_note(where) if _unverified(report, kind, name) else where,
+            }
+            if prefix == BROKEN_ISSUE_PREFIX:
+                placeholders["installed_version"] = (installed.get(name) or "Not detected").translate(_MARKDOWN_ESCAPES)
+            if kind not in _YAML_KINDS:
+                placeholders["issue_draft"] = issue_draft
             ir.async_create_issue(
                 hass,
                 DOMAIN,
@@ -511,38 +599,38 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
                     "local_evidence": True,
                     "verified_version": (installed.get(name) or "") if kind == "integrations" else "",
                     "domain": name,
-                    "kind": "card" if kind == "cards" else "integration",
+                    "kind": _KIND_SINGULAR[kind],
                     "release": str(release),
                     **({"has_patch_pack": True} if patch_pack else {}),
                 },
                 translation_key=key,
-                translation_placeholders={
-                    "domain": name,
-                    "release": str(release),
-                    **(
-                        {"installed_version": (installed.get(name) or "Not detected").translate(_MARKDOWN_ESCAPES)}
-                        if prefix == BROKEN_ISSUE_PREFIX else {}
-                    ),
-                    "where": _with_scan_note(where) if _unverified(report, kind, name) else where,
-                    "issue_draft": issue_draft,
-                },
+                translation_placeholders=placeholders,
                 learn_more_url=link.get("repo_url") or LEARN_MORE_URL,
             )
 
     for prefix, bucket, key, kind in (
         (IMMINENT_ISSUE_PREFIX, imminent, "integration_imminent", "integrations"),
         (IMMINENT_CARD_PREFIX, imminent_cards, "card_imminent", "cards"),
+        (IMMINENT_BLUEPRINT_PREFIX, imminent_blueprints, "blueprint_imminent", "blueprints"),
+        (IMMINENT_CONFIG_PREFIX, imminent_config, "config_imminent", "config_yaml"),
     ):
         for name, entry in bucket.items():
-            link = (card_links if prefix == IMMINENT_CARD_PREFIX else links).get(name, {})
+            link = (card_links if prefix == IMMINENT_CARD_PREFIX else links).get(name, {}) if kind not in _YAML_KINDS else {}
             release = str(entry.get("release", ""))
             days = max(int(entry.get("days", 0)), 0)
-            where = describe_links(link)
-            patch_pack = extract_repair_patch_pack(report, name, kind)
-            patch_md = format_repair_patch_pack(patch_pack)
-            if patch_md:
-                where = f"{where}\n\n{patch_md}"
-            issue_draft = build_issue_draft(report, name, kind, release, link)
+            where, issue_draft, patch_pack = _alert_payload(report, name, kind, release, link)
+            placeholders = {
+                "domain": name,
+                "release": release,
+                "days": str(days),
+                "day_word": plural(days, "day"),
+                "due": due_by_release.get(release, release),
+                "where": _with_scan_note(where) if _unverified(report, kind, name) else where,
+            }
+            if prefix == IMMINENT_ISSUE_PREFIX:
+                placeholders["installed_version"] = (installed.get(name) or "Not detected").translate(_MARKDOWN_ESCAPES)
+            if kind not in _YAML_KINDS:
+                placeholders["issue_draft"] = issue_draft
             ir.async_create_issue(
                 hass,
                 DOMAIN,
@@ -554,24 +642,12 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
                     "local_evidence": True,
                     "verified_version": (installed.get(name) or "") if kind == "integrations" else "",
                     "domain": name,
-                    "kind": "card" if kind == "cards" else "integration",
+                    "kind": _KIND_SINGULAR[kind],
                     "release": release,
                     **({"has_patch_pack": True} if patch_pack else {}),
                 },
                 translation_key=key,
-                translation_placeholders={
-                    "domain": name,
-                    "release": release,
-                    **(
-                        {"installed_version": (installed.get(name) or "Not detected").translate(_MARKDOWN_ESCAPES)}
-                        if prefix == IMMINENT_ISSUE_PREFIX else {}
-                    ),
-                    "days": str(days),
-                    "day_word": plural(days, "day"),
-                    "due": due_by_release.get(release, release),
-                    "where": _with_scan_note(where) if _unverified(report, kind, name) else where,
-                    "issue_draft": issue_draft,
-                },
+                translation_placeholders=placeholders,
                 learn_more_url=link.get("repo_url") or LEARN_MORE_URL,
             )
 
@@ -585,6 +661,10 @@ def _async_sync_alert_issues(hass: HomeAssistant, report: dict) -> None:
         for prefix, kind, current, other_alerts, summarised in (
             (BROKEN_CARD_PREFIX, "cards", broken_cards, imminent_cards, "summarised_cards"),
             (IMMINENT_CARD_PREFIX, "cards", imminent_cards, broken_cards, "summarised_cards"),
+            (BROKEN_BLUEPRINT_PREFIX, "blueprints", broken_blueprints, imminent_blueprints, "summarised_blueprints"),
+            (IMMINENT_BLUEPRINT_PREFIX, "blueprints", imminent_blueprints, broken_blueprints, "summarised_blueprints"),
+            (BROKEN_CONFIG_PREFIX, "config_yaml", broken_config, imminent_config, "summarised_config_yaml"),
+            (IMMINENT_CONFIG_PREFIX, "config_yaml", imminent_config, broken_config, "summarised_config_yaml"),
             (BROKEN_ISSUE_PREFIX, "integrations", broken, imminent, "summarised_domains"),
             (IMMINENT_ISSUE_PREFIX, "integrations", imminent, broken, "summarised_domains"),
         ):
@@ -617,20 +697,27 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
 
     summarised = report.get("summarised_domains") or []
     summarised_cards = report.get("summarised_cards") or []
-    everything = set(summarised) | set(summarised_cards)
+    summarised_blueprints = report.get("summarised_blueprints") or []
+    summarised_config = report.get("summarised_config_yaml") or []
+    everything = (
+        set(summarised)
+        | set(summarised_cards)
+        | set(summarised_blueprints)
+        | set(summarised_config)
+    )
     installed = report.get("installed_versions") or {}
     # A string records the exact integration version; 2 means version not known.
     members = {f"integrations:{name}": installed.get(name) or 2 for name in summarised}
     members.update((f"cards:{name}", 2) for name in summarised_cards)
+    members.update((f"blueprints:{name}", 2) for name in summarised_blueprints)
+    members.update((f"config_yaml:{name}", 2) for name in summarised_config)
     retained = []
     if report.get("repair_verification") and (registry := ir.async_get(hass)):
         previous = registry.async_get_issue(DOMAIN, ISSUE_ID)
         if previous and previous.data:
             for member in previous.data.keys() - members.keys():
                 kind, _, name = member.partition(":")
-                own_alerts = ("broken_now", "imminent") if kind == "integrations" else (
-                    "broken_now_cards", "imminent_cards"
-                )
+                own_alerts = _SUMMARY_ALERT_BUCKETS.get(kind, ("broken_now_cards", "imminent_cards"))
                 # v1.24 and earlier used 1 even for public-index-only warnings.
                 evidence = previous.data[member]
                 version = evidence if isinstance(evidence, str) else ""
@@ -654,21 +741,35 @@ def async_sync_issue(hass: HomeAssistant, report: dict) -> None:
     first = remaining[0] if remaining else None
 
     integration_count = sum(member.startswith("integrations:") for member in members)
-    card_count = len(members) - integration_count
-    if integration_count and card_count:
-        noun = "integrations and cards"
-    elif card_count:
-        noun = plural(card_count, "Lovelace card")
+    card_count = sum(member.startswith("cards:") for member in members)
+    blueprint_count = sum(member.startswith("blueprints:") for member in members)
+    config_count = sum(member.startswith("config_yaml:") for member in members)
+    present_kinds = [
+        (singular, plural_label, count)
+        for singular, plural_label, count in (
+            ("integration", "integrations", integration_count),
+            ("Lovelace card", "cards", card_count),
+            ("blueprint", "blueprints", blueprint_count),
+            ("YAML file", "YAML files", config_count),
+        )
+        if count
+    ]
+    if len(present_kinds) == 1:
+        singular, _, count = present_kinds[0]
+        noun = plural(count, singular)
+    elif len(present_kinds) == 2:
+        noun = f"{present_kinds[0][1]} and {present_kinds[1][1]}"
     else:
-        noun = plural(integration_count, "integration")
+        noun = ", ".join(p[1] for p in present_kinds[:-1]) + f" and {present_kinds[-1][1]}"
 
     resolutions = _summary_resolutions(report, set(summarised), set(summarised_cards))
     unverified = any(_unverified(report, *member.split(":", 1)) for member in members)
     if unverified:
         resolutions = _with_scan_note(resolutions)
     if retained:
+        suffixes = {"cards": " (card)", "blueprints": " (blueprint)", "config_yaml": " (YAML)"}
         names = ", ".join(
-            name.translate(_MARKDOWN_ESCAPES) + (" (card)" if kind == "cards" else "")
+            name.translate(_MARKDOWN_ESCAPES) + suffixes.get(kind, "")
             for kind, name in sorted(retained)
         )
         resolutions += f"\n\n**Previous warnings awaiting a recheck:** {names}."
@@ -734,6 +835,7 @@ class _BaseRadarRepairFlow(RepairsFlow):
         snooze_days: int,
         rescan: bool,
     ) -> None:
+        updated = False
         if (ignore or snooze) and entry is not None:
             options = apply_suppression_options(
                 entry.options,
@@ -742,9 +844,10 @@ class _BaseRadarRepairFlow(RepairsFlow):
                 snooze_days=snooze_days,
             )
             # Updating options triggers the entry reload listener, which
-            # rebuilds Repairs with only the remaining warnings.
+            # rebuilds Repairs with only the remaining warnings and runs a scan.
             self.hass.config_entries.async_update_entry(entry, options=options)
-        if rescan and coordinator is not None:
+            updated = True
+        if rescan and not updated and coordinator is not None:
             self.hass.async_create_task(coordinator.async_request_scan())
 
     @staticmethod
@@ -805,6 +908,8 @@ class ManageWarningsRepairFlow(_BaseRadarRepairFlow):
             report = getattr(coordinator, "data", None) or {}
             names.update(report.get("summarised_domains") or ())
             names.update(report.get("summarised_cards") or ())
+            names.update(report.get("summarised_blueprints") or ())
+            names.update(report.get("summarised_config_yaml") or ())
         return sorted(names)
 
     async def async_step_init(
@@ -863,6 +968,10 @@ class ComponentWarningRepairFlow(_BaseRadarRepairFlow):
         for prefix, kind in (
             (BROKEN_CARD_PREFIX, "card"),
             (IMMINENT_CARD_PREFIX, "card"),
+            (BROKEN_BLUEPRINT_PREFIX, "blueprint"),
+            (IMMINENT_BLUEPRINT_PREFIX, "blueprint"),
+            (BROKEN_CONFIG_PREFIX, "config"),
+            (IMMINENT_CONFIG_PREFIX, "config"),
             (BROKEN_ISSUE_PREFIX, "integration"),
             (IMMINENT_ISSUE_PREFIX, "integration"),
         ):
@@ -886,18 +995,12 @@ class ComponentWarningRepairFlow(_BaseRadarRepairFlow):
         def _placeholders(coordinator: Any) -> dict[str, str]:
             placeholders = self._issue_placeholders()
             report = getattr(coordinator, "data", None) or {}
-            if "issue_draft" not in placeholders:
+            if kind not in _YAML_KINDS and "issue_draft" not in placeholders:
                 release = str(self._data.get("release") or placeholders.get("release") or "")
                 link = (
                     (report.get("card_links") or {}) if kind == "card" else (report.get("links") or {})
                 ).get(domain, {})
                 placeholders["issue_draft"] = build_issue_draft(report, domain, kind, release, link)
-            if "patch_pack" not in placeholders:
-                patch_md = format_repair_patch_pack(
-                    extract_repair_patch_pack(report, domain, kind)
-                )
-                if patch_md:
-                    placeholders["patch_pack"] = patch_md
             return placeholders
 
         def _schema(_coordinator: Any) -> vol.Schema:

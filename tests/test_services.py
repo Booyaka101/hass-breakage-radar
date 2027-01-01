@@ -375,8 +375,10 @@ def test_scan_service_validation_timeout_and_unavailable(tmp_path):
         asyncio.run(handler(_call({ATTR_TARGET: "2027.13"}, return_response=True)))
     assert err.value.translation_key == "invalid_target"
 
-    with pytest.raises(HomeAssistantError, match="Timed out waiting"):
+    with pytest.raises(HomeAssistantError) as timeout_err:
         asyncio.run(handler(_call({ATTR_TIMEOUT: 0.02}, return_response=True)))
+    assert timeout_err.value.translation_domain == DOMAIN
+    assert timeout_err.value.translation_key == "scan_timeout"
 
     hang_hass.data[DOMAIN]["entry-1"] = _FailedFetchCoordinator()
     failed = asyncio.run(handler(_call({}, return_response=True)))

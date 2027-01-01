@@ -12,7 +12,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
-from .const import DOMAIN, NAME, PANEL_STATIC_URL, PANEL_URL_PATH
+from .const import DOMAIN, INTEGRATION_VERSION, NAME, PANEL_STATIC_URL, PANEL_URL_PATH
 from .repairs import build_issue_draft
 
 WS_GET_REPORT = "breakage_radar/get_report"
@@ -212,7 +212,7 @@ async def async_sync_sidebar_panel(hass: HomeAssistant, *, enabled: bool) -> Non
             frontend_url_path=PANEL_URL_PATH,
             sidebar_title=NAME,
             sidebar_icon="mdi:radar",
-            module_url=PANEL_STATIC_URL,
+            module_url=f"{PANEL_STATIC_URL}?v={INTEGRATION_VERSION}",
             require_admin=True,
         )
         if inspect.isawaitable(result):

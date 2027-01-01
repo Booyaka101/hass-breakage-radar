@@ -851,14 +851,24 @@ def build_report(
     # wise raise a notification for each one. Keep the nearest few; the rest
     # are in the summary, which carries every date anyway. Cards share the
     # same budget: the cap exists for the Repairs panel, which shows both.
-    if len(imminent) + len(imminent_cards) > MAX_ALERT_CARDS:
+    if (
+        len(imminent)
+        + len(imminent_cards)
+        + len(imminent_blueprints)
+        + len(imminent_config_yaml)
+        > MAX_ALERT_CARDS
+    ):
         nearest = sorted(
             [("integration", k, v) for k, v in imminent.items()]
-            + [("card", k, v) for k, v in imminent_cards.items()],
+            + [("card", k, v) for k, v in imminent_cards.items()]
+            + [("blueprint", k, v) for k, v in imminent_blueprints.items()]
+            + [("config", k, v) for k, v in imminent_config_yaml.items()],
             key=lambda item: item[2]["days"],
         )[:MAX_ALERT_CARDS]
         imminent = {k: v for kind, k, v in nearest if kind == "integration"}
         imminent_cards = {k: v for kind, k, v in nearest if kind == "card"}
+        imminent_blueprints = {k: v for kind, k, v in nearest if kind == "blueprint"}
+        imminent_config_yaml = {k: v for kind, k, v in nearest if kind == "config"}
 
     schedule = []
     for release, domains in sorted(
@@ -950,10 +960,20 @@ def build_report(
         "affected_blueprints": affected_blueprints,
         "broken_now_blueprints": broken_now_blueprints,
         "imminent_blueprints": imminent_blueprints,
+        "summarised_blueprints": sorted(
+            set(affected_blueprints)
+            - set(broken_now_blueprints)
+            - set(imminent_blueprints)
+        ),
         "config_yaml_installed_count": len(yaml_config_files),
         "affected_config_yaml": affected_config_yaml,
         "broken_now_config_yaml": broken_now_config_yaml,
         "imminent_config_yaml": imminent_config_yaml,
+        "summarised_config_yaml": sorted(
+            set(affected_config_yaml)
+            - set(broken_now_config_yaml)
+            - set(imminent_config_yaml)
+        ),
         "yaml_files_scanned": (local_yaml_scan or {}).get("files_scanned", 0),
         "yaml_unparsed_files": (local_yaml_scan or {}).get("unparsed_files", 0),
         "yaml_skipped_files": (local_yaml_scan or {}).get("skipped_files", 0),
