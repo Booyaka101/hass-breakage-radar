@@ -733,7 +733,7 @@ def test_yaml_blueprint_end_to_end_wiring_report_repairs_service_sensor_options(
             "id": "yaml-2027-2-imminent",
             "breaks_in": "2027.2",
             "message": "Removed in 2027.2.",
-            "source": "https://contributors.home-assistant.io/blog/",
+            "source": "https://contributors.home-assistant.io/blog/?token=secret_query_val",
             "confidence": "high",
             "matchable": True,
             "match": {"type": "yaml", "action": ["demo.soon"]},
@@ -894,6 +894,7 @@ def test_yaml_blueprint_end_to_end_wiring_report_repairs_service_sensor_options(
     assert bp_issue["translation_key"] == "blueprint_imminent"
     assert "issue_draft" not in bp_issue["translation_placeholders"]
     assert "blueprints/template/solar_calc.yaml:7" in bp_issue["translation_placeholders"]["where"]
+    assert "secret_query_val" not in bp_issue["translation_placeholders"]["where"]
     assert build_issue_draft(report, "blueprints/template/solar_calc.yaml", "blueprint", "2027.2") == ""
     assert extract_repair_patch_pack({"patch_packs": {"scenes.yaml": {}}}, "scenes.yaml", "config") is None
 

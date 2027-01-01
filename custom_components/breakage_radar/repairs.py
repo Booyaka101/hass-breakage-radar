@@ -128,6 +128,41 @@ def scrub_secrets(text: str) -> str:
     return cleaned.replace("\\", "/") if "custom_components\\" in cleaned or "www\\" in cleaned else cleaned
 
 
+def _format_finding_bullets(
+    all_details: list[dict[str, Any]],
+    *,
+    default_release: str = "",
+    fallback_file: str = "",
+    reference_label: str = "Reference: {url}",
+    extra_note: str = "(see Breakage Radar diagnostics/panel).",
+) -> list[str]:
+    """Render up to ``MAX_DRAFT_FINDINGS`` secret-scrubbed Markdown bullets."""
+    lines: list[str] = []
+    details = all_details[:MAX_DRAFT_FINDINGS]
+    for detail in details:
+        rel_file = scrub_secrets(str(detail.get("file") or fallback_file))
+        line_no = detail.get("line") or 0
+        loc = f"`{rel_file}:{line_no}`" if rel_file and line_no else f"`{rel_file}`" if rel_file else ""
+        rule_id = scrub_secrets(str(detail.get("rule_id") or ""))
+        msg = scrub_secrets(str(detail.get("message") or "")).strip()
+        if default_release:
+            bullet = f"- `{rule_id}` (breaks in {detail.get('breaks_in', default_release)})"
+        else:
+            bullet = f"- `{rule_id}`" if rule_id else "-"
+        if loc:
+            bullet += f" at {loc}"
+        if msg:
+            bullet += f": {msg}"
+        lines.append(bullet)
+        if learn_more := scrub_secrets(str(detail.get("learn_more") or "")):
+            if learn_more.startswith("http"):
+                lines.append("  " + reference_label.format(url=learn_more))
+    extra = len(all_details) - len(details)
+    if extra > 0:
+        lines.append(f"- ...and {extra} more {plural(extra, 'finding')} {extra_note}")
+    return lines
+
+
 def build_issue_draft(
     report: dict[str, Any],
     name: str,
@@ -150,9 +185,6 @@ def build_issue_draft(
         for d in (report.get("details") or [])
         if d.get("domain") == name and d.get("kind", "integration") == component_kind
     ]
-    details = all_details[:MAX_DRAFT_FINDINGS]
-    extra_count = len(all_details) - len(details)
-
     lines = [
         f"### Home Assistant {release} compatibility: `{name}`",
         "",
@@ -161,29 +193,9 @@ def build_issue_draft(
         f"- **Home Assistant version:** {ha_version}",
         f"- **Target breaking release:** {release}",
     ]
-    if details:
+    if all_details:
         lines.extend(["", "**Findings:**"])
-        for detail in details:
-            rel_file = scrub_secrets(str(detail.get("file") or ""))
-            line_no = detail.get("line") or 0
-            loc = f"`{rel_file}:{line_no}`" if rel_file and line_no else f"`{rel_file}`" if rel_file else ""
-            rule_id = detail.get("rule_id") or ""
-            msg = scrub_secrets(str(detail.get("message") or "")).strip()
-            bullet = f"- `{rule_id}` (breaks in {detail.get('breaks_in', release)})"
-            if loc:
-                bullet += f" at {loc}"
-            if msg:
-                bullet += f": {msg}"
-            lines.append(bullet)
-            if learn_more := scrub_secrets(str(detail.get("learn_more") or "")):
-                if learn_more.startswith("http"):
-                    lines.append(f"  Reference: {learn_more}")
-        if extra_count > 0:
-            plural_s = "" if extra_count == 1 else "s"
-            lines.append(
-                f"- ...and {extra_count} more finding{plural_s} "
-                "(see Breakage Radar diagnostics/panel)."
-            )
+        lines.extend(_format_finding_bullets(all_details, default_release=release))
     elif link and link.get("symbol"):
         lines.extend(["", f"**Deprecated symbol:** `{scrub_secrets(str(link['symbol']))}`"])
 
@@ -500,23 +512,12 @@ def _describe_local_yaml(report: dict[str, Any], name: str, kind: str) -> str:
         for d in (report.get("details") or ())
         if isinstance(d, dict) and d.get("domain") == name and d.get("kind") == target_kind
     ]
-    lines: list[str] = []
-    for detail in matches[:MAX_DRAFT_FINDINGS]:
-        rel_file = scrub_secrets(str(detail.get("file") or name))
-        line_no = detail.get("line") or 0
-        loc = f"`{rel_file}:{line_no}`" if line_no else f"`{rel_file}`"
-        rule_id = scrub_secrets(str(detail.get("rule_id") or ""))
-        msg = scrub_secrets(str(detail.get("message") or "")).strip()
-        bullet = f"- `{rule_id}` at {loc}" if rule_id else f"- {loc}"
-        if msg:
-            bullet += f": {msg}"
-        lines.append(bullet)
-        learn_more = str(detail.get("learn_more") or "")
-        if learn_more.startswith("http"):
-            lines.append(f"  [What Home Assistant is changing]({learn_more})")
-    extra = len(matches) - MAX_DRAFT_FINDINGS
-    if extra > 0:
-        lines.append(f"- ...and {extra} more {plural(extra, 'finding')} (see diagnostics or panel).")
+    lines = _format_finding_bullets(
+        matches,
+        fallback_file=name,
+        reference_label="[What Home Assistant is changing]({url})",
+        extra_note="(see diagnostics or panel).",
+    )
     parts = ["\n".join(lines)] if lines else []
     if kind == "blueprints":
         parts.append(
