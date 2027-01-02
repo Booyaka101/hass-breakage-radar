@@ -586,184 +586,1335 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<script>
+(function () {{
+  try {{
+    var p = new URLSearchParams(window.location.search);
+    if (p.get("embed") === "1") document.documentElement.dataset.embed = "1";
+    var t = window.localStorage.getItem("booyaka:theme");
+    if (t === "dark" || t === "light") {{
+      document.documentElement.dataset.theme = t;
+      var m = document.querySelector('meta[name="color-scheme"]');
+      if (m) m.content = t;
+    }}
+  }} catch (_e) {{}}
+}})();
+</script>
 <title>Breakage Radar for Home Assistant</title>
 <meta name="description" content="Which HACS custom integrations stop working, and in which Home Assistant release.">
 <link rel="alternate" type="application/rss+xml" title="Breakage Radar: announced removals" href="feed.xml">
 <style>
+/* Booyaka Design System v3 - Pure Paper / Crisp Obsidian - Shell A (Radar / Audit) */
 :root {{
   color-scheme: light dark;
-  --bg: #0f1216; --panel: #171c22; --line: #262d36; --ink: #e6edf3;
-  --muted: #8b98a5; --accent: #38bdf8; --warn: #f59e0b; --bad: #ef4444;
-  --ok: #22c55e; --pill-bg: #f59e0b; --pill-ink: #000;
+  --bg: #f8f8f9;
+  --surface: #ffffff;
+  --surface-2: #ffffff;
+  --surface-subtle: #f1f1f3;
+  --surface-hover: #e8e8ec;
+  --border: rgba(15, 15, 20, 0.08);
+  --border-strong: rgba(15, 15, 20, 0.16);
+  --ink: #111113;
+  --ink-2: #52525b;
+  --ink-3: #71717a;
+
+  --accent: #d94e2a;
+  --accent-hover: #c2411f;
+  --accent-soft: rgba(217, 78, 42, 0.10);
+  --accent-ink: #9f3216;
+  --on-accent: #ffffff;
+
+  --forest: #15803d;
+  --forest-soft: rgba(21, 128, 61, 0.10);
+  --forest-ink: #14532d;
+
+  --ochre: #b45309;
+  --ochre-soft: rgba(180, 83, 9, 0.11);
+  --ochre-ink: #78350f;
+
+  --crimson: #dc2626;
+  --crimson-soft: rgba(220, 38, 38, 0.10);
+  --crimson-ink: #991b1b;
+
+  --steel: #0369a1;
+  --steel-soft: rgba(3, 105, 161, 0.10);
+  --steel-ink: #0c4a6e;
+
+  --pause: #52525b;
+  --pause-soft: #f1f1f3;
+  --pause-ink: #27272a;
+
+  --switch-off: #d4d4d8;
+  --switch-thumb: #ffffff;
+  --scrim: rgba(15, 15, 20, 0.34);
+
+  --shadow-sm: 0 1px 2px rgba(15, 15, 20, 0.05);
+  --shadow-md: 0 10px 28px rgba(15, 15, 20, 0.10);
+  --radius-sm: 6px;
+  --radius: 10px;
+  --topbar-h: 46px;
+  --radar-header-h: 88px;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-prose: ui-serif, Georgia, "Iowan Old Style", Cambria, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  accent-color: var(--accent);
 }}
-@media (prefers-color-scheme: light) {{
-  :root {{ --bg:#f6f8fa; --panel:#fff; --line:#d8dee4; --ink:#1f2328;
-           --muted:#57606a; --accent:#0969da; --warn:#9a5b00; --bad:#cf222e;
-           --ok:#1a7f37; }}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {{ color-scheme: dark; }}
+:root:has(> head > meta[name="color-scheme"][content="light"]) {{ color-scheme: light; }}
+
+@media (prefers-color-scheme: dark) {{
+  :root:not([data-theme="light"]) {{
+    --bg: #0c0c0d;
+    --surface: #131315;
+    --surface-2: #1a1a1d;
+    --surface-subtle: #1f1f23;
+    --surface-hover: #27272c;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.15);
+    --ink: #f4f4f6;
+    --ink-2: #a1a1aa;
+    --ink-3: #7c7c86;
+
+    --accent: #f06a43;
+    --accent-hover: #f5805d;
+    --accent-soft: rgba(240, 106, 67, 0.14);
+    --accent-ink: #ffb39b;
+    --on-accent: #0c0c0d;
+
+    --forest: #34d399;
+    --forest-soft: rgba(52, 211, 153, 0.13);
+    --forest-ink: #a7f3d0;
+
+    --ochre: #fbbf24;
+    --ochre-soft: rgba(251, 191, 36, 0.14);
+    --ochre-ink: #fde68a;
+
+    --crimson: #f87171;
+    --crimson-soft: rgba(248, 113, 113, 0.14);
+    --crimson-ink: #fecaca;
+
+    --steel: #60a5fa;
+    --steel-soft: rgba(96, 165, 250, 0.14);
+    --steel-ink: #bfdbfe;
+
+    --pause: #a1a1aa;
+    --pause-soft: #1f1f23;
+    --pause-ink: #d4d4d8;
+
+    --switch-off: #323238;
+    --switch-thumb: #f4f4f6;
+    --scrim: rgba(0, 0, 0, 0.56);
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.50);
+  }}
 }}
+
+html[data-theme="dark"] {{
+  color-scheme: dark;
+  --bg: #0c0c0d;
+  --surface: #131315;
+  --surface-2: #1a1a1d;
+  --surface-subtle: #1f1f23;
+  --surface-hover: #27272c;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --ink: #f4f4f6;
+  --ink-2: #a1a1aa;
+  --ink-3: #7c7c86;
+
+  --accent: #f06a43;
+  --accent-hover: #f5805d;
+  --accent-soft: rgba(240, 106, 67, 0.14);
+  --accent-ink: #ffb39b;
+  --on-accent: #0c0c0d;
+
+  --forest: #34d399;
+  --forest-soft: rgba(52, 211, 153, 0.13);
+  --forest-ink: #a7f3d0;
+
+  --ochre: #fbbf24;
+  --ochre-soft: rgba(251, 191, 36, 0.14);
+  --ochre-ink: #fde68a;
+
+  --crimson: #f87171;
+  --crimson-soft: rgba(248, 113, 113, 0.14);
+  --crimson-ink: #fecaca;
+
+  --steel: #60a5fa;
+  --steel-soft: rgba(96, 165, 250, 0.14);
+  --steel-ink: #bfdbfe;
+
+  --pause: #a1a1aa;
+  --pause-soft: #1f1f23;
+  --pause-ink: #d4d4d8;
+
+  --switch-off: #323238;
+  --switch-thumb: #f4f4f6;
+  --scrim: rgba(0, 0, 0, 0.56);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.50);
+}}
+
 * {{ box-sizing: border-box; }}
-body {{ margin:0; background:var(--bg); color:var(--ink); overflow-wrap:break-word;
-  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }}
+html, body {{ margin: 0; padding: 0; }}
+body {{
+  background: var(--bg);
+  color: var(--ink);
+  overflow-wrap: break-word;
+  font: 13.5px/1.45 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}}
+button, input, select, textarea {{ font: inherit; color: inherit; }}
 :where(a, code, td.mono) {{ overflow-wrap: anywhere; }}
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {{
-  outline: 2px solid var(--accent); outline-offset: 2px;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }}
-header {{ padding:clamp(20px, 4vw, 32px) clamp(14px, 3vw, 20px) 12px; max-width:1180px; margin:0 auto; }}
-h1 {{ margin:0 0 6px; font-size:clamp(22px, 4vw, 28px); letter-spacing:-.02em; text-wrap:balance; }}
-h2 {{ text-wrap:balance; }}
-.sub {{ color:var(--muted); margin:0 0 18px; max-width:70ch; }}
-main {{ max-width:1180px; margin:0 auto; padding:0 clamp(14px, 3vw, 20px) max(50px, env(safe-area-inset-bottom, 0px)); }}
-.stats {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap:10px; margin:18px 0 26px; }}
-.stat {{ background:var(--panel); border:1px solid var(--line); border-radius:10px;
-  padding:10px 14px; }}
-.stat b {{ display:block; font-size:22px; }}
-.stat span {{ color:var(--muted); font-size:12px; text-transform:uppercase;
-  letter-spacing:.06em; }}
-.controls {{ display:grid; grid-template-columns:minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap:10px; margin-bottom:10px; }}
-.controls > * {{ min-width:0; }}
-input, select {{ background:var(--panel); color:var(--ink); border:1px solid var(--line);
-  border-radius:8px; padding:9px 12px; font:inherit; width:100%; min-block-size:38px; }}
-select {{ text-overflow:ellipsis; }}
-.filter-bar {{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:0 0 18px; min-height:22px; }}
-.filter-bar .note {{ margin:0; }}
-.btn-link {{ background:transparent; border:1px solid var(--line); color:var(--accent);
-  border-radius:6px; padding:4px 10px; font:inherit; font-size:12.5px; cursor:pointer; }}
-.btn-link:hover {{ border-color:var(--accent); }}
-#filter-empty button {{ background:var(--panel); color:var(--ink); border:1px solid var(--line);
-  border-radius:8px; padding:6px 12px; font:inherit; cursor:pointer; margin-left:8px; }}
-#filter-empty button:hover {{ border-color:var(--accent); }}
-section.release {{ margin-bottom:34px; content-visibility:auto; contain-intrinsic-size:auto 420px; }}
-section.release > h2 {{ font-size:19px; margin:0 0 4px;
-  display:flex; flex-wrap:wrap; align-items:center; gap:10px; }}
-.pill {{ font-size:12px; font-weight:600; padding:2px 9px; border-radius:999px;
-  background:var(--pill-bg); color:var(--pill-ink); }}
-.rulelist {{ margin:6px 0 14px; padding:0; list-style:none; color:var(--muted);
-  font-size:13px; }}
-.rulelist li {{ margin:3px 0; }}
-.rulelist code {{ color:var(--ink); }}
-.reports {{ display:block; color:var(--warn); }}
-.table-wrap {{ container: table-wrap / inline-size; max-inline-size:100%; overflow-x:auto;
-  border:1px solid var(--line); border-radius:10px; background:var(--panel); }}
-table {{ width:100%; border-collapse:collapse; background:var(--panel); }}
-th, td {{ text-align:left; padding:9px 12px; border-bottom:1px solid var(--line);
-  vertical-align:top; font-size:14px; }}
-th {{ user-select:none; font-size:12px; text-transform:uppercase;
-  letter-spacing:.05em; color:var(--muted); white-space:nowrap; }}
-.th-sort {{ background:none; border:0; padding:0; font:inherit; text-transform:inherit;
-  letter-spacing:inherit; color:inherit; cursor:pointer; display:inline-flex;
-  align-items:center; gap:4px; }}
-.th-sort:hover, th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort {{ color:var(--ink); }}
-th[aria-sort="ascending"] .th-sort::after {{ content:"▲"; font-size:10px; }}
-th[aria-sort="descending"] .th-sort::after {{ content:"▼"; font-size:10px; }}
+.hidden {{ display: none !important; }}
+.mono {{ font-family: var(--font-mono); font-variant-numeric: tabular-nums; }}
+.prose {{ font: 15.5px/1.65 var(--font-prose); color: var(--ink); }}
+
+a {{
+  color: var(--accent-ink);
+  text-decoration: none;
+}}
+a:hover {{ text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 2px; }}
+
+/* Sticky Top Instrument Bar + Metric Ledger */
+.radar-header {{
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}}
+.topbar {{
+  height: var(--topbar-h);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  gap: 12px;
+}}
+.topbar-left {{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}}
+.brand-mark {{
+  display: block;
+  width: 16px;
+  height: 16px;
+  color: var(--ink);
+  flex-shrink: 0;
+}}
+.brand-name {{
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+}}
+.brand-name:hover {{ text-decoration: none; color: var(--ink); }}
+.brand-sep {{
+  color: var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}}
+.brand-sub {{
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  white-space: nowrap;
+}}
+.brand-ver {{
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  color: var(--ink-3);
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  white-space: nowrap;
+}}
+.topbar-tabs {{
+  display: flex;
+  align-items: stretch;
+  height: var(--topbar-h);
+  gap: 2px;
+}}
+.mode-tab {{
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  padding: 0 14px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color 0.12s ease, background 0.12s ease;
+}}
+.mode-tab:hover {{
+  color: var(--ink);
+  background: var(--surface-subtle);
+  text-decoration: none;
+}}
+.mode-tab.active {{
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}}
+.topbar-right {{
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}}
+.telemetry-btn {{
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}}
+.telemetry-btn:hover {{
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}}
+.telem-seg {{
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  height: 100%;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--ink-2);
+  white-space: nowrap;
+}}
+.telem-seg + .telem-seg {{ border-left: 1px solid var(--border); }}
+.telem-dot {{
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  flex-shrink: 0;
+}}
+.telem-ok {{ color: var(--forest-ink); }}
+.telem-ok .telem-dot {{ background: var(--forest); }}
+.telem-warn {{ color: var(--ochre-ink); }}
+.telem-warn .telem-dot {{ background: var(--ochre); }}
+.telem-err {{ color: var(--crimson-ink); }}
+.telem-err .telem-dot {{ background: var(--crimson); }}
+
+.icon-btn {{
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}}
+.icon-btn:hover {{
+  color: var(--ink);
+  border-color: var(--border-strong);
+  background: var(--surface-subtle);
+}}
+
+/* Inline Hairline Metric Ledger */
+.metric-bar {{
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}}
+.metric-ledger.stats {{
+  display: inline-flex;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}}
+.metric-ledger .stat {{
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 8px 14px;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}}
+.metric-ledger .stat:first-child {{ padding-left: 0; }}
+.metric-ledger .stat + .stat {{ border-left: 1px solid var(--border); }}
+.metric-ledger .stat b {{
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.2;
+}}
+.metric-ledger .stat span {{
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ink-3);
+}}
+.metric-ledger .stat.tone-err b {{ color: var(--crimson); }}
+.metric-ledger .stat.tone-warn b {{ color: var(--ochre); }}
+.metric-ledger .stat.tone-ok b {{ color: var(--forest); }}
+.metric-ledger .stat.tone-info b {{ color: var(--steel); }}
+
+/* Main Content Container */
+.radar-main {{
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 18px clamp(14px, 3vw, 22px) max(48px, env(safe-area-inset-bottom, 0px));
+}}
+.intro-strip {{
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}}
+.intro-title {{
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  text-wrap: balance;
+}}
+.sub {{
+  color: var(--ink-2);
+  margin: 0;
+  font-size: 13px;
+  max-width: 78ch;
+}}
+.cta {{
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}}
+.hero-callout {{
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ochre);
+  background: var(--ochre-soft);
+  color: var(--ochre-ink);
+  white-space: nowrap;
+  text-align: right;
+}}
+.hero-callout.hero-clear {{
+  border-left-color: var(--forest);
+  background: var(--forest-soft);
+  color: var(--forest-ink);
+}}
+.hero {{
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+}}
+.hero b {{
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+  font-weight: 700;
+  display: block;
+  line-height: 1.1;
+  margin-bottom: 2px;
+  color: inherit;
+}}
+
+/* Section Headers */
+.sec-head {{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 10px;
+}}
+.sec-title {{
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}}
+.field-hint {{
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--ink-3);
+}}
+
+/* Stack Upgrade Check Panel */
+.stack-panel {{
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: 10px 14px;
+  margin: 0 0 16px;
+}}
+.stack-panel summary {{
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 2px 0;
+  color: var(--ink);
+  list-style-position: inside;
+}}
+.stack-panel[open] summary {{ margin-bottom: 6px; }}
+.stack-panel textarea {{
+  width: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  margin: 6px 0 8px;
+  resize: vertical;
+}}
+.stack-actions {{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}}
+.stack-actions select {{
+  width: auto;
+  min-width: 180px;
+}}
+.bar-btn {{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  min-block-size: 32px;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}}
+.bar-btn:hover:not(:disabled) {{
+  background: var(--surface-subtle);
+  border-color: var(--ink-3);
+  text-decoration: none;
+}}
+.bar-btn-primary {{
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}}
+.bar-btn-primary:hover:not(:disabled) {{
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}}
+.bar-btn-xs {{
+  padding: 3px 8px;
+  min-block-size: 26px;
+  font-size: 11.5px;
+}}
+.verdict {{
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  background: var(--surface-subtle);
+  font-size: 12.5px;
+}}
+.verdict.ok {{
+  border-left-color: var(--forest);
+  background: var(--forest-soft);
+  color: var(--forest-ink);
+}}
+.verdict.warn {{
+  border-left-color: var(--ochre);
+  background: var(--ochre-soft);
+  color: var(--ochre-ink);
+}}
+
+/* Single-Line Filter Toolbar */
+.toolbar {{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+}}
+.seg-bar {{
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}}
+.seg-opt {{
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+}}
+.seg-opt:hover {{ color: var(--ink); }}
+.seg-opt.active {{
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}}
+.toggle-chip {{
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-2);
+  padding: 4px 10px 4px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+  transition: border-color 0.12s ease, color 0.12s ease;
+}}
+.toggle-chip:hover {{ border-color: var(--border-strong); color: var(--ink); }}
+.sw-control {{
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}}
+.sw-input {{
+  position: absolute;
+  opacity: 0;
+  width: 28px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+}}
+.sw-track {{
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--switch-off);
+  border: 1px solid var(--border-strong);
+  position: relative;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}}
+.sw-thumb {{
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--switch-thumb);
+  transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+}}
+.sw-input:checked + .sw-track {{
+  background: var(--accent);
+  border-color: var(--accent);
+}}
+.sw-input:checked + .sw-track .sw-thumb {{ transform: translateX(12px); }}
+.sw-input:focus-visible + .sw-track {{ outline: 2px solid var(--accent); outline-offset: 2px; }}
+
+.controls {{
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}}
+.controls > * {{ min-width: 0; }}
+.toolbar .search-input {{
+  margin-left: auto;
+  flex: 1 1 240px;
+  min-width: 180px;
+}}
+input[type="search"], select {{
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  width: 100%;
+  min-block-size: 32px;
+}}
+select {{
+  text-overflow: ellipsis;
+  padding-right: 26px;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%2371717a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  cursor: pointer;
+}}
+.filter-bar {{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 16px;
+  min-height: 22px;
+}}
+.filter-bar .note {{ margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 11.5px; }}
+.btn-link {{
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--accent-ink);
+  border-radius: var(--radius-sm);
+  padding: 3px 9px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}}
+.btn-link:hover {{ border-color: var(--accent); background: var(--accent-soft); }}
+#filter-empty button {{
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: 8px;
+}}
+#filter-empty button:hover {{ border-color: var(--accent); color: var(--accent-ink); }}
+
+/* Buckets & Release Sections */
+.bucket-h {{
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  margin: 28px 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink);
+}}
+details.bucket {{ margin: 28px 0 24px; }}
+details.bucket > summary {{
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  list-style-position: outside;
+  color: var(--ink);
+}}
+details.bucket[open] > summary {{ margin-bottom: 14px; }}
+
+section.release {{
+  margin-bottom: 26px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}}
+section.release > h2 {{
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  margin: 0 0 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  text-wrap: balance;
+}}
+.pill {{
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  color: var(--ink-2);
+}}
+section.release[data-urgency="err"] > h2 .pill {{ background: var(--crimson-soft); color: var(--crimson-ink); }}
+section.release[data-urgency="warn"] > h2 .pill {{ background: var(--ochre-soft); color: var(--ochre-ink); }}
+section.release[data-urgency="info"] > h2 .pill {{ background: var(--steel-soft); color: var(--steel-ink); }}
+section.release[data-urgency="ok"] > h2 .pill {{ background: var(--forest-soft); color: var(--forest-ink); }}
+
+.rulelist {{
+  margin: 6px 0 12px;
+  padding: 8px 12px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-size: 12.5px;
+}}
+.rulelist li {{ padding: 4px 0; border-bottom: 1px solid var(--border); }}
+.rulelist li:last-child {{ border-bottom: 0; padding-bottom: 0; }}
+.rulelist li:first-child {{ padding-top: 0; }}
+.rulelist code {{ color: var(--ink); font-family: var(--font-mono); font-size: 12px; }}
+.reports {{ display: block; color: var(--ochre-ink); font-size: 12px; }}
+.replacement {{ display: block; color: var(--forest-ink); margin-top: 2px; font-size: 12px; }}
+.hint {{ color: var(--forest-ink); }}
+
+/* Hairline Ledger Table with 3px Left Semantic Bars */
+.table-wrap {{
+  container: table-wrap / inline-size;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}}
+table {{ width: 100%; border-collapse: collapse; background: var(--surface); }}
+th, td {{
+  text-align: left;
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  font-size: 12.5px;
+}}
+th {{
+  user-select: none;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+  background: var(--surface-subtle);
+  white-space: nowrap;
+}}
+tbody tr {{ transition: background 0.08s ease; }}
+tbody tr:hover {{ background: var(--surface-subtle); }}
+tbody tr[data-severity="err"] td:first-child {{ box-shadow: inset 3px 0 0 var(--crimson); }}
+tbody tr[data-severity="warn"] td:first-child {{ box-shadow: inset 3px 0 0 var(--ochre); }}
+tbody tr[data-severity="info"] td:first-child {{ box-shadow: inset 3px 0 0 var(--steel); }}
+tbody tr[data-severity="ok"] td:first-child {{ box-shadow: inset 3px 0 0 var(--forest); }}
+tbody tr:last-child td {{ border-bottom: none; }}
+.th-sort {{
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}}
+.th-sort:hover, th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort {{ color: var(--ink); }}
+th[aria-sort="ascending"] .th-sort::after {{ content: "\\25B2"; font-size: 9px; color: var(--accent); }}
+th[aria-sort="descending"] .th-sort::after {{ content: "\\25BC"; font-size: 9px; color: var(--accent); }}
 @media (min-width: 960px) {{
-  .table-wrap {{ overflow-x:clip; }}
-  thead th {{ position:sticky; top:0; background:var(--panel); z-index:2;
-    box-shadow:inset 0 -1px 0 var(--line); }}
+  .table-wrap {{ overflow-x: clip; }}
+  thead th {{
+    position: sticky;
+    top: var(--radar-header-h, 88px);
+    background: var(--surface-subtle);
+    z-index: 2;
+    box-shadow: inset 0 -1px 0 var(--border);
+  }}
 }}
-tr:last-child td {{ border-bottom:none; }}
-td.mono, code {{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  font-size:12.5px; }}
-a {{ color:var(--accent); text-decoration:none; }}
-a:hover {{ text-decoration:underline; }}
-.hit {{ display:block; color:var(--muted); }}
-.empty {{ color:var(--muted); padding:18px; background:var(--panel);
-  border:1px solid var(--line); border-radius:10px; }}
-footer {{ max-width:1180px; margin:0 auto; padding:0 clamp(14px, 3vw, 20px) max(50px, env(safe-area-inset-bottom, 0px)); color:var(--muted);
-  font-size:13px; }}
-.conf-high {{ color:var(--bad); }} .conf-medium {{ color:var(--warn); }}
-.conf-low {{ color:var(--muted); }}
-.conf-tag {{ font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; opacity:.9; margin-left:3px; }}
-.cat {{ font-size:11px; font-weight:600; padding:1px 7px; border-radius:999px;
-  border:1px solid var(--line); color:var(--muted); margin:3px 6px 0 0;
-  text-transform:uppercase; letter-spacing:.05em; display:inline-block; }}
-.badge {{ font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px;
-  border:1px solid var(--line); color:var(--muted); margin:3px 6px 0 0;
-  display:inline-flex; align-items:center; vertical-align:middle; }}
-td[data-label="Repository"] > a {{ margin-right:6px; }}
-.badge-archived {{ color:var(--bad); border-color:var(--bad); }}
-.badge-issue {{ color:var(--warn); border-color:var(--warn); }}
-.badge-pr {{ color:var(--ok); border-color:var(--ok); }}
-.badge-closed {{ color:var(--muted); border-color:var(--line); border-style:dashed; }}
-.badge-draft {{ color:var(--accent); border-color:var(--accent); background:transparent; cursor:pointer; font-family:inherit; min-block-size:24px; }}
-.replacement {{ display:block; color:var(--ok); margin-top:2px; }}
-.hint {{ color:var(--ok); }}
-.stack-panel {{ background:var(--panel); border:1px solid var(--line);
-  border-radius:10px; padding:14px 16px; margin:0 0 18px; }}
-.stack-panel summary {{ cursor:pointer; font-weight:600; padding:4px 0; }}
-.stack-panel textarea {{ width:100%; background:var(--bg); color:var(--ink);
-  border:1px solid var(--line); border-radius:8px; padding:8px 10px;
-  font:inherit; margin:8px 0; resize:vertical; }}
-.stack-actions {{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }}
-.stack-actions select {{ width:auto; min-width:190px; }}
-.stack-actions button {{ background:var(--panel); color:var(--ink);
-  border:1px solid var(--line); border-radius:8px; padding:7px 12px;
-  font:inherit; cursor:pointer; min-block-size:36px; }}
-.stack-actions button:hover {{ border-color:var(--accent); }}
-.verdict {{ margin-top:10px; padding:10px 12px; border-radius:8px;
-  border:1px solid var(--line); font-size:13.5px; }}
-.verdict.ok {{ border-color:var(--ok); }}
-.verdict.warn {{ border-color:var(--warn); }}
-.hero {{ margin:-8px 0 0; font-size:16px; }}
-.hero b {{ color:var(--warn); font-size:18px; }}
-.cta {{ margin:14px 0 0; max-width:70ch; }}
-.bucket-h {{ font-size:22px; letter-spacing:-.01em; margin:38px 0 16px;
-  padding-bottom:8px; border-bottom:1px solid var(--line); }}
-details.bucket {{ margin:38px 0 34px; }}
-details.bucket > summary {{ cursor:pointer; font-size:22px; font-weight:600;
-  letter-spacing:-.01em; padding-bottom:8px; border-bottom:1px solid var(--line);
-  list-style-position:outside; }}
-details.bucket[open] > summary {{ margin-bottom:16px; }}
-.note {{ color:var(--muted); font-size:13px; margin:0 0 14px; }}
+td.mono, code {{
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+}}
+td[data-label="Stars"] {{
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  white-space: nowrap;
+}}
+td[data-label="Findings"] {{
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}}
+td[data-label="Actions"] {{
+  width: 72px;
+  text-align: right;
+  white-space: nowrap;
+}}
+.hit {{ display: block; color: var(--ink-2); line-height: 1.5; }}
+.hit code {{ color: var(--ink); }}
+.empty {{
+  color: var(--ink-2);
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+}}
+
+/* Status Badges & Semantic Confidence Pills */
+.conf-high {{ color: var(--crimson-ink); }}
+.conf-medium {{ color: var(--ochre-ink); }}
+.conf-low, .conf-info {{ color: var(--steel-ink); }}
+.conf-tag {{
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  margin-left: 4px;
+  vertical-align: middle;
+}}
+.conf-high .conf-tag {{ background: var(--crimson-soft); color: var(--crimson-ink); }}
+.conf-medium .conf-tag {{ background: var(--ochre-soft); color: var(--ochre-ink); }}
+.conf-low .conf-tag, .conf-info .conf-tag {{ background: var(--steel-soft); color: var(--steel-ink); }}
+
+.cat {{
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink-2);
+  margin: 3px 5px 0 0;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  display: inline-block;
+}}
+.badge {{
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink-2);
+  margin: 3px 5px 0 0;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  text-decoration: none;
+}}
+td[data-label="Repository"] > a {{ margin-right: 6px; font-weight: 600; }}
+.badge-archived {{
+  background: var(--crimson-soft);
+  color: var(--crimson-ink);
+  border-color: transparent;
+}}
+.badge-issue {{
+  background: var(--ochre-soft);
+  color: var(--ochre-ink);
+  border-color: transparent;
+}}
+.badge-pr {{
+  background: var(--forest-soft);
+  color: var(--forest-ink);
+  border-color: transparent;
+}}
+.badge-closed {{
+  background: var(--pause-soft);
+  color: var(--pause-ink);
+  border: 1px dashed var(--border-strong);
+}}
+.badge-draft {{
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  min-block-size: 22px;
+}}
+.badge-draft:hover {{ border-color: var(--accent); }}
+
+/* Footer */
+.radar-footer {{
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 16px clamp(14px, 3vw, 22px) max(42px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  color: var(--ink-3);
+  font-size: 12px;
+  display: grid;
+  gap: 6px;
+}}
+.radar-footer p {{ margin: 0; }}
+.footer-meta {{
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--ink-3);
+}}
+.note {{ color: var(--ink-3); font-size: 12.5px; margin: 0 0 12px; }}
+
+/* Slide-Over Detail Drawer */
+.drawer-scrim {{
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  z-index: 60;
+}}
+.slide-drawer {{
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(460px, 100vw);
+  background: var(--surface);
+  border-left: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}}
+.slide-drawer.open {{ transform: translateX(0); }}
+.drawer-head {{
+  height: var(--topbar-h);
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}}
+.drawer-head h2 {{
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}}
+.drawer-summary {{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
+  flex-shrink: 0;
+}}
+.drawer-stat {{
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}}
+.drawer-stat + .drawer-stat {{ border-left: 1px solid var(--border); }}
+.drawer-stat-k {{
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}}
+.drawer-stat-v {{
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}}
+.drawer-body {{
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}}
+.drawer-prose {{
+  margin: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 14px;
+}}
+.drawer-findings {{
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+}}
+.drawer-links {{ display: flex; flex-wrap: wrap; gap: 6px; }}
+.code-pre {{
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+}}
+
+/* Keyboard Shortcuts Popover */
+kbd {{
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--ink);
+}}
+.shortcuts-popover {{
+  position: fixed;
+  right: 16px;
+  top: 54px;
+  width: 280px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  padding: 12px 14px;
+  z-index: 55;
+}}
+.shortcuts-popover h2 {{
+  margin: 0 0 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}}
+.shortcut-row {{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}}
+
+/* Embed Mode (?embed=1) */
+html[data-embed="1"] [data-hide-embed] {{ display: none !important; }}
+
+/* Responsive Layout */
 @media (max-width: 900px) {{
-  .controls {{ grid-template-columns:repeat(3, minmax(0, 1fr)); }}
-  .controls #q {{ grid-column:1 / -1; }}
+  .intro-strip {{ grid-template-columns: 1fr; }}
+  .hero-callout {{ text-align: left; white-space: normal; }}
+  .controls {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }}
+  .controls #q {{ grid-column: 1 / -1; }}
+  .toolbar .search-input {{ margin-left: 0; flex: 1 1 100%; }}
+}}
+@media (max-width: 720px) {{
+  .topbar {{ grid-template-columns: 1fr auto; height: auto; padding: 8px 12px 0; }}
+  .topbar-tabs {{ grid-column: 1 / -1; order: 3; height: 38px; margin-top: 4px; border-top: 1px solid var(--border); overflow-x: auto; }}
+  .brand-ver {{ display: none; }}
 }}
 @media (max-width: 540px) {{
-  .controls {{ grid-template-columns:1fr; }}
-  .stack-actions select, .stack-actions button {{ width:100%; }}
+  .controls {{ grid-template-columns: 1fr; }}
+  .stack-actions select, .stack-actions button {{ width: 100%; }}
 }}
 @container table-wrap (width < 720px) {{
-  .table-wrap {{ border:none; background:transparent; }}
-  table, thead, tbody, td {{ display:block; width:100%; }}
-  thead {{ display:none; }}
-  table {{ background:transparent; }}
-  tr {{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px 12px;
-    width:100%; background:var(--panel); border:1px solid var(--line); border-radius:10px;
-    padding:10px 12px; margin-bottom:10px; }}
-  tr:last-child {{ margin-bottom:0; }}
-  td {{ border-bottom:none; padding:3px 0; min-width:0; }}
-  td:nth-child(1), td:nth-child(2), td:nth-child(6) {{ grid-column:1 / -1; }}
-  td[data-label]::before {{ content:attr(data-label); display:block; font-size:11px;
-    font-weight:600; text-transform:uppercase; letter-spacing:.05em;
-    color:var(--muted); margin-bottom:2px; }}
+  .table-wrap {{ border: none; background: transparent; box-shadow: none; }}
+  table, thead, tbody, td {{ display: block; width: 100%; }}
+  thead {{ display: none; }}
+  table {{ background: transparent; }}
+  tbody tr {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 12px;
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow-sm);
+  }}
+  tbody tr[data-severity="err"] {{ border-left: 3px solid var(--crimson); }}
+  tbody tr[data-severity="warn"] {{ border-left: 3px solid var(--ochre); }}
+  tbody tr[data-severity="info"] {{ border-left: 3px solid var(--steel); }}
+  tbody tr[data-severity="ok"] {{ border-left: 3px solid var(--forest); }}
+  tbody tr[data-severity] td:first-child {{ box-shadow: none; }}
+  tr:last-child {{ margin-bottom: 0; }}
+  td {{ border-bottom: none; padding: 2px 0; min-width: 0; }}
+  td:nth-child(1), td:nth-child(2), td:nth-child(6), td:nth-child(7) {{ grid-column: 1 / -1; }}
+  td[data-label="Actions"] {{ width: auto; text-align: left; padding-top: 6px; }}
+  td[data-label]::before {{
+    content: attr(data-label);
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-3);
+    margin-bottom: 2px;
+  }}
+  td[data-label="Actions"]::before {{ display: none; }}
 }}
 @media (pointer: coarse) {{
-  input, select, .stack-actions button, .stack-panel summary, details.bucket > summary, .btn-link, #filter-empty button, .th-sort {{
-    min-block-size:44px;
+  input, select, .stack-actions button, .stack-panel summary, details.bucket > summary, .btn-link, #filter-empty button, .th-sort, .seg-opt, .bar-btn {{
+    min-block-size: 44px;
   }}
-  .badge-draft {{
-    min-block-size:32px;
-    padding:4px 10px;
-  }}
+  .badge-draft {{ min-block-size: 32px; padding: 4px 10px; }}
 }}
 </style>
 </head>
 <body>
-<header>
-  <h1>Breakage Radar for Home Assistant</h1>
-  <p class="sub">Which HACS custom integrations and Lovelace cards use Home
-  Assistant APIs that are already scheduled for removal &mdash; and exactly
-  which release removes them.
-  Generated from a real crawl of the HACS catalogue and requested custom repositories; nothing here is hand-entered or simulated.</p>
-  <div class="stats">{stats}</div>
-  {hero}
-  <p class="cta">This page is the whole catalogue. To see only what is installed on
-  your own box, with a Repairs notice as each deadline nears,
-  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=Booyaka101&amp;repository=hass-breakage-radar&amp;category=integration">add
-  the companion integration to HACS</a>, or read the
-  <a href="https://github.com/Booyaka101/hass-breakage-radar">source and the rules</a>.</p>
-</header>
-<main>
+<div class="radar-header" id="radar-header">
+  <header class="topbar">
+    <div class="topbar-left" data-hide-embed>
+      <svg class="brand-mark" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <rect x="0.75" y="0.75" width="14.5" height="14.5" rx="2" stroke="currentColor" stroke-width="1.25"/>
+        <rect x="3" y="3" width="5.5" height="5.5" rx="0.75" fill="var(--accent)"/>
+        <line x1="10.25" y1="3.5" x2="13" y2="3.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+        <line x1="10.25" y1="6.5" x2="13" y2="6.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+        <line x1="3" y1="11.5" x2="13" y2="11.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+      </svg>
+      <a href="#findings-top" class="brand-name">breakage-radar</a>
+      <span class="brand-sep" aria-hidden="true">/</span>
+      <span class="brand-sub">RADAR</span>
+      <span class="brand-ver">HA {latest_or_core}</span>
+    </div>
+
+    <nav class="topbar-tabs" aria-label="Audit views">
+      <a href="#findings-top" class="mode-tab active" data-nav="findings">Findings</a>
+      <a href="#my-stack" class="mode-tab" data-nav="stack">Upgrade check</a>
+      {deadlines_nav}
+      <a href="feed.xml" class="mode-tab" data-hide-embed>RSS</a>
+    </nav>
+
+    <div class="topbar-right">
+      <button type="button" class="telemetry-btn" id="open-summary" title="Scan snapshot metadata">
+        <span class="telem-seg {hero_telem_class}"><span class="telem-dot"></span>SNAPSHOT</span>
+        <span class="telem-seg">{generated_date}</span>
+      </button>
+      <button type="button" class="icon-btn" id="shortcuts-toggle" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+      <button type="button" class="icon-btn" id="theme-toggle" data-hide-embed aria-label="Switch light/dark theme" title="Switch light/dark theme">
+        <svg id="icon-sun" class="hidden" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.35"/>
+          <path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M12.4 3.6l-1.05 1.05M4.65 11.35L3.6 12.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+        </svg>
+        <svg id="icon-moon" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M12.75 9.9A5.25 5.25 0 0 1 6.1 3.25a5.5 5.5 0 1 0 6.65 6.65z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="metric-bar" aria-label="Audit metrics">
+    <div class="metric-ledger stats">{stats}</div>
+  </div>
+</div>
+
+<main class="radar-main" id="findings-top">
+  <div class="intro-strip">
+    <div>
+      <h1 class="intro-title">Breakage Radar for Home Assistant</h1>
+      <p class="sub">Which HACS custom integrations and Lovelace cards use Home Assistant APIs that are already scheduled for removal, and exactly which release removes them. Generated from a real crawl of the HACS catalogue and requested custom repositories; nothing here is hand-entered or simulated.</p>
+      <p class="cta">This page is the whole catalogue. To see only what is installed on your own box, with a Repairs notice as each deadline nears, <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=Booyaka101&amp;repository=hass-breakage-radar&amp;category=integration">add the companion integration to HACS</a>, or read the <a href="https://github.com/Booyaka101/hass-breakage-radar">source and the rules</a>.</p>
+    </div>
+    <div class="hero-callout {hero_callout_class}">
+      {hero}
+    </div>
+  </div>
+
   <details class="stack-panel" id="my-stack">
     <summary>My Installed Stack &amp; Upgrade Check ("Safe to Upgrade to 2027.X?")</summary>
     <p class="note">Runs 100% in your browser with zero uploads. Paste integration domains, <code>owner/repo</code> slugs, or Breakage Radar diagnostics JSON.</p>
@@ -773,16 +1924,38 @@ details.bucket[open] > summary {{ margin-bottom:16px; }}
         <option value="">Any target release</option>
         {target_options}
       </select>
-      <button type="button" id="stack-apply">Apply Stack</button>
-      <button type="button" id="stack-clear">Clear</button>
-      <button type="button" id="stack-share">Copy Share Link</button>
+      <button type="button" class="bar-btn bar-btn-primary" id="stack-apply">Apply Stack</button>
+      <button type="button" class="bar-btn" id="stack-clear">Clear</button>
+      <button type="button" class="bar-btn" id="stack-share">Copy Share Link</button>
       <span id="stack-share-status" class="note" aria-live="polite" style="margin:0;"></span>
     </div>
     <div id="stack-verdict" class="verdict" role="status" aria-live="polite" hidden></div>
   </details>
+
+  <div class="sec-head">
+    <h2 class="sec-title">01 / Compatibility Findings</h2>
+    <span class="field-hint" id="header-match-hint"></span>
+  </div>
+
+  <div class="toolbar">
+    <div class="seg-bar" role="group" aria-label="Severity filter">
+      <button type="button" class="seg-opt active" data-conf-seg="" aria-pressed="true">All</button>
+      <button type="button" class="seg-opt" data-conf-seg="high" aria-pressed="false">High</button>
+      <button type="button" class="seg-opt" data-conf-seg="medium" aria-pressed="false">Med+</button>
+    </div>
+
+    <label class="toggle-chip">
+      <span class="sw-control">
+        <input type="checkbox" class="sw-input" id="hide-archived">
+        <span class="sw-track" aria-hidden="true"><span class="sw-thumb"></span></span>
+      </span>
+      <span>Hide archived</span>
+    </label>
+
+    <input id="q" class="search-input" type="search" placeholder="Filter by repository, domain, or rule (press /)" aria-label="Filter">
+  </div>
+
   <div class="controls">
-    <input id="q" type="search" placeholder="Filter by repository, domain or rule&hellip; (press /)"
-           aria-label="Filter">
     <select id="cat" aria-label="Category">
       <option value="">All categories</option>
       <option value="integration">Integrations only</option>
@@ -798,35 +1971,154 @@ details.bucket[open] > summary {{ margin-bottom:16px; }}
       <option value="">All rules (Rule Explorer)</option>
       {rule_options}
     </select>
+    <button type="button" class="bar-btn" id="jump-later" style="justify-content:center;">Expand all groups</button>
   </div>
+
   <div id="filter-bar" class="filter-bar"><span id="filter-status" class="note" aria-live="polite"></span><button type="button" id="filters-reset" class="btn-link" hidden>Reset filters</button></div>
 {sections}
   <div id="filter-empty" class="empty" hidden>No repositories or announced removals match the active filters.<button type="button" id="empty-reset">Reset all filters</button></div>
 </main>
-<footer>
-  <p>Index generated <strong>{generated}</strong> against Home Assistant core
-  <strong>{core}</strong>. Machine-readable:
-  <a href="index.json">index.json</a> (schema 1).</p>
-  <p>Source, rules and install steps:
-  <a href="https://github.com/Booyaka101/hass-breakage-radar">Booyaka101/hass-breakage-radar</a>
-  &middot; <a href="https://github.com/sponsors/Booyaka101">Sponsor on GitHub</a>.</p>
-  <p>A finding is a static-analysis result, not a guarantee of breakage. Rules
-  marked <span class="conf-medium">medium</span> can match a same-named symbol
-  from a different module when the receiver is only known at runtime.</p>
+
+<footer class="radar-footer" data-hide-embed>
+  <p class="footer-meta">Index generated <strong>{generated}</strong> against Home Assistant core <strong>{core}</strong> &middot; Machine-readable: <a href="index.json">index.json</a> (schema 1) &middot; Zero CDN offline-first HTML.</p>
+  <p>Christo Bosch / Booyaka101 &middot; <a href="https://github.com/Booyaka101/hass-breakage-radar">Booyaka101/hass-breakage-radar</a> &middot; <a href="https://github.com/sponsors/Booyaka101">Sponsor on GitHub</a>.</p>
+  <p>A finding is a static-analysis result, not a guarantee of breakage. Rules marked <span class="conf-medium">medium</span> can match a same-named symbol from a different module when the receiver is only known at runtime.</p>
   <p>{gap}</p>
 </footer>
+
+<div class="drawer-scrim hidden" id="drawer-scrim"></div>
+<aside class="slide-drawer" id="detail-drawer" role="dialog" aria-modal="true" aria-label="Finding details" aria-hidden="true">
+  <div class="drawer-head">
+    <h2 id="drawer-heading">Finding Detail</h2>
+    <button type="button" class="icon-btn" id="drawer-close" aria-label="Close detail drawer">&times;</button>
+  </div>
+  <div class="drawer-summary">
+    <div class="drawer-stat">
+      <span class="drawer-stat-k" id="drawer-k1">Repository / Domain</span>
+      <span class="drawer-stat-v" id="drawer-v1">-</span>
+    </div>
+    <div class="drawer-stat">
+      <span class="drawer-stat-k" id="drawer-k2">Release / Severity</span>
+      <span class="drawer-stat-v" id="drawer-v2">-</span>
+    </div>
+  </div>
+  <div class="drawer-body">
+    <p class="prose drawer-prose hidden" id="drawer-excerpt"></p>
+    <div id="drawer-findings-wrap" class="hidden">
+      <div class="sec-head"><h3 class="sec-title">01 / Matched Locations</h3></div>
+      <div class="drawer-findings" id="drawer-findings"></div>
+    </div>
+    <div id="drawer-links-wrap" class="hidden">
+      <div class="sec-head"><h3 class="sec-title">02 / Actions &amp; Links</h3></div>
+      <div class="drawer-links" id="drawer-links"></div>
+    </div>
+    <div>
+      <div class="sec-head"><h3 class="sec-title">Diagnostic Payload</h3></div>
+      <pre class="code-pre" id="drawer-pre"></pre>
+    </div>
+  </div>
+</aside>
+
+<div class="shortcuts-popover hidden" id="shortcuts-popover" role="dialog" aria-label="Keyboard shortcuts">
+  <h2><span>Shortcuts</span><button type="button" class="icon-btn" id="shortcuts-close" aria-label="Close shortcuts">&times;</button></h2>
+  <div class="shortcut-row"><span>Focus filter search</span><kbd>/</kbd></div>
+  <div class="shortcut-row"><span>Toggle shortcuts</span><kbd>?</kbd></div>
+  <div class="shortcut-row"><span>Close drawer or popover</span><kbd>Esc</kbd></div>
+</div>
+
 <script id="radar-stack-meta" type="application/json">{stack_meta}</script>
+<script id="radar-snapshot-meta" type="application/json">{snapshot_meta}</script>
 <script>
+const radarHeader = document.getElementById('radar-header');
+function syncHeaderHeight() {{
+  if (radarHeader) {{
+    document.documentElement.style.setProperty('--radar-header-h', radarHeader.offsetHeight + 'px');
+  }}
+}}
+syncHeaderHeight();
+window.addEventListener('resize', syncHeaderHeight);
+
+// Shared booyaka:theme persistence + cross-tab + same-origin postMessage sync
+const themeBtn = document.getElementById('theme-toggle');
+const iconSun = document.getElementById('icon-sun');
+const iconMoon = document.getElementById('icon-moon');
+const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+function writeStorage(k, v) {{ try {{ window.localStorage.setItem(k, v); }} catch (_e) {{}} }}
+function currentTheme() {{
+  const t = document.documentElement.dataset.theme;
+  if (t === 'dark' || t === 'light') return t;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}}
+function applyTheme(t, persist) {{
+  if (t === 'dark' || t === 'light') {{
+    document.documentElement.dataset.theme = t;
+    if (colorSchemeMeta) colorSchemeMeta.content = t;
+    if (persist) writeStorage('booyaka:theme', t);
+  }} else {{
+    delete document.documentElement.dataset.theme;
+    if (colorSchemeMeta) colorSchemeMeta.content = 'light dark';
+  }}
+  syncThemeUI();
+}}
+function syncThemeUI() {{
+  const dark = currentTheme() === 'dark';
+  if (iconSun) iconSun.classList.toggle('hidden', !dark);
+  if (iconMoon) iconMoon.classList.toggle('hidden', dark);
+  if (themeBtn) themeBtn.title = dark ? 'Switch to Pure Paper (light)' : 'Switch to Crisp Obsidian (dark)';
+}}
+syncThemeUI();
+if (themeBtn) {{
+  themeBtn.addEventListener('click', () => {{
+    applyTheme(currentTheme() === 'dark' ? 'light' : 'dark', true);
+  }});
+}}
+window.addEventListener('storage', ev => {{
+  if (ev.key === 'booyaka:theme') applyTheme(ev.newValue, false);
+}});
+window.addEventListener('message', ev => {{
+  if (ev.origin !== window.location.origin) return;
+  const msg = ev.data;
+  if (msg && msg.type === 'booyaka:theme' && (msg.theme === 'dark' || msg.theme === 'light')) {{
+    applyTheme(msg.theme, false);
+  }}
+}});
+
+// Topbar quick nav active indicator
+const navTabs = Array.from(document.querySelectorAll('.topbar-tabs .mode-tab[data-nav]'));
+navTabs.forEach(tab => {{
+  tab.addEventListener('click', () => {{
+    navTabs.forEach(t => t.classList.toggle('active', t === tab));
+    const href = tab.getAttribute('href') || '';
+    if (href.startsWith('#')) {{
+      const el = document.getElementById(href.slice(1));
+      if (el && el.tagName === 'DETAILS') el.open = true;
+    }}
+  }});
+}});
+
 const q = document.getElementById('q'), conf = document.getElementById('conf');
 const cat = document.getElementById('cat');
 const ruleFilter = document.getElementById('rule-filter');
+const hideArchived = document.getElementById('hide-archived');
+const confSegBtns = Array.from(document.querySelectorAll('[data-conf-seg]'));
 const stackInput = document.getElementById('stack-input');
 const targetRelease = document.getElementById('target-release');
 const stackVerdict = document.getElementById('stack-verdict');
 const stackPanel = document.getElementById('my-stack');
 const stackMeta = JSON.parse(document.getElementById('radar-stack-meta').textContent || '{{}}');
+const snapshotMeta = JSON.parse(document.getElementById('radar-snapshot-meta').textContent || '{{}}');
+const headerMatchHint = document.getElementById('header-match-hint');
+const jumpLaterBtn = document.getElementById('jump-later');
 const RANK = {{high: 3, medium: 2, low: 1, info: 0}};
 
+function syncConfSeg() {{
+  const val = conf ? conf.value : '';
+  confSegBtns.forEach(btn => {{
+    const on = btn.dataset.confSeg === val;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  }});
+}}
 function parseVer(v) {{
   return String(v || '').split('.').map(p => {{
     const m = /^\\d+/.exec(p);
@@ -906,6 +2198,7 @@ const releaseSections = Array.from(document.querySelectorAll('section.release:no
       search: row.dataset.search || '',
       confRank: RANK[row.dataset.conf] || 0,
       cat: row.dataset.cat || '',
+      archived: row.dataset.archived === '1',
       rulesSet: new Set(rulesArr),
       release: row.dataset.release || '',
       hasValidRel: /^\\d{{4}}\\.\\d+/.test(row.dataset.release || ''),
@@ -943,6 +2236,7 @@ function buildFilterParams() {{
   if (q && q.value.trim()) params.set('q', q.value.trim());
   if (cat && cat.value) params.set('cat', cat.value);
   if (conf && conf.value) params.set('conf', conf.value);
+  if (hideArchived && hideArchived.checked) params.set('no_arch', '1');
   return params;
 }}
 function syncHashFromFilters() {{
@@ -956,7 +2250,7 @@ function loadStackState(fromHashChange) {{
   const rawHash = location.hash.replace(/^#/, '');
   if (fromHashChange && rawHash && !rawHash.includes('=')) return;
   const params = new URLSearchParams(rawHash);
-  const filterKeys = ['stack', 'target', 'rule', 'q', 'cat', 'conf'];
+  const filterKeys = ['stack', 'target', 'rule', 'q', 'cat', 'conf', 'no_arch'];
   const hasHash = filterKeys.some(k => params.has(k));
   if (hasHash || fromHashChange) {{
     if (stackInput) stackInput.value = params.get('stack') || '';
@@ -965,6 +2259,7 @@ function loadStackState(fromHashChange) {{
     if (q) q.value = params.get('q') || '';
     if (cat) cat.value = params.get('cat') || '';
     if (conf) conf.value = params.get('conf') || '';
+    if (hideArchived) hideArchived.checked = params.get('no_arch') === '1';
   }} else {{
     try {{
       const savedStack = localStorage.getItem('hbr_installed_stack');
@@ -978,6 +2273,7 @@ function loadStackState(fromHashChange) {{
   if ((stackInput && stackInput.value.trim()) || (targetRelease && targetRelease.value)) {{
     if (stackPanel) stackPanel.open = true;
   }}
+  syncConfSeg();
 }}
 function updateVerdict(tokens, target, matchedRepos) {{
   if (!tokens.size && !target) {{
@@ -1025,9 +2321,11 @@ function updateVerdict(tokens, target, matchedRepos) {{
 }}
 function apply(syncHash) {{
   if (syncHash) syncHashFromFilters();
+  syncConfSeg();
   const needle = q.value.trim().toLowerCase();
   const floor = conf.value ? RANK[conf.value] : 0;
   const wantedRule = ruleFilter ? ruleFilter.value : '';
+  const noArch = Boolean(hideArchived && hideArchived.checked);
   const stackTokens = parseStackTokens(stackInput ? stackInput.value : '');
   const target = targetRelease ? targetRelease.value : '';
   const matchedRepos = new Set();
@@ -1039,12 +2337,13 @@ function apply(syncHash) {{
       const okConf = row.confRank >= floor;
       const okCat = !cat.value || row.cat === cat.value;
       const okRule = !wantedRule || row.rulesSet.has(wantedRule);
+      const okArch = !noArch || !row.archived;
       const okStack = !stackTokens.size ||
         stackTokens.has(row.domain) ||
         stackTokens.has(row.repo) ||
         stackTokens.has(row.card);
       const okTarget = !target || (row.hasValidRel && cmpVer(row.release, target) <= 0);
-      const visible = okText && okConf && okCat && okRule && okStack && okTarget;
+      const visible = okText && okConf && okCat && okRule && okArch && okStack && okTarget;
       row.el.hidden = !visible;
       if (visible) {{
         shown++;
@@ -1055,10 +2354,8 @@ function apply(syncHash) {{
     section.el.hidden = shown === 0;
     if (section.pill) section.pill.textContent = shown + ' repositor' + (shown === 1 ? 'y' : 'ies');
   }});
-  // Nothing under these matched a repository, and both dropdowns are about
-  // matches, so either one narrows the board past what this bucket can answer.
   const deadlines = !cat.value && !conf.value;
-  const extraFiltersClear = !wantedRule && !stackTokens.size && !target;
+  const extraFiltersClear = !wantedRule && !stackTokens.size && !target && !noArch;
   let shownRemovals = 0;
   deadlineSections.forEach(section => {{
     let shown = 0;
@@ -1071,7 +2368,7 @@ function apply(syncHash) {{
     section.el.hidden = shown === 0;
     if (section.pill) section.pill.textContent = shown + ' removal' + (shown === 1 ? '' : 's');
   }});
-  const hasAnyFilter = Boolean(stackTokens.size || target || wantedRule || needle || cat.value || conf.value);
+  const hasAnyFilter = Boolean(stackTokens.size || target || wantedRule || needle || cat.value || conf.value || noArch);
   bucketEls.forEach(bucket => {{
     bucket.el.hidden = bucket.sections.length > 0 &&
       bucket.sections.every(s => s.hidden);
@@ -1100,9 +2397,13 @@ function apply(syncHash) {{
       filterStatus.textContent = '';
     }}
   }}
+  if (headerMatchHint) {{
+    headerMatchHint.textContent = totalRows > 0 ? (shownRows.toLocaleString() + ' visible') : '';
+  }}
   if (filtersReset) filtersReset.hidden = !hasAnyFilter;
   const allBucketsHidden = bucketEls.length > 0 && bucketEls.every(b => b.el.hidden);
   if (filterEmpty) filterEmpty.hidden = !(hasAnyFilter && allBucketsHidden);
+  syncJumpLater();
   updateVerdict(stackTokens, target, matchedRepos);
 }}
 function resetAllFilters() {{
@@ -1110,6 +2411,7 @@ function resetAllFilters() {{
   if (cat) cat.value = '';
   if (conf) conf.value = '';
   if (ruleFilter) ruleFilter.value = '';
+  if (hideArchived) hideArchived.checked = false;
   if (stackInput) stackInput.value = '';
   if (targetRelease) targetRelease.value = '';
   saveStackState();
@@ -1125,8 +2427,32 @@ q.addEventListener('input', () => {{
 }});
 cat.addEventListener('change', () => apply(true));
 conf.addEventListener('change', () => apply(true));
+confSegBtns.forEach(btn => {{
+  btn.addEventListener('click', () => {{
+    if (conf) conf.value = btn.dataset.confSeg || '';
+    apply(true);
+  }});
+}});
+if (hideArchived) hideArchived.addEventListener('change', () => apply(true));
 if (ruleFilter) ruleFilter.addEventListener('change', () => {{ saveStackState(); apply(true); }});
 if (targetRelease) targetRelease.addEventListener('change', () => {{ saveStackState(); apply(true); }});
+const bucketDetails = Array.from(document.querySelectorAll('details.bucket'));
+function syncJumpLater() {{
+  if (!jumpLaterBtn) return;
+  jumpLaterBtn.hidden = bucketDetails.length === 0;
+  if (!bucketDetails.length) return;
+  const anyClosed = bucketDetails.some(d => !d.open);
+  jumpLaterBtn.textContent = anyClosed ? 'Expand all groups' : 'Collapse groups';
+}}
+if (jumpLaterBtn) {{
+  jumpLaterBtn.addEventListener('click', () => {{
+    const anyClosed = bucketDetails.some(d => !d.open);
+    bucketDetails.forEach(d => {{ d.open = anyClosed; }});
+    syncJumpLater();
+  }});
+  bucketDetails.forEach(d => d.addEventListener('toggle', syncJumpLater));
+}}
+syncJumpLater();
 document.getElementById('stack-apply').addEventListener('click', () => {{ saveStackState(); apply(true); }});
 document.getElementById('stack-clear').addEventListener('click', () => {{
   stackInput.value = '';
@@ -1162,14 +2488,182 @@ window.addEventListener('hashchange', () => {{
   loadStackState(true);
   apply(false);
 }});
+
+// Slide-over detail drawer & shortcuts popover
+const scrim = document.getElementById('drawer-scrim');
+const drawer = document.getElementById('detail-drawer');
+const drawerHeading = document.getElementById('drawer-heading');
+const drawerK1 = document.getElementById('drawer-k1');
+const drawerV1 = document.getElementById('drawer-v1');
+const drawerK2 = document.getElementById('drawer-k2');
+const drawerV2 = document.getElementById('drawer-v2');
+const drawerExcerpt = document.getElementById('drawer-excerpt');
+const drawerFindingsWrap = document.getElementById('drawer-findings-wrap');
+const drawerFindings = document.getElementById('drawer-findings');
+const drawerLinksWrap = document.getElementById('drawer-links-wrap');
+const drawerLinks = document.getElementById('drawer-links');
+const drawerPre = document.getElementById('drawer-pre');
+const drawerCloseBtn = document.getElementById('drawer-close');
+const shortcutsPop = document.getElementById('shortcuts-popover');
+const shortcutsToggleBtn = document.getElementById('shortcuts-toggle');
+let lastDrawerTrigger = null;
+
+function openDrawer() {{
+  lastDrawerTrigger = document.activeElement;
+  scrim.classList.remove('hidden');
+  drawer.classList.add('open');
+  drawer.setAttribute('aria-hidden', 'false');
+  if (drawerCloseBtn) drawerCloseBtn.focus();
+}}
+function closeDrawer() {{
+  if (!drawer.classList.contains('open')) return;
+  scrim.classList.add('hidden');
+  drawer.classList.remove('open');
+  drawer.setAttribute('aria-hidden', 'true');
+  if (lastDrawerTrigger && typeof lastDrawerTrigger.focus === 'function') {{
+    lastDrawerTrigger.focus();
+  }}
+  lastDrawerTrigger = null;
+}}
+function toggleShortcuts(force) {{
+  const next = typeof force === 'boolean' ? force : shortcutsPop.classList.contains('hidden');
+  shortcutsPop.classList.toggle('hidden', !next);
+  if (shortcutsToggleBtn) shortcutsToggleBtn.setAttribute('aria-expanded', String(next));
+}}
+function openSnapshotDrawer() {{
+  drawerHeading.textContent = 'Scan Snapshot Metadata';
+  drawerK1.textContent = 'Generated UTC';
+  drawerV1.textContent = snapshotMeta.generated_utc || '-';
+  drawerK2.textContent = 'Home Assistant';
+  drawerV2.textContent = (snapshotMeta.latest_release || snapshotMeta.core_version || '-') + (snapshotMeta.rc_release ? (' (RC ' + snapshotMeta.rc_release + ')') : '');
+  drawerExcerpt.textContent = snapshotMeta.coverage_note || '';
+  drawerExcerpt.classList.toggle('hidden', !drawerExcerpt.textContent);
+  drawerFindingsWrap.classList.add('hidden');
+  drawerLinksWrap.classList.remove('hidden');
+  drawerLinks.replaceChildren();
+  [['index.json (schema 1)', 'index.json'], ['RSS feed', 'feed.xml'], ['Source & rules', 'https://github.com/Booyaka101/hass-breakage-radar']].forEach(pair => {{
+    const a = document.createElement('a');
+    a.className = 'bar-btn';
+    a.href = pair[1];
+    a.textContent = pair[0];
+    drawerLinks.appendChild(a);
+  }});
+  const lines = [
+    'author: Christo Bosch (Booyaka101)',
+    'generated_utc: ' + (snapshotMeta.generated_utc || ''),
+    'core_version: ' + (snapshotMeta.core_version || ''),
+    'latest_release: ' + (snapshotMeta.latest_release || ''),
+    'rc_release: ' + (snapshotMeta.rc_release || 'none'),
+    'repos_scanned: ' + (snapshotMeta.repos_scanned ?? ''),
+    'repos_affected: ' + (snapshotMeta.repos_affected ?? ''),
+    'findings_total: ' + (snapshotMeta.findings_total ?? ''),
+    'rules_matchable: ' + (snapshotMeta.rules_matchable ?? ''),
+    'rules_published: ' + (snapshotMeta.rules_published ?? ''),
+    'skipped_minified_files: ' + (snapshotMeta.skipped_minified_files ?? ''),
+    'markers_discarded: ' + (snapshotMeta.markers_discarded ?? '')
+  ];
+  drawerPre.textContent = lines.join('\\n');
+  openDrawer();
+}}
+function openRowDrawer(row) {{
+  const repoLink = row.cells[0] && row.cells[0].querySelector('a');
+  const repoName = repoLink ? repoLink.textContent.trim() : (row.dataset.repo || '-');
+  const domain = row.dataset.domain || '-';
+  const version = (row.cells[2] && row.cells[2].textContent || '').trim() || '-';
+  const stars = (row.cells[3] && row.cells[3].textContent || '').trim() || '0';
+  const release = row.dataset.release || '-';
+  const confLabel = (row.dataset.conf || 'unknown').toUpperCase();
+  const catLabel = row.dataset.cat || 'integration';
+  const ruleIds = (row.dataset.rules || '').split(' ').filter(Boolean);
+
+  drawerHeading.textContent = repoName;
+  drawerK1.textContent = 'Domain / Version';
+  drawerV1.textContent = domain + ' / ' + version;
+  drawerK2.textContent = 'Release / Confidence';
+  drawerV2.textContent = release + ' / ' + confLabel;
+  drawerExcerpt.classList.add('hidden');
+
+  drawerFindings.replaceChildren();
+  const hitEls = Array.from(row.cells[5] ? row.cells[5].querySelectorAll('.hit') : []);
+  hitEls.forEach(el => {{
+    const clone = el.cloneNode(true);
+    drawerFindings.appendChild(clone);
+  }});
+  drawerFindingsWrap.classList.toggle('hidden', hitEls.length === 0);
+
+  drawerLinks.replaceChildren();
+  if (repoLink) {{
+    const a = document.createElement('a');
+    a.className = 'bar-btn';
+    a.href = repoLink.href;
+    a.textContent = 'Open repository';
+    drawerLinks.appendChild(a);
+  }}
+  row.cells[0].querySelectorAll('a.badge').forEach(badge => {{
+    const a = document.createElement('a');
+    a.className = 'bar-btn';
+    a.href = badge.href;
+    a.textContent = badge.textContent.trim();
+    drawerLinks.appendChild(a);
+  }});
+  const draftBtn = row.cells[0].querySelector('button[data-draft]');
+  if (draftBtn) {{
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bar-btn bar-btn-primary';
+    b.textContent = draftBtn.textContent.trim();
+    b.addEventListener('click', () => draftBtn.click());
+    drawerLinks.appendChild(b);
+  }}
+  drawerLinksWrap.classList.toggle('hidden', drawerLinks.childNodes.length === 0);
+
+  const lines = [
+    'repository: ' + repoName,
+    'category: ' + catLabel,
+    'domain: ' + domain,
+    'version: ' + version,
+    'stars: ' + stars,
+    'breaks_in: ' + release,
+    'confidence: ' + confLabel.toLowerCase(),
+    'archived: ' + (row.dataset.archived === '1' ? 'true' : 'false'),
+    'rules: ' + (ruleIds.join(', ') || '-')
+  ];
+  ruleIds.forEach(rid => {{
+    const meta = (stackMeta.rules && stackMeta.rules[rid]) || {{}};
+    if (meta.replacement) lines.push('replacement[' + rid + ']: ' + meta.replacement);
+  }});
+  drawerPre.textContent = lines.join('\\n');
+  openDrawer();
+}}
+
+document.getElementById('open-summary').addEventListener('click', openSnapshotDrawer);
+if (drawerCloseBtn) drawerCloseBtn.addEventListener('click', closeDrawer);
+scrim.addEventListener('click', closeDrawer);
+if (shortcutsToggleBtn) {{
+  shortcutsToggleBtn.setAttribute('aria-expanded', 'false');
+  shortcutsToggleBtn.addEventListener('click', () => toggleShortcuts());
+}}
+document.getElementById('shortcuts-close').addEventListener('click', () => toggleShortcuts(false));
+
 document.addEventListener('keydown', ev => {{
-  if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.key === 'Escape') {{
+    closeDrawer();
+    toggleShortcuts(false);
+    return;
+  }}
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const tag = (ev.target && ev.target.tagName || '').toUpperCase();
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ev.target && ev.target.isContentEditable)) return;
-  ev.preventDefault();
-  q.focus();
-  q.select();
+  if (ev.key === '/') {{
+    ev.preventDefault();
+    q.focus();
+    q.select();
+  }} else if (ev.key === '?') {{
+    ev.preventDefault();
+    toggleShortcuts();
+  }}
 }});
+
 document.querySelectorAll('table').forEach(table => {{
   const headers = Array.from(table.querySelectorAll('th'));
   headers.forEach((th, column) => {{
@@ -1198,6 +2692,7 @@ document.querySelectorAll('table').forEach(table => {{
     }});
   }});
 }});
+
 function buildDraftIssueUrl(repoUrl, title, findingLines, extraLines) {{
   const base = repoUrl + '/issues/new?title=' + encodeURIComponent(title) + '&body=';
   const makeUrl = bodyLines => base + encodeURIComponent(bodyLines.join('\\n'));
@@ -1217,7 +2712,14 @@ function buildDraftIssueUrl(repoUrl, title, findingLines, extraLines) {{
   }}
   return url.slice(0, 7500);
 }}
+
 document.addEventListener('click', ev => {{
+  const inspectBtn = ev.target && ev.target.closest ? ev.target.closest('button[data-inspect]') : null;
+  if (inspectBtn) {{
+    const row = inspectBtn.closest('tr');
+    if (row) openRowDrawer(row);
+    return;
+  }}
   const btn = ev.target && ev.target.closest ? ev.target.closest('button.badge-draft[data-draft]') : null;
   if (!btn) return;
   const row = btn.closest('tr');
@@ -1267,8 +2769,9 @@ apply(false);
 """
 
 
-def _stat(value: Any, label: str) -> str:
-    return f'<div class="stat"><b>{html.escape(str(value))}</b><span>{html.escape(label)}</span></div>'
+def _stat(value: Any, label: str, tone: str = "") -> str:
+    cls = f"stat tone-{tone}" if tone else "stat"
+    return f'<div class="{cls}"><b>{html.escape(str(value))}</b><span>{html.escape(label)}</span></div>'
 
 
 def uncovered_discarded_markers(
@@ -1493,7 +2996,7 @@ def rule_item(rule_id: str, rule: dict[str, Any], today: date) -> str:
     search = " ".join(search_parts).lower()
     return (
         f'<li data-search="{html.escape(search)}">'
-        f"<code>{html.escape(rule_id)}</code> &mdash; "
+        f"<code>{html.escape(rule_id)}</code> - "
         f"{html.escape(message)} "
         f"{where}{rep_note}{note}</li>"
     )
@@ -1567,14 +3070,15 @@ def render_html(payload: dict[str, Any]) -> str:
             _stat(
                 integration_cov.get("affected", coverage["repos_affected"]),
                 "affected integrations",
+                tone="warn" if integration_cov.get("affected", coverage["repos_affected"]) else "ok",
             ),
-            _stat(plugin_cov.get("affected", 0), "affected cards"),
+            _stat(plugin_cov.get("affected", 0), "affected cards", tone="warn" if plugin_cov.get("affected", 0) else ""),
             *(
-                [_stat(blueprint_cov.get("affected", 0), "affected blueprints")]
+                [_stat(blueprint_cov.get("affected", 0), "affected blueprints", tone="warn" if blueprint_cov.get("affected", 0) else "")]
                 if blueprint_cov.get("scanned", 0) > 0
                 else []
             ),
-            _stat(coverage["findings_total"], "findings"),
+            _stat(coverage["findings_total"], "findings", tone="err" if coverage["findings_total"] else "ok"),
             _stat(coverage["repos_scanned"], "repos scanned"),
             *(
                 [
@@ -1659,6 +3163,8 @@ def render_html(payload: dict[str, Any]) -> str:
                 key=lambda c: {"high": 3, "medium": 2, "low": 1, "info": 0}.get(c, 0),
                 default="medium",
             )
+            severity = "err" if best == "high" else "warn" if best == "medium" else "info"
+            is_archived = bool(isinstance(integration.get("upstream"), dict) and integration["upstream"].get("archived"))
             category = integration.get("category") or "integration"
             badge = (
                 '<span class="cat">card</span>'
@@ -1692,8 +3198,10 @@ def render_html(payload: dict[str, Any]) -> str:
             detail = "".join(hit_parts)
             if len(hits) > 6:
                 detail += f'<span class="hit">&hellip; and {len(hits) - 6} more</span>'
+            archived_attr = ' data-archived="1"' if is_archived else ""
             rows.append(
                 f'<tr data-search="{html.escape(search)}" data-conf="{html.escape(best)}"'
+                f' data-severity="{severity}"{archived_attr}'
                 f' data-cat="{html.escape(category)}"'
                 f' data-rules="{html.escape(" ".join(rule_ids_for_row))}"'
                 f' data-release="{html.escape(release)}"'
@@ -1708,11 +3216,20 @@ def render_html(payload: dict[str, Any]) -> str:
                 f'{integration.get("stargazers_count") or 0}</td>'
                 f'<td data-sort="{len(hits)}" class="conf-{html.escape(best)}" data-label="Findings">'
                 f'{len(hits)} <span class="conf-tag">{html.escape(best)}</span></td>'
-                f'<td data-label="Where">{detail}</td></tr>'
+                f'<td data-label="Where">{detail}</td>'
+                '<td data-label="Actions"><button type="button" class="bar-btn bar-btn-xs" data-inspect="1">Inspect</button></td></tr>'
             )
 
+        rel_days = days_until(release, today)
+        pill_urgency = (
+            "err"
+            if rel_days is not None and rel_days < 0
+            else "warn"
+            if rel_days is not None and rel_days <= 90
+            else "info"
+        )
         return (
-            f'<section class="release" id="release-{html.escape(release)}">'
+            f'<section class="release" data-urgency="{pill_urgency}" id="release-{html.escape(release)}">'
             f"<h2>{html.escape(release_heading(release, today))}"
             f'<span class="pill">{len(entries)} '
             f'{"repository" if len(entries) == 1 else "repositories"}</span></h2>'
@@ -1725,6 +3242,7 @@ def render_html(payload: dict[str, Any]) -> str:
             '<th scope="col" aria-sort="none"><button type="button" class="th-sort">Stars</button></th>'
             '<th scope="col" aria-sort="none"><button type="button" class="th-sort">Findings</button></th>'
             '<th scope="col" aria-sort="none"><button type="button" class="th-sort">Where</button></th>'
+            '<th scope="col">Details</th>'
             "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></div></section>"
         )
 
@@ -1878,16 +3396,53 @@ def render_html(payload: dict[str, Any]) -> str:
         separators=(",", ":"),
     ).replace("</", "<\\/")
 
+    snapshot_meta = json.dumps(
+        {
+            "generated_utc": payload["generated_utc"],
+            "core_version": payload["core_version"],
+            "latest_release": payload.get("latest_release") or "",
+            "rc_release": payload.get("rc_release") or "",
+            "repos_scanned": coverage["repos_scanned"],
+            "repos_affected": coverage["repos_affected"],
+            "findings_total": coverage["findings_total"],
+            "rules_matchable": coverage["rules_matchable"],
+            "rules_published": coverage["rules_published"],
+            "skipped_minified_files": coverage.get("skipped_minified_files", 0),
+            "markers_discarded": coverage.get("markers_discarded", 0),
+            "coverage_note": (
+                f"{coverage['rules_matchable']} of {coverage['rules_published']} announced removals "
+                "have a static matcher behind them. A finding is a static-analysis result, not a "
+                "guarantee of breakage."
+            ),
+        },
+        separators=(",", ":"),
+    ).replace("</", "<\\/")
+    broken_count = sum(1 for days in earliest_days if days < 0)
+    hero_telem_class = "telem-err" if broken_count > 0 else "telem-warn" if hero_count > 0 else "telem-ok"
+    hero_callout_class = "" if hero_count > 0 else "hero-clear"
+
+    deadlines_nav = (
+        '<a href="#no-detector" class="mode-tab" data-nav="deadlines">Deadlines</a>'
+        if deadlines
+        else ""
+    )
+
     return PAGE_TEMPLATE.format(
         stats=stats,
         gap=coverage_gap_note(coverage),
         hero=hero,
+        hero_telem_class=hero_telem_class,
+        hero_callout_class=hero_callout_class,
+        deadlines_nav=deadlines_nav,
         sections="\n".join(groups),
         generated=html.escape(payload["generated_utc"]),
+        generated_date=html.escape(payload["generated_utc"][:10]),
         core=html.escape(payload["core_version"]),
+        latest_or_core=html.escape(payload.get("latest_release") or payload["core_version"]),
         rule_options=rule_options,
         target_options=target_options,
         stack_meta=stack_meta,
+        snapshot_meta=snapshot_meta,
     )
 
 
