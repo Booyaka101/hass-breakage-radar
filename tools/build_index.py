@@ -2403,6 +2403,7 @@ function apply(syncHash) {{
   if (filtersReset) filtersReset.hidden = !hasAnyFilter;
   const allBucketsHidden = bucketEls.length > 0 && bucketEls.every(b => b.el.hidden);
   if (filterEmpty) filterEmpty.hidden = !(hasAnyFilter && allBucketsHidden);
+  syncJumpLater();
   updateVerdict(stackTokens, target, matchedRepos);
 }}
 function resetAllFilters() {{
@@ -2435,14 +2436,23 @@ confSegBtns.forEach(btn => {{
 if (hideArchived) hideArchived.addEventListener('change', () => apply(true));
 if (ruleFilter) ruleFilter.addEventListener('change', () => {{ saveStackState(); apply(true); }});
 if (targetRelease) targetRelease.addEventListener('change', () => {{ saveStackState(); apply(true); }});
+const bucketDetails = Array.from(document.querySelectorAll('details.bucket'));
+function syncJumpLater() {{
+  if (!jumpLaterBtn) return;
+  jumpLaterBtn.hidden = bucketDetails.length === 0;
+  if (!bucketDetails.length) return;
+  const anyClosed = bucketDetails.some(d => !d.open);
+  jumpLaterBtn.textContent = anyClosed ? 'Expand all groups' : 'Collapse groups';
+}}
 if (jumpLaterBtn) {{
   jumpLaterBtn.addEventListener('click', () => {{
-    const details = Array.from(document.querySelectorAll('details.bucket'));
-    const anyClosed = details.some(d => !d.open);
-    details.forEach(d => {{ d.open = anyClosed; }});
-    jumpLaterBtn.textContent = anyClosed ? 'Collapse later groups' : 'Expand all groups';
+    const anyClosed = bucketDetails.some(d => !d.open);
+    bucketDetails.forEach(d => {{ d.open = anyClosed; }});
+    syncJumpLater();
   }});
+  bucketDetails.forEach(d => d.addEventListener('toggle', syncJumpLater));
 }}
+syncJumpLater();
 document.getElementById('stack-apply').addEventListener('click', () => {{ saveStackState(); apply(true); }});
 document.getElementById('stack-clear').addEventListener('click', () => {{
   stackInput.value = '';
@@ -2493,21 +2503,32 @@ const drawerFindings = document.getElementById('drawer-findings');
 const drawerLinksWrap = document.getElementById('drawer-links-wrap');
 const drawerLinks = document.getElementById('drawer-links');
 const drawerPre = document.getElementById('drawer-pre');
+const drawerCloseBtn = document.getElementById('drawer-close');
 const shortcutsPop = document.getElementById('shortcuts-popover');
+const shortcutsToggleBtn = document.getElementById('shortcuts-toggle');
+let lastDrawerTrigger = null;
 
 function openDrawer() {{
+  lastDrawerTrigger = document.activeElement;
   scrim.classList.remove('hidden');
   drawer.classList.add('open');
   drawer.setAttribute('aria-hidden', 'false');
+  if (drawerCloseBtn) drawerCloseBtn.focus();
 }}
 function closeDrawer() {{
+  if (!drawer.classList.contains('open')) return;
   scrim.classList.add('hidden');
   drawer.classList.remove('open');
   drawer.setAttribute('aria-hidden', 'true');
+  if (lastDrawerTrigger && typeof lastDrawerTrigger.focus === 'function') {{
+    lastDrawerTrigger.focus();
+  }}
+  lastDrawerTrigger = null;
 }}
 function toggleShortcuts(force) {{
   const next = typeof force === 'boolean' ? force : shortcutsPop.classList.contains('hidden');
   shortcutsPop.classList.toggle('hidden', !next);
+  if (shortcutsToggleBtn) shortcutsToggleBtn.setAttribute('aria-expanded', String(next));
 }}
 function openSnapshotDrawer() {{
   drawerHeading.textContent = 'Scan Snapshot Metadata';
@@ -2616,9 +2637,12 @@ function openRowDrawer(row) {{
 }}
 
 document.getElementById('open-summary').addEventListener('click', openSnapshotDrawer);
-document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+if (drawerCloseBtn) drawerCloseBtn.addEventListener('click', closeDrawer);
 scrim.addEventListener('click', closeDrawer);
-document.getElementById('shortcuts-toggle').addEventListener('click', () => toggleShortcuts());
+if (shortcutsToggleBtn) {{
+  shortcutsToggleBtn.setAttribute('aria-expanded', 'false');
+  shortcutsToggleBtn.addEventListener('click', () => toggleShortcuts());
+}}
 document.getElementById('shortcuts-close').addEventListener('click', () => toggleShortcuts(false));
 
 document.addEventListener('keydown', ev => {{
