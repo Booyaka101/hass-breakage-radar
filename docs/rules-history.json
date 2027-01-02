@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated_utc": "2027-01-01T03:50:52Z",
+ "generated_utc": "2027-01-02T10:57:47Z",
  "core_version": "2027.2",
  "pending_floor": "2027.1",
  "pending_floor_source": "pypi",
@@ -123,13 +123,13 @@
    "symbol": "ConfigEntries.async_update_issues",
    "message": "Home Assistant raises a repair issue, and the configuration it reports stops working in Home Assistant 2025.11.",
    "breaks_in": "2025.11",
-   "source": "homeassistant/config_entries.py:3530",
+   "source": "homeassistant/config_entries.py:3531",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": false,
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3530"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L3531"
   },
   {
    "id": "core-prose-chatlog-async-update-llm-data",
@@ -151,13 +151,13 @@
    "symbol": "creates a config entry when another entry with the same unique ID exists",
    "message": "creates a config entry when another entry with the same unique ID exists",
    "breaks_in": "2026.3",
-   "source": "homeassistant/config_entries.py:2011",
+   "source": "homeassistant/config_entries.py:2012",
    "origin": "core-ast",
    "confidence": "medium",
    "matchable": false,
    "expired": true,
    "occurrences": 1,
-   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L2011"
+   "source_url": "https://github.com/home-assistant/core/blob/dev/homeassistant/config_entries.py#L2012"
   },
   {
    "id": "python-stdlib-aifc",
