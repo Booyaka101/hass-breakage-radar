@@ -877,14 +877,20 @@ def test_html_board_ux_fixes_single_draft_listener_contrast_sorting_and_filters(
     assert 'aria-label="Open pre-filled GitHub issue for example/affected (opens in new tab)"' in board_with_draft
     assert "buildDraftIssueUrl" in board_with_draft
 
-    # 2. Light-mode semantic color overrides and pill tokens.
-    assert "--pill-bg: #f59e0b; --pill-ink: #000;" in board
-    assert "--warn:#9a5b00; --bad:#cf222e;" in board
-    assert "--ok:#1a7f37;" in board
+    # 2. Booyaka v3 Pure Paper / Crisp Obsidian semantic tokens.
+    assert "--bg: #f8f8f9;" in board
+    assert "--bg: #0c0c0d;" in board
+    assert "--accent: #d94e2a;" in board
+    assert "--accent: #f06a43;" in board
+    assert "--crimson: #dc2626;" in board
+    assert "--ochre: #b45309;" in board
+    assert "--forest: #15803d;" in board
+    assert "--steel: #0369a1;" in board
+    assert "accent-color: var(--accent);" in board
 
     # 3. Desktop controls grid overflow guard and ellipsis select.
-    assert "grid-template-columns:minmax(0, 2fr) repeat(3, minmax(0, 1fr));" in board
-    assert ".controls > * { min-width:0; }" in board
+    assert "grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));" in board
+    assert ".controls > * { min-width: 0; }" in board
 
     # 4. Filter bar, live regions, empty state + reset, and hash sync.
     assert 'id="filter-bar"' in board
@@ -909,7 +915,7 @@ def test_html_board_ux_fixes_single_draft_listener_contrast_sorting_and_filters(
     assert "not found in HACS index" in board
     assert '<optgroup label="Matched in catalogue (1)">' in board
     assert '<optgroup label="Matchable rules with 0 hits (1)">' in board
-    assert "content-visibility:auto" in board
+    assert "content-visibility: auto" in board
 
 
 def test_closed_upstream_issue_renders_closed_modifier(payload):
